@@ -47,6 +47,19 @@ Updated by the AI coding agent at the end of every task.
   - Unit and API tests: 81 passed.
   - Playwright: 93 passed and 3 skipped (width-specific tests).
   - Lighthouse accessibility: 100 on `/dev/components` and `/dev/shell` in Dark and Paper.
+- Phase 2, core loop, sign-ins and notifications (branch `claude/vibrant-goodall-bg6kpa`):
+  1. **Sign-in.** OAuth for GitHub, Google, Discord and GitLab with state + PKCE (GitHub asks for `user:email`); accounts keyed to (provider, provider ID), never merged by email; pending-identity cookie until onboarding step 1; sessions, new-device emails, sign out and sign out everywhere; linking and unlinking (the last method can't be removed). `/signin` with every error state and Turnstile.
+  2. **Tiers.** Member and Builder, with the GitHub/GitLab repo check at sign-up; a Member's one build waits in the queue.
+  3. **Onboarding 1–5 (adults).** Age band from birth month and year (under 14 refused; 14–17 refused until the teen path ships), handle checks, Terms, consent notice, interests, swear masking, theme, optional consents, repo import, follow suggestions, first post or launch.
+  4. **Editor** at `/new` and `/edit/:id`: four types, build form, Write/Preview through `POST /api/markdown/preview`, autosave every 3 s with restore, flair, community, tags, Mature, Ctrl/Cmd+Enter. Server checks: content notice, link block for the first 24 h, self-promo cooldown (time left shown), repeat check, flair. Upload pipeline (`/api/upload`, magic bytes, 200 KB, browser compression, alt text, AI label) behind `UPLOADS_ENABLED`.
+  5. **Feeds.** Following, Latest, Top (hourly hot scores from GitHub Actions) and Discussions; keyset pagination of 25; Cache API for shared pages; the new-posts pill; flair chips and Hide Mature. Measured `rows_read` per page: Latest 58, two flairs 45, Following (12 people) 81.
+  6. **Post and discussion pages** (`/p/…`, `/b/…`): comments 3 levels deep with Continue thread, sort, edit, delete, report, hide a user's comments; votes with the approved karma rules; bookmarks, share, swear masking, Mature, deleted/removed/held/locked states; lock and top answer for discussions. Lazy, self-hosted highlight.js.
+  7. **Notifications.** Bell dropdown, `/notifications` with tabs and grouping, Web Push (RFC 8291 + VAPID in WebCrypto, `/sw.js` with no caching, explainer sheet), Telegram bot linking, Discord webhooks, quiet hours 22:00–08:00 IST, 10-minute push bundling, outbox flushed by GitHub Actions; security emails to the dev outbox. Settings: sign-in methods, notifications, connections.
+  8. **Landing page** with the Ship Friday empty state, how it works, a portfolio preview labelled "Example" (a fixed copy of the seeded member `asha_builds`, `src/lib/shared/example-profile.ts`), glass-box points, promises and the latest 5 posts.
+- Checks at the end of Phase 2:
+  - `pnpm check`: 0 errors. `pnpm lint`: clean.
+  - Unit and API tests: 206 passed (permissions, karma, votes, consent, onboarding, posting, uploads, notifications, Web Push crypto, feeds and their `rows_read`).
+  - Playwright: 114 passed and 3 skipped (width-specific). Key user flows 1, 3, 5 and 10 pass at 360, 768 and 1440 px against the stub server (`tests/stub/server.ts`); `scripts/test-dev-vars.ts` writes test-only `.dev.vars`.
 
 ## Decisions (Phase 1 review, 12 Dec 2026)
 - Report reasons approved; added to the spec's Report dialog row.
@@ -57,8 +70,23 @@ Updated by the AI coding agent at the end of every task.
 - Scheduled jobs (daily counter reset, ban-list sync, notification outbox) run in GitHub Actions and call HMAC-signed Worker endpoints.
 - R2 is not enabled yet. The upload pipeline is built behind `UPLOADS_ENABLED=false`; upload controls stay hidden until the flag is on.
 
+## Decisions (Phase 2 plan, 12 Dec 2026)
+- Karma: +1 per upvote, −1 per downvote, +10 helpful feedback, +15 accepted answer, +25 Ship Friday top 5; removal reverses it; self-votes and votes from accounts under 24 h earn nothing; upvote karma capped at 50 a day; never below 0; vote weight `1 + log10(karma + 1)`.
+- `marked` (56.9 KB) approved; it runs on the server only. highlight.js is self-hosted, lazy and limited to common languages.
+- Llama Guard writes `ai_labels` only and never acts.
+- Phase 2 ships three settings pages: sign-in methods, notifications, connections.
+- Tests use the stub server; no localhost OAuth apps.
+
 ## In progress
-- Phase 2 plan (core loop, sign-ins, notifications) awaiting approval.
+- Phase 2 review.
+
+## Deferred from Phase 2 (spec items not built yet)
+- Ship Friday tab and results (no entries exist yet; the landing page shows the spec's empty state).
+- Feedback button, feedback summary and the build page's version history (the feedback phase).
+- AI tone nudge on comments and the AI Mature suggestion in the editor (need a synchronous model call).
+- Link unfurl preview inside the editor (the post page shows it after posting), project hub picker, collaborators.
+- Teen sign-up path (parent consent) and `/verify-builder`.
+- Following merges at most 100 follows per page; above about 35 follows a page costs more than 100 rows. A fan-out timeline table would fix it.
 
 ## Open questions
 - **Counts format**: Indian grouping (1,00,000) everywhere, as the microcopy rules allow.
@@ -66,4 +94,7 @@ Updated by the AI coding agent at the end of every task.
 - **To test on the first deploy**: the Cache API on workers.dev, and a Zero Trust Access app on the `/admin` path only.
 - **Avatar menu button**: accessible name "Account menu" while the visible text is the initials; Lighthouse flags this in a non-scoring audit.
 - **Craft rank thresholds** are due in Phase 3.
+- Copy written without a spec source, pending review: the Terms 5-line summary and consent notice text (onboarding step 1, needs legal review), bell texts, the push explainer and iPhone steps, sign-in and link error messages, editor and empty-state lines ("Nothing here yet.", "Couldn’t load the feed"), landing section headings ("Your portfolio", "Our promises"), delete-dialog lines and the Telegram/Discord confirmations.
+- `/legal/terms` and `/legal/privacy` are linked from onboarding but the legal pages don't exist yet.
+- `JOBS_HMAC_KEY` must hold the same value in the Worker secrets and the GitHub Actions secrets; the session could not set the GitHub secret.
 - Still open from kickoff: official launch communities (5–6); domain/TLD (blocks Resend and the cookie-less media subdomain); the teen consent verification method (Rule 10).
