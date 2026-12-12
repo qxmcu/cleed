@@ -44,6 +44,9 @@ export default defineConfig({
 	],
 	test: {
 		include: ['src/**/*.test.ts', 'tests/unit/**/*.test.ts', 'tests/api/**/*.test.ts'],
-		environment: 'node'
+		environment: 'node',
+		globalSetup: ['tests/helpers/global-setup.ts'],
+		testTimeout: 20_000,
+		hookTimeout: 60_000
 	}
 });
