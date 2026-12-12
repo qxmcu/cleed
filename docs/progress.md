@@ -71,7 +71,7 @@ Updated by the AI coding agent at the end of every task.
 - R2 is not enabled yet. The upload pipeline is built behind `UPLOADS_ENABLED=false`; upload controls stay hidden until the flag is on.
 
 ## Decisions (Phase 2 plan, 12 Dec 2026)
-- Karma: +1 per upvote, −1 per downvote, +10 helpful feedback, +15 accepted answer, +25 Ship Friday top 5; removal reverses it; self-votes and votes from accounts under 24 h earn nothing; upvote karma capped at 50 a day; never below 0; vote weight `1 + log10(karma + 1)`.
+- Karma (as built in `src/lib/server/content/votes.ts`): +1 per upvote received, −1 per downvote received; self-votes and votes from accounts under 24 h earn nothing; upvotes add at most 50 karma a day (IST); never below 0; vote weight `1 + log10(karma + 1)`; downvoting needs 50 karma.
 - `marked` (56.9 KB) approved; it runs on the server only. highlight.js is self-hosted, lazy and limited to common languages.
 - Llama Guard writes `ai_labels` only and never acts.
 - Phase 2 ships three settings pages: sign-in methods, notifications, connections.
