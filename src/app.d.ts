@@ -7,6 +7,7 @@ declare global {
 		}
 		interface Locals {
 			requestId: string;
+			csrfToken: string;
 		}
 	}
 }

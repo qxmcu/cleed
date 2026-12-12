@@ -8,3 +8,13 @@ describe('GET /api/health', () => {
 		expect(await res.json()).toEqual({ ok: true });
 	});
 });
+
+describe('API errors', () => {
+	it('returns the standard error shape for unknown routes', async () => {
+		const res = await createApi().request('/api/nope', {}, {} as Env);
+		expect(res.status).toBe(404);
+		expect(await res.json()).toEqual({
+			error: { code: 'not_found', message: 'This page wandered off.' }
+		});
+	});
+});
