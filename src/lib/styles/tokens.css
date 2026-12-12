@@ -1,0 +1,194 @@
+/*
+ * Cleed design tokens (docs/build-spec.md › Design tokens and components).
+ * The ONLY file allowed to contain raw colour values (Stylelint enforces this).
+ *
+ * Themes: Dark (default), Paper, and System (follows prefers-color-scheme).
+ * <html data-theme="dark|paper|system"> is set on the server from the theme cookie.
+ *
+ * Accents: Dark uses the spec palette for fills (ink text on top, >= 4.5:1) and a lighter
+ * "-text" shade for coloured text (>= 4.5:1 on every Dark surface). Paper uses darker
+ * shades that pass 4.5:1 both as text on every Paper surface and as fills under cream text.
+ */
+
+:root {
+	/* Spacing scale (px) */
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 24px;
+	--space-6: 32px;
+	--space-7: 48px;
+	--space-8: 64px;
+
+	/* Type */
+	--font-heading: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', georgia, serif;
+	--font-body:
+		'Inter', system-ui, -apple-system, 'Segoe UI', roboto, 'Noto Sans', 'Noto Sans Malayalam',
+		'Noto Sans Devanagari', sans-serif;
+	--font-code: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', menlo, consolas, monospace;
+	--text-page-title: 40px;
+	--text-section: 32px;
+	--text-card-title: 24px;
+	--text-small-heading: 20px;
+	--text-body: 16px;
+	--text-secondary: 14px;
+	--text-caption: 12px;
+	--leading-body: 1.5;
+	--leading-heading: 1.2;
+
+	/* Radius */
+	--radius-input: 4px;
+	--radius-card: 6px;
+	--radius-button: 6px;
+	--radius-full: 999px;
+
+	/* Sizes */
+	--tap: 44px;
+	--icon: 20px;
+	--icon-inline: 16px;
+	--max-text: 640px;
+	--max-form: 560px;
+	--nav-width: 240px;
+	--rail-width: 300px;
+	--topbar-height: 64px;
+	--bottombar-height: 64px;
+
+	/* Motion */
+	--motion-fast: 150ms;
+	--ease: cubic-bezier(0.2, 0, 0, 1);
+
+	/* Layering */
+	--z-grain: 1;
+	--z-sticky: 10;
+	--z-menu: 20;
+	--z-dialog: 30;
+	--z-toast: 40;
+}
+
+/* ── Dark (default) ───────────────────────────────────────────── */
+:root,
+[data-theme='dark'] {
+	color-scheme: dark;
+
+	--ink: #161513;
+	--surface: #1f1d1a;
+	--raised: #2a2723;
+	--rule: #3a362f;
+	--paper: #ede6d6;
+	--muted: #a89f8d;
+
+	--terracotta: #c1663f;
+	--terracotta-pressed: #a6522f;
+	--on-terracotta: #161513;
+	--ochre: #c9a24b;
+	--olive: #7c8455;
+	--dusty-blue: #6e8ca0;
+	--clay: #c48a7a;
+	--on-accent: #161513;
+
+	--terracotta-text: #ce8667;
+	--ochre-text: #c9a24b;
+	--olive-text: #969c77;
+	--dusty-blue-text: #829cad;
+	--clay-text: #c48a7a;
+
+	/* Tonal interaction (no outlines) */
+	--fill: #2a2723;
+	--fill-input: #1f1d1a;
+	--hover: #34302b;
+	--pressed: #3d3832;
+	--selected: rgb(237 230 214 / 12%);
+	--focus-ring: rgb(237 230 214 / 60%);
+	--scrim: rgb(22 21 19 / 72%);
+	--grain-opacity: 0.05;
+	--grain-blend: screen;
+}
+
+/* ── Paper ────────────────────────────────────────────────────── */
+[data-theme='paper'] {
+	color-scheme: light;
+
+	--ink: #ede6d6;
+	--surface: #e4dcc9;
+	--raised: #d9cfb8;
+	--rule: #c4b99f;
+	--paper: #1f1d1a;
+	--muted: #5e574b;
+
+	--terracotta: #a6522f;
+	--terracotta-pressed: #87472c;
+	--on-terracotta: #f0eadc;
+	--ochre: #6a5527;
+	--olive: #565c3b;
+	--dusty-blue: #485c69;
+	--clay: #735147;
+	--on-accent: #ede6d6;
+
+	--terracotta-text: #87472c;
+	--ochre-text: #6a5527;
+	--olive-text: #565c3b;
+	--dusty-blue-text: #485c69;
+	--clay-text: #735147;
+
+	--fill: #e4dcc9;
+	--fill-input: #e4dcc9;
+	--hover: #dcd2bc;
+	--pressed: #d1c6ad;
+	--selected: rgb(31 29 26 / 8%);
+	--focus-ring: rgb(31 29 26 / 50%);
+	--scrim: rgb(31 29 26 / 40%);
+	--grain-opacity: 0.06;
+	--grain-blend: multiply;
+}
+
+/* ── System: follow the OS, Dark when it can't tell ───────────── */
+@media (prefers-color-scheme: light) {
+	[data-theme='system'] {
+		color-scheme: light;
+
+		--ink: #ede6d6;
+		--surface: #e4dcc9;
+		--raised: #d9cfb8;
+		--rule: #c4b99f;
+		--paper: #1f1d1a;
+		--muted: #5e574b;
+
+		--terracotta: #a6522f;
+		--terracotta-pressed: #87472c;
+		--on-terracotta: #f0eadc;
+		--ochre: #6a5527;
+		--olive: #565c3b;
+		--dusty-blue: #485c69;
+		--clay: #735147;
+		--on-accent: #ede6d6;
+
+		--terracotta-text: #87472c;
+		--ochre-text: #6a5527;
+		--olive-text: #565c3b;
+		--dusty-blue-text: #485c69;
+		--clay-text: #735147;
+
+		--fill: #e4dcc9;
+		--fill-input: #e4dcc9;
+		--hover: #dcd2bc;
+		--pressed: #d1c6ad;
+		--selected: rgb(31 29 26 / 8%);
+		--focus-ring: rgb(31 29 26 / 50%);
+		--scrim: rgb(31 29 26 / 40%);
+		--grain-opacity: 0.06;
+		--grain-blend: multiply;
+	}
+}
+
+/* Flair colours: 8 flairs share the 5 accents */
+html {
+	--flair-show-and-tell: var(--terracotta);
+	--flair-devlog: var(--ochre);
+	--flair-engineering: var(--dusty-blue);
+	--flair-design: var(--clay);
+	--flair-ai-workflow: var(--olive);
+	--flair-discussion: var(--ochre);
+	--flair-ask: var(--olive);
+	--flair-news: var(--dusty-blue);
+}

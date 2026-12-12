@@ -8,6 +8,7 @@ declare global {
 		interface Locals {
 			requestId: string;
 			csrfToken: string;
+			theme: import('#lib/shared/theme.ts').Theme;
 		}
 	}
 }

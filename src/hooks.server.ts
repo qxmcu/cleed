@@ -4,6 +4,7 @@ import { CSRF_COOKIE, CSRF_HEADER, assertCsrf, newCsrfToken } from '#lib/server/
 import { toErrorResponse } from '#lib/server/errors.ts';
 import { applySecurityHeaders } from '#lib/server/headers.ts';
 import { enforceRateLimit } from '#lib/server/ratelimit.ts';
+import { THEME_COOKIE, parseTheme } from '#lib/shared/theme.ts';
 import { ulid } from '#lib/shared/ulid.ts';
 
 // Endpoints that authenticate with their own signature instead of the CSRF token.
@@ -50,7 +51,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		return applySecurityHeaders(toErrorResponse(err, event.locals.requestId));
 	}
 
-	const response = await resolve(event);
+	const theme = parseTheme(cookies.get(THEME_COOKIE));
+	event.locals.theme = theme;
+	const response = await resolve(event, {
+		transformPageChunk: ({ html }) => html.replace('%cleed.theme%', theme)
+	});
 	return applySecurityHeaders(response);
 };
 

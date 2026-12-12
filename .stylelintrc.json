@@ -3,7 +3,9 @@
 	"rules": {
 		"property-disallowed-list": [
 			["box-shadow", "text-shadow", "backdrop-filter"],
-			{ "message": "Cleed is flat: no shadows or glass. Use --rule borders or a --raised fill." }
+			{
+				"message": "Cleed is flat: no shadows or glass. Use --rule borders or a --raised fill."
+			}
 		],
 		"function-disallowed-list": [
 			[
@@ -14,23 +16,53 @@
 				"repeating-radial-gradient",
 				"repeating-conic-gradient"
 			],
-			{ "message": "No gradients in Cleed. Use flat token colours." }
+			{
+				"message": "No gradients in Cleed. Use flat token colours."
+			}
 		],
-		"color-no-hex": [true, { "message": "Use a design token (var(--…)), not a raw hex colour." }],
-		"color-named": ["never", { "message": "Use a design token (var(--…)), not a named colour." }],
+		"color-no-hex": [
+			true,
+			{
+				"message": "Use a design token (var(--\u2026)), not a raw hex colour."
+			}
+		],
+		"color-named": [
+			"never",
+			{
+				"message": "Use a design token (var(--\u2026)), not a named colour."
+			}
+		],
 		"declaration-property-value-disallowed-list": [
-			{ "/.*/": ["/#(fff|ffffff|000|000000)\\b/i", "/\\b(white|black)\\b/i"] },
-			{ "message": "Never #FFFFFF or #000000: use --paper and --ink." }
+			{
+				"/.*/": ["/#(fff|ffffff|000|000000)\\b/i", "/\\b(white|black)\\b/i"]
+			},
+			{
+				"message": "Never #FFFFFF or #000000: use --paper and --ink."
+			}
 		],
 		"selector-class-pattern": null,
 		"custom-property-pattern": null,
 		"no-descending-specificity": null,
-		"selector-pseudo-class-no-unknown": [true, { "ignorePseudoClasses": ["global"] }]
+		"selector-pseudo-class-no-unknown": [
+			true,
+			{
+				"ignorePseudoClasses": ["global"]
+			}
+		],
+		"custom-property-empty-line-before": null,
+		"property-no-vendor-prefix": [
+			true,
+			{
+				"ignoreProperties": ["text-size-adjust"]
+			}
+		]
 	},
 	"overrides": [
 		{
 			"files": ["src/lib/styles/tokens.css"],
-			"rules": { "color-no-hex": null }
+			"rules": {
+				"color-no-hex": null
+			}
 		}
 	],
 	"ignoreFiles": ["design/**", ".svelte-kit/**", "build/**", "node_modules/**"]
