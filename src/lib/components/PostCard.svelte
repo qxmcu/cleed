@@ -150,7 +150,7 @@
 					<a class="act" href="{post.url}#comments">
 						<MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" />
 						{post.commentCount}
-						{post.commentCount === 1 ? 'comment' : 'comments'}
+						<span class="word">{post.commentCount === 1 ? 'comment' : 'comments'}</span>
 					</a>
 					{#if post.feedbackCount !== undefined && post.feedbackCount !== null}
 						<a class="act" href="{post.url}#feedback">Feedback ({post.feedbackCount})</a>
@@ -336,6 +336,28 @@
 		font-size: var(--text-caption);
 		text-decoration: none;
 		cursor: pointer;
+	}
+
+	.act {
+		white-space: nowrap;
+	}
+
+	@media (width < 420px) {
+		.word {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		.actions {
+			gap: 0;
+		}
+
+		.vote-col {
+			margin-left: calc(-1 * var(--space-3));
+		}
 	}
 
 	.act.icon {

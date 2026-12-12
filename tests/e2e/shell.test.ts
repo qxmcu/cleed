@@ -1,0 +1,100 @@
+import { expect, test } from '@playwright/test';
+
+// The shell per breakpoint (spec: Layout and navigation). Uses the dev-only /dev/shell page for
+// the signed-in variant; real pages render the signed-out variant until sessions exist.
+
+test('signed-out shell: sign in, search and footer', async ({ page, viewport }) => {
+	await page.goto('/');
+	const w = viewport!.width;
+	await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible();
+	await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Promises' })).toBeVisible();
+	if (w < 768) {
+		await expect(page.getByRole('link', { name: 'Search' })).toBeVisible();
+		await expect(page.getByRole('searchbox')).toBeHidden();
+	} else {
+		await expect(page.getByRole('searchbox', { name: 'Search Cleed' })).toBeVisible();
+	}
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('signed-in shell matches the breakpoint layout', async ({ page, viewport }) => {
+	await page.goto('/dev/shell', { waitUntil: 'networkidle' });
+	const w = viewport!.width;
+	const bottom = page.locator('nav.bottombar');
+	const left = page.locator('nav.leftnav');
+	const rail = page.getByRole('complementary', { name: 'More from Cleed' });
+
+	if (w < 768) {
+		await expect(bottom).toBeVisible();
+		await expect(left).toBeHidden();
+		await expect(rail).toBeHidden();
+		await expect(bottom.getByRole('link', { name: 'Notifications, 12 unread' })).toBeVisible();
+	} else if (w < 1200) {
+		await expect(bottom).toBeHidden();
+		await expect(left).toBeVisible();
+		await expect(left.getByText('News', { exact: true })).toBeHidden();
+		await left.getByRole('button', { name: 'Expand menu' }).click();
+		await expect(left.getByText('News', { exact: true })).toBeVisible();
+		await expect(rail).toBeHidden();
+	} else {
+		await expect(left.getByText('News', { exact: true })).toBeVisible();
+		await expect(left.getByText('Kerala Builders')).toBeVisible();
+		await expect(rail).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Notifications, 12 unread' })).toBeVisible();
+	}
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('skip link jumps to the main content', async ({ page }) => {
+	await page.goto('/');
+	await page.keyboard.press('Tab');
+	const skip = page.getByRole('link', { name: 'Skip to content' });
+	await expect(skip).toBeFocused();
+	await skip.press('Enter');
+	await expect(page).toHaveURL(/#main$/);
+});
+
+test('"/" focuses search on wide screens', async ({ page, viewport }) => {
+	test.skip(viewport!.width < 768, 'phones open search as its own page');
+	await page.goto('/');
+	await page.locator('main').click();
+	await page.keyboard.press('/');
+	await expect(page.getByRole('searchbox', { name: 'Search Cleed' })).toBeFocused();
+});
+
+test('phone bottom bar hides on scroll down and returns on scroll up', async ({
+	page,
+	viewport
+}) => {
+	test.skip(viewport!.width >= 768, 'phones only');
+	await page.goto('/dev/shell', { waitUntil: 'networkidle' });
+	const bar = page.locator('nav.bottombar');
+	await page.mouse.wheel(0, 600);
+	await expect(bar).toHaveClass(/tucked/);
+	await page.mouse.wheel(0, -300);
+	await expect(bar).not.toHaveClass(/tucked/);
+});
+
+test('account menu lists the spec items for an admin', async ({ page, viewport }) => {
+	await page.goto('/dev/shell', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Account menu' }).click();
+	const items = page.getByRole('menuitem');
+	await expect(items).toHaveText([
+		'Profile',
+		'Bookmarks',
+		'Settings',
+		'Theme',
+		'Keyboard shortcuts',
+		'Help and legal',
+		'Admin',
+		'Mod queues',
+		'Sign out'
+	]);
+	expect(viewport).toBeTruthy();
+});

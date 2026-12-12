@@ -86,3 +86,18 @@ export type PersonCardData = Author & {
 	following: boolean;
 	isSelf?: boolean;
 };
+
+/** What the app shell needs about the signed-in member. */
+export type ShellUser = {
+	handle: string;
+	name: string;
+	avatarUrl?: string | null;
+	isAdmin: boolean;
+	modOf: { slug: string; name: string }[];
+	joined: {
+		slug: string;
+		name: string;
+		color: 'terracotta' | 'ochre' | 'olive' | 'dusty-blue' | 'clay';
+	}[];
+	unread: number;
+};

@@ -22,6 +22,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		cookies.set(CSRF_COOKIE, token, { path: '/', httpOnly: true, sameSite: 'lax', secure: true });
 	}
 	event.locals.csrfToken = token;
+	event.locals.user = null;
 
 	try {
 		if (!SAFE.has(request.method)) {
