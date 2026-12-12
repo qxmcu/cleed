@@ -6,9 +6,17 @@ import { applySecurityHeaders } from '#lib/server/headers.ts';
 import { enforceRateLimit } from '#lib/server/ratelimit.ts';
 import { THEME_COOKIE, parseTheme } from '#lib/shared/theme.ts';
 import { ulid } from '#lib/shared/ulid.ts';
+import { loadSession, sessionTokenFrom } from '#lib/server/auth/session.ts';
+import { Db } from '#lib/server/db.ts';
+import { requestUsers } from '#lib/server/api/context.ts';
+import { loadShellUser } from '#lib/server/shell.ts';
+
+// Paths a member who hasn't finished onboarding may still open.
+const ONBOARDING_OPEN = /^\/(onboarding|auth|api|legal|signin|consent|appeal|_app|dev)(\/|$)/;
 
 // Endpoints that authenticate with their own signature instead of the CSRF token.
 const CSRF_EXEMPT = new Set(['/api/ingest', '/api/telegram/webhook']);
+const isJob = (path: string) => path.startsWith('/api/jobs/');
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export const handle: Handle = async ({ event, resolve }) => {
@@ -23,12 +31,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 	event.locals.csrfToken = token;
 	event.locals.user = null;
+	event.locals.me = null;
 
 	try {
 		if (!SAFE.has(request.method)) {
 			const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
 			await enforceRateLimit(env.RL_WRITE, `ip:${ip}`);
-			if (!CSRF_EXEMPT.has(url.pathname)) {
+			if (!CSRF_EXEMPT.has(url.pathname) && !isJob(url.pathname)) {
 				let submitted = request.headers.get(CSRF_HEADER);
 				const type = request.headers.get('content-type') ?? '';
 				if (
@@ -50,6 +59,22 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	} catch (err) {
 		return applySecurityHeaders(toErrorResponse(err, event.locals.requestId));
+	}
+
+	const db = new Db(env.DB, env.APP_ENV === 'development');
+	const me = await loadSession(env, db, sessionTokenFrom(request));
+	event.locals.me = me;
+	requestUsers.set(request, me);
+	if (me && !url.pathname.startsWith('/api/')) {
+		event.locals.user = await loadShellUser(env, db, me);
+		if (me.status === 'onboarding' && !ONBOARDING_OPEN.test(url.pathname)) {
+			return applySecurityHeaders(
+				new Response(null, {
+					status: 302,
+					headers: { location: `/onboarding/${Math.min(Math.max(me.onboardingStep, 1), 5)}` }
+				})
+			);
+		}
 	}
 
 	const theme = parseTheme(cookies.get(THEME_COOKIE));

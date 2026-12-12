@@ -12,7 +12,10 @@
 		"PUBLIC_ORIGIN": "https://cleed.qxmcu.workers.dev",
 		// dev_outbox until the domain is bought and Resend is connected
 		"EMAIL_MODE": "dev_outbox",
-		"APP_ENV": "production"
+		"APP_ENV": "production",
+		// Image uploads stay off until R2 is enabled and bound as MEDIA.
+		"UPLOADS_ENABLED": "false",
+		"VAPID_SUBJECT": "https://cleed.qxmcu.workers.dev"
 	},
 	"d1_databases": [
 		{

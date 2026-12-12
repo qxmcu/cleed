@@ -1,0 +1,295 @@
+// OAuth sign-in and account linking (build-spec › Sign in, Onboarding, Key user flows 1 and 3).
+// Nothing is written to D1 for a new person until onboarding step 1 passes: the callback keeps
+// the verified identity in a sealed, 30-minute HttpOnly cookie.
+import { encrypt } from '../crypto.ts';
+import { Db } from '../db.ts';
+import {
+	clearCookie,
+	clientIp,
+	deviceLabel,
+	parseCookies,
+	redirect,
+	safeNext,
+	setCookie
+} from '../http.ts';
+import { keyedHash, pkceChallenge, randomToken, seal, timingSafeEqual, unseal } from '../keys.ts';
+import { outboundUrl } from '../outbound.ts';
+import { enforceRateLimit } from '../ratelimit.ts';
+import { sendNewDeviceEmail, sendProviderEmail } from '../security-email.ts';
+import { verifyTurnstile } from '../turnstile.ts';
+import { notify } from '../notify/notify.ts';
+import { ulid } from '../../shared/ulid.ts';
+import {
+	authorizeUrl,
+	exchangeCode,
+	fetchIdentity,
+	PROVIDER_NAMES,
+	requiresVerifiedEmail,
+	verifiedEmail,
+	type Provider,
+	type ProviderIdentity
+} from './providers.ts';
+import { loadSession, prepareSession, SESSION_COOKIE, sessionTokenFrom } from './session.ts';
+
+export const OAUTH_COOKIE = '__Host-cleed_oauth';
+export const PENDING_COOKIE = '__Host-cleed_pending';
+const OAUTH_TTL_MS = 10 * 60_000;
+export const PENDING_TTL_MS = 30 * 60_000;
+
+type OAuthState = {
+	p: Provider;
+	s: string; // state
+	v: string; // PKCE verifier
+	n: string; // next
+	m: 'signin' | 'link';
+	u?: string; // user id when linking
+};
+
+/** The verified identity waiting for onboarding step 1, plus the token for the repo import. */
+export type PendingIdentity = ProviderIdentity & { token: string | null; next: string };
+
+type Waiter = (p: Promise<unknown>) => void;
+
+const signinError = (code: string, extra: Record<string, string> = {}) =>
+	`/signin?${new URLSearchParams({ error: code, ...extra })}`;
+const linkResult = (params: Record<string, string>) =>
+	`/settings/sign-in?${new URLSearchParams(params)}`;
+
+export async function startOAuth(
+	env: Env,
+	request: Request,
+	provider: Provider
+): Promise<Response> {
+	const url = new URL(request.url);
+	const ip = clientIp(request);
+	try {
+		await enforceRateLimit(env.RL_AUTH, `ip:${ip}`);
+	} catch {
+		return redirect(signinError('rate_limited'));
+	}
+	const next = safeNext(url.searchParams.get('next'));
+	const linking = url.searchParams.get('link') === '1';
+	let userId: string | undefined;
+
+	if (linking) {
+		const user = await loadSession(env, new Db(env.DB), sessionTokenFrom(request));
+		if (!user) return redirect(`/signin?next=${encodeURIComponent('/settings/sign-in')}`);
+		userId = user.id;
+	} else {
+		const ok = await verifyTurnstile(env, url.searchParams.get('cf-turnstile-response'), ip);
+		if (!ok) return redirect(signinError('turnstile', next !== '/' ? { next } : {}));
+	}
+
+	const state: OAuthState = {
+		p: provider,
+		s: randomToken(24),
+		v: randomToken(48),
+		n: linking ? '/settings/sign-in' : next,
+		m: linking ? 'link' : 'signin',
+		u: userId
+	};
+	const cookie = await seal(env.DATA_KEY, OAUTH_COOKIE, state, OAUTH_TTL_MS);
+	const location = authorizeUrl(env, provider, {
+		origin: url.origin,
+		state: state.s,
+		challenge: await pkceChallenge(state.v)
+	});
+	return redirect(outboundUrl(env, location), [
+		setCookie(OAUTH_COOKIE, cookie, OAUTH_TTL_MS / 1000)
+	]);
+}
+
+export async function oauthCallback(
+	env: Env,
+	request: Request,
+	provider: Provider,
+	waitUntil: Waiter
+): Promise<Response> {
+	const url = new URL(request.url);
+	const cookies = parseCookies(request.headers.get('cookie'));
+	const state = await unseal<OAuthState>(env.DATA_KEY, OAUTH_COOKIE, cookies[OAUTH_COOKIE]);
+	const clear = [clearCookie(OAUTH_COOKIE)];
+	const returnedState = url.searchParams.get('state') ?? '';
+
+	// The state cookie is single use: it is cleared on every outcome.
+	if (
+		!state ||
+		state.p !== provider ||
+		!returnedState ||
+		!timingSafeEqual(state.s, returnedState)
+	) {
+		return redirect(signinError('state'), clear);
+	}
+	const fail = (code: string, extra: Record<string, string> = {}) =>
+		redirect(
+			state.m === 'link' ? linkResult({ error: code, ...extra }) : signinError(code, extra),
+			clear
+		);
+
+	if (url.searchParams.get('error')) return fail('cancelled', { provider });
+	const code = url.searchParams.get('code');
+	if (!code || code.length > 2048) return fail('provider', { provider });
+
+	let token: string;
+	let identity: ProviderIdentity;
+	try {
+		token = await exchangeCode(env, provider, { origin: url.origin, code, verifier: state.v });
+		identity = await fetchIdentity(env, provider, token);
+	} catch {
+		return fail('provider', { provider });
+	}
+
+	if (requiresVerifiedEmail(provider) && !verifiedEmail(identity)) {
+		return fail('unverified', { provider });
+	}
+
+	const banHash = await keyedHash(env.DATA_KEY, 'ban', `${provider}:${identity.providerUserId}`);
+	const banned = await env.DB.prepare('SELECT 1 FROM ban_fingerprints WHERE hmac = ?')
+		.bind(banHash)
+		.first();
+	if (banned) return fail('banned');
+
+	const existing = await env.DB.prepare(
+		`SELECT i.user_id, u.status, u.onboarding_step FROM identities i JOIN users u ON u.id = i.user_id
+		  WHERE i.provider = ? AND i.provider_user_id = ?`
+	)
+		.bind(provider, identity.providerUserId)
+		.first<{ user_id: string; status: string; onboarding_step: number }>();
+
+	if (state.m === 'link') {
+		return linkIdentity(env, request, state, identity, existing?.user_id ?? null, clear, waitUntil);
+	}
+
+	if (existing) {
+		if (existing.status === 'banned') return fail('banned');
+		return signInExisting(env, request, existing.user_id, existing, state.n, clear, waitUntil);
+	}
+
+	// New person. Never merge by email: if the verified email already belongs to an account,
+	// send them to sign in with that provider and link this one in Settings.
+	const email = verifiedEmail(identity);
+	if (email) {
+		const emailHash = await keyedHash(env.DATA_KEY, 'email', email);
+		const match = await env.DB.prepare(
+			'SELECT provider FROM identities WHERE email_hash = ? LIMIT 1'
+		)
+			.bind(emailHash)
+			.first<{ provider: Provider }>();
+		if (match) return fail('email_match', { provider: match.provider, new: provider });
+	}
+
+	const pending: PendingIdentity = {
+		...identity,
+		email,
+		emailVerified: !!email,
+		token: provider === 'github' || provider === 'gitlab' ? token : null,
+		next: state.n
+	};
+	const sealed = await seal(env.DATA_KEY, PENDING_COOKIE, pending, PENDING_TTL_MS);
+	return redirect('/onboarding/1', [
+		...clear,
+		setCookie(PENDING_COOKIE, sealed, PENDING_TTL_MS / 1000)
+	]);
+}
+
+async function signInExisting(
+	env: Env,
+	request: Request,
+	userId: string,
+	user: { status: string; onboarding_step: number },
+	next: string,
+	clear: string[],
+	waitUntil: Waiter
+): Promise<Response> {
+	const now = Date.now();
+	const session = await prepareSession(env, userId, request, now);
+	const known = await env.DB.prepare(
+		'SELECT 1 FROM known_devices WHERE user_id = ? AND device_hash = ?'
+	)
+		.bind(userId, session.deviceHash)
+		.first();
+	const device = request.headers.get('user-agent');
+	const statements = [session.statement];
+	if (!known) {
+		statements.push(
+			env.DB.prepare(
+				'INSERT OR IGNORE INTO known_devices (user_id, device_hash, label) VALUES (?, ?, ?)'
+			).bind(userId, session.deviceHash, null)
+		);
+	}
+	await env.DB.batch(statements);
+	if (!known) {
+		const cf = (request as Request & { cf?: { city?: string } }).cf;
+		waitUntil(
+			sendNewDeviceEmail(env, userId, {
+				device: deviceLabel(device),
+				city: cf?.city ?? null,
+				at: now
+			})
+		);
+	}
+	const location =
+		user.status === 'onboarding' ? `/onboarding/${Math.min(user.onboarding_step, 5)}` : next;
+	return redirect(location, [...clear, clearCookie(PENDING_COOKIE), ...session.cookies]);
+}
+
+async function linkIdentity(
+	env: Env,
+	request: Request,
+	state: OAuthState,
+	identity: ProviderIdentity,
+	ownerId: string | null,
+	clear: string[],
+	waitUntil: Waiter
+): Promise<Response> {
+	const current = await loadSession(env, new Db(env.DB), sessionTokenFrom(request));
+	if (!current || current.id !== state.u) {
+		return redirect(signinError('state'), clear);
+	}
+	if (ownerId && ownerId !== current.id) {
+		return redirect(linkResult({ error: 'taken', provider: identity.provider }), clear);
+	}
+	if (ownerId === current.id) {
+		return redirect(linkResult({ linked: identity.provider }), clear);
+	}
+	const email = verifiedEmail(identity);
+	const now = Date.now();
+	await env.DB.prepare(
+		`INSERT INTO identities (id, user_id, provider, provider_user_id, provider_handle, email_enc,
+		                         email_verified, email_hash, linked_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	)
+		.bind(
+			ulid(now),
+			current.id,
+			identity.provider,
+			identity.providerUserId,
+			identity.handle,
+			email ? await encrypt(email, env.DATA_KEY) : null,
+			email ? 1 : 0,
+			email ? await keyedHash(env.DATA_KEY, 'email', email) : null,
+			now
+		)
+		.run();
+	waitUntil(
+		Promise.all([
+			notify(env, {
+				userId: current.id,
+				type: 'provider_linked',
+				target: 'settings:sign-in',
+				text: `${PROVIDER_NAMES[identity.provider]} was linked to your account`,
+				url: '/settings/sign-in'
+			}),
+			sendProviderEmail(env, current.id, identity.provider, 'linked')
+		])
+	);
+	return redirect(linkResult({ linked: identity.provider }), clear);
+}
+
+/** Reads and checks the pending-identity cookie (onboarding step 1). */
+export async function readPending(env: Env, request: Request): Promise<PendingIdentity | null> {
+	const cookies = parseCookies(request.headers.get('cookie'));
+	return unseal<PendingIdentity>(env.DATA_KEY, PENDING_COOKIE, cookies[PENDING_COOKIE]);
+}
+
+export { SESSION_COOKIE };

@@ -1,0 +1,372 @@
+// Comments (build-spec › Post page › Comments): nested 3 levels (depth 0–2). Replies to a
+// depth-2 comment keep depth 2 and are read through "Continue thread →". Swear masking is
+// stored at write time. Sorts: Best (score), Newest, Oldest, with keyset paging of top-level
+// comments, 25 per page.
+import { ApiError, errors } from '../errors.ts';
+import type { Db } from '../db.ts';
+import type { SessionUser } from '../auth/session.ts';
+import { masksSwears, type Actor } from '../permissions.ts';
+import { ulid } from '../../shared/ulid.ts';
+import { maskText } from './swears.ts';
+import { renderMarkdown } from './markdown.ts';
+import { notifyMentions } from './posts.ts';
+import { notify } from '../notify/notify.ts';
+import { labelContent } from '../moderation/llamaguard.ts';
+import { encodeCursor, decodeCursor, PAGE_SIZE } from './feed.ts';
+import { latestConsent, consentStatement } from '../consent.ts';
+
+export const COMMENT_MAX = 10_000;
+export const COMMENT_SORTS = ['best', 'newest', 'oldest'] as const;
+export type CommentSort = (typeof COMMENT_SORTS)[number];
+const MAX_DEPTH = 2;
+
+export type CommentView = {
+	id: string;
+	parentId: string | null;
+	depth: number;
+	author: { handle: string; name: string; suspended: boolean; isOp: boolean } | null;
+	html: string;
+	createdAt: number;
+	editedAt: number | null;
+	score: number;
+	myVote: -1 | 0 | 1;
+	status: 'live' | 'held' | 'removed' | 'deleted';
+	isOwn: boolean;
+	hasMore: boolean;
+	replies: CommentView[];
+};
+
+type Row = {
+	id: string;
+	parent_id: string | null;
+	author_id: string | null;
+	body_html: string;
+	body_html_masked: string;
+	depth: number;
+	status: CommentView['status'];
+	score: number;
+	edited_at: number | null;
+	created_at: number;
+	handle: string | null;
+	display_name: string | null;
+	author_status: string | null;
+};
+
+const COLS = `c.id, c.parent_id, c.author_id, c.body_html, c.body_html_masked, c.depth, c.status, c.score,
+	c.edited_at, c.created_at, u.handle, u.display_name, u.status AS author_status`;
+
+type Post = {
+	id: string;
+	author_id: string;
+	status: string;
+	is_locked: number;
+	slug: string;
+	type: string;
+	title: string | null;
+};
+
+async function livePost(env: Env, postId: string): Promise<Post> {
+	const p = await env.DB.prepare(
+		'SELECT id, author_id, status, is_locked, slug, type, title FROM posts WHERE id = ?'
+	)
+		.bind(postId)
+		.first<Post>();
+	if (!p || p.status !== 'live') throw errors.notFound();
+	return p;
+}
+
+export async function createComment(
+	env: Env,
+	request: Request,
+	me: Actor,
+	postId: string,
+	raw: { body?: unknown; parentId?: unknown; contentAck?: unknown },
+	waitUntil: (p: Promise<unknown>) => void,
+	now = Date.now()
+) {
+	const body = typeof raw.body === 'string' ? raw.body.replace(/\r\n/g, '\n').trim() : '';
+	if (!body) throw new ApiError(400, 'body_required', 'Write something first.');
+	if ([...body].length > COMMENT_MAX)
+		throw new ApiError(400, 'body_too_long', 'That comment is too long.');
+	const post = await livePost(env, postId);
+	if (post.is_locked) throw new ApiError(403, 'locked', 'Comments are locked');
+	const blocked = await env.DB.prepare('SELECT 1 FROM blocks WHERE user_id = ? AND blocked_id = ?')
+		.bind(post.author_id, me.id)
+		.first();
+	if (blocked) throw errors.forbidden("You can't comment here.");
+
+	let depth = 0;
+	let parentAuthor: string | null = null;
+	const parentId = typeof raw.parentId === 'string' && raw.parentId ? raw.parentId : null;
+	if (parentId) {
+		const parent = await env.DB.prepare(
+			'SELECT post_id, depth, author_id, status FROM comments WHERE id = ?'
+		)
+			.bind(parentId)
+			.first<{ post_id: string; depth: number; author_id: string | null; status: string }>();
+		if (!parent || parent.post_id !== postId || parent.status !== 'live') throw errors.notFound();
+		depth = Math.min(parent.depth + 1, MAX_DEPTH);
+		parentAuthor = parent.author_id;
+	}
+
+	const ack = await latestConsent(env, me.id, 'content_ack');
+	if (!ack && raw.contentAck !== true) {
+		throw new ApiError(
+			428,
+			'content_ack_required',
+			'Please read and accept the posting notice first.'
+		);
+	}
+
+	const id = ulid(now);
+	const statements = [
+		env.DB.prepare(
+			`INSERT INTO comments (id, post_id, parent_id, author_id, body, body_masked, body_html, body_html_masked, depth, status, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		).bind(
+			id,
+			postId,
+			parentId,
+			me.id,
+			body,
+			maskText(body),
+			renderMarkdown(body, { mask: false }),
+			renderMarkdown(body, { mask: true }),
+			depth,
+			'live',
+			now
+		),
+		env.DB.prepare(
+			'UPDATE posts SET comment_count = comment_count + 1, last_activity_at = ? WHERE id = ?'
+		).bind(now, postId)
+	];
+	if (!ack)
+		statements.push(
+			await consentStatement(env, request, me.id, 'content_ack', 'given', 'dialog', now)
+		);
+	await env.DB.batch(statements);
+
+	const base = post.type === 'build' ? `/b/${post.id}/${post.slug}` : `/p/${post.id}/${post.slug}`;
+	const url = `${base}#c-${id}`;
+	waitUntil(
+		Promise.allSettled([
+			labelContent(env, `comment:${id}`, body),
+			notifyMentions(env, me, body, `comment:${postId}:${id}`, url),
+			notify(env, {
+				userId: post.author_id,
+				type: 'reply',
+				actorId: me.id,
+				target: `comment:${postId}:${id}`,
+				groupKey: `reply:post:${postId}`,
+				text: `${me.displayName} replied to your post`,
+				url
+			}),
+			parentAuthor && parentAuthor !== post.author_id
+				? notify(env, {
+						userId: parentAuthor,
+						type: 'reply',
+						actorId: me.id,
+						target: `comment:${postId}:${id}`,
+						groupKey: `reply:comment:${parentId}`,
+						text: `${me.displayName} replied to your comment`,
+						url
+					})
+				: Promise.resolve()
+		])
+	);
+	return { id, depth, url };
+}
+
+export async function editComment(
+	env: Env,
+	me: SessionUser,
+	id: string,
+	raw: { body?: unknown },
+	now = Date.now()
+) {
+	const body = typeof raw.body === 'string' ? raw.body.replace(/\r\n/g, '\n').trim() : '';
+	if (!body) throw new ApiError(400, 'body_required', 'Write something first.');
+	if ([...body].length > COMMENT_MAX)
+		throw new ApiError(400, 'body_too_long', 'That comment is too long.');
+	const c = await env.DB.prepare('SELECT author_id, status, created_at FROM comments WHERE id = ?')
+		.bind(id)
+		.first<{ author_id: string | null; status: string; created_at: number }>();
+	if (!c || c.status === 'deleted' || c.status === 'removed') throw errors.notFound();
+	if (c.author_id !== me.id) throw errors.forbidden('Only the author can edit this comment.');
+	await env.DB.prepare(
+		'UPDATE comments SET body = ?, body_masked = ?, body_html = ?, body_html_masked = ?, edited_at = ? WHERE id = ?'
+	)
+		.bind(
+			body,
+			maskText(body),
+			renderMarkdown(body, { mask: false }),
+			renderMarkdown(body, { mask: true }),
+			now - c.created_at > 10 * 60_000 ? now : null,
+			id
+		)
+		.run();
+	return { ok: true };
+}
+
+/** Deleted comments keep their place in the thread as "[deleted]". */
+export async function deleteComment(env: Env, me: SessionUser, id: string) {
+	const c = await env.DB.prepare('SELECT author_id, status FROM comments WHERE id = ?')
+		.bind(id)
+		.first<{ author_id: string | null; status: string }>();
+	if (!c || c.status === 'deleted') throw errors.notFound();
+	if (c.author_id !== me.id) throw errors.forbidden('Only the author can delete this comment.');
+	await env.DB.prepare(
+		"UPDATE comments SET status = 'deleted', body = '', body_masked = '', body_html = '', body_html_masked = '' WHERE id = ?"
+	)
+		.bind(id)
+		.run();
+	return { ok: true };
+}
+
+function toView(
+	r: Row,
+	me: SessionUser | null,
+	mask: boolean,
+	opId: string,
+	votes: Map<string, 1 | -1>
+): CommentView {
+	const gone = r.status === 'deleted' || r.status === 'removed';
+	const suspended = r.author_status === 'banned';
+	return {
+		id: r.id,
+		parentId: r.parent_id,
+		depth: r.depth,
+		author:
+			gone || !r.author_id
+				? null
+				: {
+						handle: suspended ? '' : (r.handle ?? ''),
+						name: suspended ? '[suspended]' : (r.display_name ?? '[deleted]'),
+						suspended,
+						isOp: r.author_id === opId
+					},
+		html: gone ? '' : mask ? r.body_html_masked : r.body_html,
+		createdAt: r.created_at,
+		editedAt: r.edited_at,
+		score: Math.round(r.score),
+		myVote: votes.get(r.id) ?? 0,
+		status: r.status,
+		isOwn: !!me && r.author_id === me.id,
+		hasMore: false,
+		replies: []
+	};
+}
+
+/**
+ * One page of the thread: top-level comments by sort (keyset), each with up to 2 levels of
+ * replies. With `root`, the thread below one comment ("Continue thread →").
+ */
+export async function loadComments(
+	env: Env,
+	db: Db,
+	me: SessionUser | null,
+	post: { id: string; author_id: string },
+	opts: { sort: CommentSort; cursor: string | null; root?: string | null }
+) {
+	const mask = masksSwears(me);
+	const c = decodeCursor(opts.cursor);
+	let top: Row[];
+	if (opts.root) {
+		top = await db.all<Row>(
+			`SELECT ${COLS} FROM comments c LEFT JOIN users u ON u.id = c.author_id WHERE c.id = ? AND c.post_id = ?`,
+			opts.root,
+			post.id
+		);
+	} else if (opts.sort === 'best') {
+		top = await db.all<Row>(
+			`SELECT ${COLS} FROM comments c INDEXED BY comments_post_depth_score LEFT JOIN users u ON u.id = c.author_id
+			  WHERE c.post_id = ? AND c.depth = 0 AND c.parent_id IS NULL AND c.status != 'held'
+			  ${c ? 'AND (c.score < ? OR (c.score = ? AND c.id < ?))' : ''}
+			  ORDER BY c.score DESC, c.id DESC LIMIT ?`,
+			post.id,
+			...(c ? [c.k, c.k, c.id] : []),
+			PAGE_SIZE + 1
+		);
+	} else {
+		const desc = opts.sort === 'newest';
+		top = await db.all<Row>(
+			`SELECT ${COLS} FROM comments c INDEXED BY comments_post_depth_created LEFT JOIN users u ON u.id = c.author_id
+			  WHERE c.post_id = ? AND c.depth = 0 AND c.parent_id IS NULL AND c.status != 'held'
+			  ${c ? `AND (c.created_at ${desc ? '<' : '>'} ? OR (c.created_at = ? AND c.id ${desc ? '<' : '>'} ?))` : ''}
+			  ORDER BY c.created_at ${desc ? 'DESC' : 'ASC'}, c.id ${desc ? 'DESC' : 'ASC'} LIMIT ?`,
+			post.id,
+			...(c ? [c.k, c.k, c.id] : []),
+			PAGE_SIZE + 1
+		);
+	}
+	const more = !opts.root && top.length > PAGE_SIZE;
+	top = top.slice(0, PAGE_SIZE);
+
+	const level1 = top.length
+		? await db.all<Row>(
+				`SELECT ${COLS} FROM comments c LEFT JOIN users u ON u.id = c.author_id
+				  WHERE c.parent_id IN (${top.map(() => '?').join(',')}) AND c.status != 'held' ORDER BY c.created_at LIMIT 100`,
+				...top.map((t) => t.id)
+			)
+		: [];
+	const level2 = level1.length
+		? await db.all<Row>(
+				`SELECT ${COLS} FROM comments c LEFT JOIN users u ON u.id = c.author_id
+				  WHERE c.parent_id IN (${level1.map(() => '?').join(',')}) AND c.status != 'held' ORDER BY c.created_at LIMIT 100`,
+				...level1.map((t) => t.id)
+			)
+		: [];
+	const deeper = level2.length
+		? await db.all<{ parent_id: string }>(
+				`SELECT DISTINCT parent_id FROM comments WHERE parent_id IN (${level2.map(() => '?').join(',')}) AND status != 'held'`,
+				...level2.map((t) => t.id)
+			)
+		: [];
+
+	// Comments hidden by the post author ("Hide this user's comments on my posts").
+	const all = [...top, ...level1, ...level2];
+	const authorIds = [...new Set(all.map((r) => r.author_id).filter((x): x is string => !!x))];
+	const hiddenAuthors = authorIds.length
+		? new Set(
+				(
+					await db.all<{ muted_id: string }>(
+						`SELECT muted_id FROM mutes WHERE user_id = ? AND kind = 'hide_comments' AND muted_id IN (${authorIds.map(() => '?').join(',')})`,
+						post.author_id,
+						...authorIds
+					)
+				).map((r) => r.muted_id)
+			)
+		: new Set<string>();
+	const votes = new Map<string, 1 | -1>();
+	if (me && all.length) {
+		for (const v of await db.all<{ target_id: string; value: 1 | -1 }>(
+			`SELECT target_id, value FROM votes WHERE user_id = ? AND target_type = 'comment' AND target_id IN (${all.map(() => '?').join(',')})`,
+			me.id,
+			...all.map((r) => r.id)
+		))
+			votes.set(v.target_id, v.value);
+	}
+
+	const keep = (r: Row) =>
+		!(r.author_id && hiddenAuthors.has(r.author_id) && r.author_id !== me?.id);
+	const views = new Map<string, CommentView>();
+	for (const r of all.filter(keep)) views.set(r.id, toView(r, me, mask, post.author_id, votes));
+	const deeperSet = new Set(deeper.map((d) => d.parent_id));
+	for (const r of [...level1, ...level2]) {
+		const v = views.get(r.id);
+		const parent = r.parent_id ? views.get(r.parent_id) : undefined;
+		if (v && parent) parent.replies.push(v);
+	}
+	for (const r of level2) {
+		const v = views.get(r.id);
+		if (v && deeperSet.has(r.id)) v.hasMore = true;
+	}
+	const items = top.filter(keep).map((t) => views.get(t.id)!);
+	const last = top[top.length - 1];
+	const nextCursor =
+		more && last
+			? encodeCursor({ k: opts.sort === 'best' ? last.score : last.created_at, id: last.id })
+			: null;
+	void env;
+	return { items, nextCursor };
+}

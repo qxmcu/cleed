@@ -1,7 +1,7 @@
 // CSRF protection for every write: a random token in an HttpOnly __Host- cookie that the
 // page also receives through server-rendered data. Writes must send it back in the
 // x-csrf-token header (or a _csrf form field) and come from our own origin.
-// Phase 2 binds the token to the session.
+// A new token is issued whenever a session starts, so a token seen before sign-in is useless after.
 import { errors } from './errors.ts';
 
 export const CSRF_COOKIE = '__Host-cleed_csrf';
@@ -46,4 +46,13 @@ export function assertCsrf(opts: {
 	if (opts.origin !== null && opts.origin !== opts.expectedOrigin) throw errors.csrf();
 	if (!opts.cookieToken || !opts.submitted) throw errors.csrf();
 	if (!timingSafeEqual(opts.cookieToken, opts.submitted)) throw errors.csrf();
+}
+
+/** Adds a fresh CSRF cookie to a response that starts a session. */
+export function rotateCsrfOnSignIn(response: Response): Response {
+	const starts = response.headers
+		.getSetCookie()
+		.some((c) => c.startsWith('__Host-cleed_session=') && !c.includes('Max-Age=0'));
+	if (starts) response.headers.append('set-cookie', csrfCookie(newCsrfToken()));
+	return response;
 }

@@ -1,0 +1,587 @@
+// Creating, editing and deleting posts (build-spec › Editor; Key user flow 5).
+// Checks before posting: flair, alt text, self-promo cooldown, first-24-hours link block,
+// duplicates of the last 10 posts, Builder tier for builds, the one-time content notice.
+import { errors, ApiError } from '../errors.ts';
+import { sha256Hex } from '../keys.ts';
+import { ulid } from '../../shared/ulid.ts';
+import { FLAIRS, type Flair } from '../../shared/catalog.ts';
+import { buildPosting, canPostLinks, type Actor } from '../permissions.ts';
+import { consentStatement, latestConsent } from '../consent.ts';
+import { maskText } from './swears.ts';
+import { mentionedHandles, plainExcerpt, renderMarkdown } from './markdown.ts';
+import { labelContent } from '../moderation/llamaguard.ts';
+import { unfurl } from './unfurl.ts';
+import { notify } from '../notify/notify.ts';
+import { slugify } from '../../shared/slug.ts';
+
+export const POST_TYPES = ['post', 'discussion', 'devlog', 'build'] as const;
+export type PostType = (typeof POST_TYPES)[number];
+export const MICRO_MAX = 500;
+export const BODY_MAX = 20_000;
+export const TITLE_MAX = 150;
+export const ONE_LINER_MAX = 80;
+export const SELF_PROMO_COOLDOWN_MS = 48 * 3_600_000;
+export const EDIT_GRACE_MS = 10 * 60_000;
+export const MAX_IMAGES = 4;
+export const MAX_STACK = 10;
+export const MAX_LINKS = 4;
+export const BUILD_STATUSES = ['idea', 'wip', 'launched'] as const;
+export const FEEDBACK_MODES = ['roast_my_build', 'feedback_welcome', 'just_sharing'] as const;
+const LINK_KINDS = ['live', 'repo', 'store', 'other'] as const;
+
+export type ImageInput = { key: string; alt: string; ai: boolean };
+export type BuildInput = {
+	name: string;
+	oneLiner: string;
+	status: (typeof BUILD_STATUSES)[number];
+	links: Partial<Record<(typeof LINK_KINDS)[number], string>>;
+	stack: string[];
+	coverKey?: string | null;
+};
+export type PostInput = {
+	type: PostType;
+	title: string | null;
+	body: string;
+	flair: Flair;
+	communityId: string | null;
+	alsoMain: boolean;
+	hubId: string | null;
+	isMature: boolean;
+	aiAssisted: boolean;
+	feedbackMode: (typeof FEEDBACK_MODES)[number] | null;
+	link: string | null;
+	images: ImageInput[];
+	build: BuildInput | null;
+	contentAck: boolean;
+};
+
+const fail = (code: string, message: string, status = 400) => new ApiError(status, code, message);
+const isStr = (v: unknown): v is string => typeof v === 'string';
+const isHttpsUrl = (v: string) => {
+	try {
+		const u = new URL(v);
+		return u.protocol === 'https:' && !u.username && !u.password;
+	} catch {
+		return false;
+	}
+};
+
+/** Shape and length checks for a new or edited post. Throws 400 with a field-specific code. */
+export function parsePostInput(raw: Record<string, unknown>, uploadsEnabled: boolean): PostInput {
+	const type = raw.type;
+	if (!isStr(type) || !(POST_TYPES as readonly string[]).includes(type))
+		throw fail('type', 'Pick a post type.');
+	const flair = raw.flair;
+	if (!isStr(flair) || !FLAIRS.some((f) => f.id === flair))
+		throw fail('flair_required', 'Pick a flair.');
+	const title = isStr(raw.title) ? raw.title.trim() : '';
+	const body = isStr(raw.body) ? raw.body.replace(/\r\n/g, '\n').trim() : '';
+
+	if (type === 'post') {
+		if (!body) throw fail('body_required', 'Write something first.');
+		if ([...body].length > MICRO_MAX)
+			throw fail('body_too_long', `Posts are up to ${MICRO_MAX} characters.`);
+	} else {
+		if ((type === 'discussion' || type === 'devlog') && !title)
+			throw fail('title_required', 'Add a title.');
+		if ([...body].length > BODY_MAX)
+			throw fail('body_too_long', `That's over ${BODY_MAX.toLocaleString('en-IN')} characters.`);
+		if (type !== 'build' && !body) throw fail('body_required', 'Write something first.');
+	}
+	if ([...title].length > TITLE_MAX)
+		throw fail('title_too_long', `Titles are up to ${TITLE_MAX} characters.`);
+
+	let build: BuildInput | null = null;
+	if (type === 'build') {
+		const b = (raw.build ?? {}) as Record<string, unknown>;
+		const name = isStr(b.name) ? b.name.trim() : '';
+		const oneLiner = isStr(b.oneLiner) ? b.oneLiner.trim() : '';
+		if (!name) throw fail('name_required', 'Give your build a name.');
+		if ([...name].length > 60) throw fail('name_too_long', 'Names are up to 60 characters.');
+		if (!oneLiner) throw fail('one_liner_required', 'Add a one-liner.');
+		if ([...oneLiner].length > ONE_LINER_MAX)
+			throw fail('one_liner_too_long', `One-liners are up to ${ONE_LINER_MAX} characters.`);
+		const status =
+			isStr(b.status) && (BUILD_STATUSES as readonly string[]).includes(b.status)
+				? (b.status as BuildInput['status'])
+				: null;
+		if (!status) throw fail('build_status', 'Pick a status.');
+		const links: BuildInput['links'] = {};
+		const rawLinks = (b.links ?? {}) as Record<string, unknown>;
+		for (const [k, v] of Object.entries(rawLinks)) {
+			if (!(LINK_KINDS as readonly string[]).includes(k)) throw fail('links', 'Unknown link type.');
+			if (v === '' || v === null || v === undefined) continue;
+			if (!isStr(v) || !isHttpsUrl(v) || v.length > 500)
+				throw fail('links', 'Links must start with https://');
+			links[k as keyof BuildInput['links']] = v;
+		}
+		if (Object.keys(links).length > MAX_LINKS) throw fail('links', `Up to ${MAX_LINKS} links.`);
+		const stack = Array.isArray(b.stack) ? b.stack : [];
+		if (stack.length > MAX_STACK) throw fail('stack', `Up to ${MAX_STACK} stack tags.`);
+		const cleanStack = [
+			...new Set(
+				stack
+					.map((s) => (isStr(s) ? s.trim().toLowerCase() : ''))
+					.filter((s) => /^[a-z0-9+#.\- ]{1,30}$/.test(s))
+			)
+		];
+		if (cleanStack.length !== stack.length)
+			throw fail('stack', 'Stack tags are short words like "svelte" or "c++".');
+		const coverKey = isStr(b.coverKey) && b.coverKey ? b.coverKey : null;
+		if (coverKey && !uploadsEnabled)
+			throw fail('uploads_disabled', 'Image uploads are not available yet.');
+		build = { name, oneLiner, status, links, stack: cleanStack, coverKey };
+	}
+
+	const images: ImageInput[] = [];
+	if (Array.isArray(raw.images) && raw.images.length) {
+		if (!uploadsEnabled) throw fail('uploads_disabled', 'Image uploads are not available yet.');
+		if (raw.images.length > MAX_IMAGES) throw fail('images', `Up to ${MAX_IMAGES} images.`);
+		for (const img of raw.images as Record<string, unknown>[]) {
+			const key = isStr(img?.key) ? img.key : '';
+			const alt = isStr(img?.alt) ? img.alt.trim() : '';
+			if (!/^[a-f0-9]{64}$/.test(key)) throw fail('images', 'That image could not be found.');
+			if (!alt) throw fail('alt_required', 'Add alt text to every image.');
+			if (alt.length > 250) throw fail('alt_too_long', 'Alt text is up to 250 characters.');
+			if (typeof img.ai !== 'boolean')
+				throw fail('ai_label_required', 'Say whether each image is AI-generated or AI-edited.');
+			images.push({ key, alt, ai: img.ai });
+		}
+	}
+
+	const link = isStr(raw.link) && raw.link.trim() ? raw.link.trim() : null;
+	if (link && (!isHttpsUrl(link) || link.length > 500))
+		throw fail('link', 'Links must start with https://');
+	const feedbackMode =
+		isStr(raw.feedbackMode) && (FEEDBACK_MODES as readonly string[]).includes(raw.feedbackMode)
+			? (raw.feedbackMode as PostInput['feedbackMode'])
+			: null;
+	if (raw.feedbackMode && !feedbackMode) throw fail('feedback_mode', 'Unknown feedback mode.');
+
+	return {
+		type: type as PostType,
+		title: title || null,
+		body,
+		flair: flair as Flair,
+		communityId: isStr(raw.communityId) && raw.communityId ? raw.communityId : null,
+		alsoMain: raw.alsoMain !== false,
+		hubId: isStr(raw.hubId) && raw.hubId ? raw.hubId : null,
+		isMature: raw.isMature === true,
+		aiAssisted: raw.aiAssisted === true,
+		feedbackMode,
+		link,
+		images,
+		build,
+		contentAck: raw.contentAck === true
+	};
+}
+
+const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>()]+|\bwww\.[a-z0-9-]+\.[a-z]{2,}/i;
+
+export function containsLink(input: Pick<PostInput, 'body' | 'link' | 'build' | 'title'>): boolean {
+	if (input.link) return true;
+	if (input.build && Object.keys(input.build.links).length) return true;
+	return URL_IN_TEXT.test(input.body) || URL_IN_TEXT.test(input.title ?? '');
+}
+
+/** Show & Tell and builds are self-promo; so is a discussion linking to one's own build. */
+async function isSelfPromo(env: Env, authorId: string, input: PostInput): Promise<boolean> {
+	if (input.type === 'build' || input.flair === 'show_and_tell') return true;
+	if (input.type !== 'discussion') return false;
+	const ids = [...input.body.matchAll(/\/(?:b|p)\/([0-9A-HJKMNP-TV-Z]{26})/g)].map((m) => m[1]!);
+	if (!ids.length) return false;
+	const own = await env.DB.prepare(
+		`SELECT 1 FROM posts WHERE id IN (${ids.map(() => '?').join(',')}) AND author_id = ? AND type = 'build' LIMIT 1`
+	)
+		.bind(...ids.slice(0, 10), authorId)
+		.first();
+	return !!own;
+}
+
+/** When the next Show & Tell is allowed, or null if now. */
+export async function selfPromoAvailableAt(
+	env: Env,
+	authorId: string,
+	now = Date.now()
+): Promise<number | null> {
+	const last = await env.DB.prepare(
+		`SELECT created_at FROM posts
+		  WHERE author_id = ? AND created_at > ? AND listed = 1 AND status != 'deleted'
+		    AND (flair = 'show_and_tell' OR type = 'build' OR body_hash LIKE 'promo:%')
+		  ORDER BY created_at DESC LIMIT 1`
+	)
+		.bind(authorId, now - SELF_PROMO_COOLDOWN_MS)
+		.first<{ created_at: number }>();
+	return last ? last.created_at + SELF_PROMO_COOLDOWN_MS : null;
+}
+
+export async function contentHash(
+	input: Pick<PostInput, 'title' | 'body'>,
+	promo: boolean
+): Promise<string> {
+	const norm = `${input.title ?? ''}\n${input.body}`.toLowerCase().replace(/\s+/g, ' ').trim();
+	return `${promo ? 'promo:' : ''}${await sha256Hex(norm)}`;
+}
+
+async function isDuplicate(env: Env, authorId: string, hash: string): Promise<boolean> {
+	const recent = await env.DB.prepare(
+		`SELECT body_hash FROM posts WHERE author_id = ? AND status != 'deleted' ORDER BY created_at DESC LIMIT 10`
+	)
+		.bind(authorId)
+		.all<{ body_hash: string | null }>();
+	const bare = hash.replace(/^promo:/, '');
+	return recent.results.some((r) => r.body_hash?.replace(/^promo:/, '') === bare);
+}
+
+async function checkReferences(env: Env, me: Actor, input: PostInput) {
+	if (input.communityId) {
+		const c = await env.DB.prepare(
+			`SELECT c.archived, (SELECT 1 FROM community_bans b WHERE b.community_id = c.id AND b.user_id = ?
+			         AND (b.expires_at IS NULL OR b.expires_at > ?)) AS banned
+			   FROM communities c WHERE c.id = ?`
+		)
+			.bind(me.id, Date.now(), input.communityId)
+			.first<{ archived: number; banned: number | null }>();
+		if (!c || c.archived) throw fail('community', 'That community is not taking posts.');
+		if (c.banned) throw errors.forbidden('You are banned from that community.');
+	}
+	if (input.hubId) {
+		const h = await env.DB.prepare('SELECT owner_id FROM hubs WHERE id = ? AND archived = 0')
+			.bind(input.hubId)
+			.first<{ owner_id: string }>();
+		if (!h || h.owner_id !== me.id) throw fail('hub', 'Pick one of your own project hubs.');
+	}
+	const keys = [
+		...input.images.map((i) => i.key),
+		...(input.build?.coverKey ? [input.build.coverKey] : [])
+	];
+	if (keys.length) {
+		const found = await env.DB.prepare(
+			`SELECT sha256 FROM media WHERE sha256 IN (${keys.map(() => '?').join(',')}) AND uploader_id = ?`
+		)
+			.bind(...keys, me.id)
+			.all<{ sha256: string }>();
+		if (new Set(found.results.map((r) => r.sha256)).size !== new Set(keys).size) {
+			throw fail('images', 'That image could not be found.');
+		}
+	}
+}
+
+export type CreateResult = { id: string; slug: string; status: 'live' | 'held'; url: string };
+
+export function postUrl(p: { id: string; slug: string; type: string }) {
+	return p.type === 'build' ? `/b/${p.id}/${p.slug}` : `/p/${p.id}/${p.slug}`;
+}
+
+type Waiter = (p: Promise<unknown>) => void;
+
+export async function createPost(
+	env: Env,
+	request: Request,
+	me: Actor,
+	input: PostInput,
+	waitUntil: Waiter,
+	now = Date.now()
+): Promise<CreateResult> {
+	// One-time content notice before a first post (Legal checkpoint 7).
+	const ack = await latestConsent(env, me.id, 'content_ack');
+	if (!ack && !input.contentAck) {
+		throw fail('content_ack_required', 'Please read and accept the posting notice first.', 428);
+	}
+
+	if (containsLink(input) && !canPostLinks(me, now)) {
+		throw fail('link_blocked', 'New accounts can add links after their first 24 hours.', 403);
+	}
+
+	let status: 'live' | 'held' = 'live';
+	if (input.type === 'build') {
+		const mode = buildPosting(me);
+		if (mode === 'no') throw errors.forbidden('Builds are for Builders.');
+		if (mode === 'queue') {
+			const open = await env.DB.prepare('SELECT 1 FROM builder_requests WHERE user_id = ? LIMIT 1')
+				.bind(me.id)
+				.first();
+			if (open)
+				throw fail(
+					'builder_queue_used',
+					'Your build is already waiting for review. Become a Builder to post more.',
+					403
+				);
+			status = 'held';
+		}
+	}
+
+	const promo = await isSelfPromo(env, me.id, input);
+	if (promo) {
+		const at = await selfPromoAvailableAt(env, me.id, now);
+		if (at) {
+			throw new ApiError(429, 'self_promo_cooldown', 'One Show & Tell every 48 hours.', {
+				'x-available-at': String(at)
+			});
+		}
+	}
+
+	const hash = await contentHash(input, promo);
+	if (await isDuplicate(env, me.id, hash)) throw fail('duplicate', 'Looks like a repeat', 409);
+	await checkReferences(env, me, input);
+
+	const id = ulid(now);
+	const slug = slugify(input.build?.name ?? input.title ?? plainExcerpt(input.body, 60));
+	const bodyMasked = maskText(input.body);
+	const statements: D1PreparedStatement[] = [
+		env.DB.prepare(
+			`INSERT INTO posts (id, author_id, type, title, body, body_masked, body_html, body_html_masked, flair,
+			                    community_id, also_main, hub_id, link_url, is_mature, ai_assisted, feedback_mode,
+			                    status, last_activity_at, created_at, listed, newcomer, images, body_hash, slug)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`
+		).bind(
+			id,
+			me.id,
+			input.type,
+			input.title,
+			input.body,
+			bodyMasked,
+			renderMarkdown(input.body, { mask: false }),
+			renderMarkdown(input.body, { mask: true }),
+			input.flair,
+			input.communityId,
+			input.alsoMain ? 1 : 0,
+			input.hubId,
+			input.link,
+			input.isMature ? 1 : 0,
+			input.aiAssisted ? 1 : 0,
+			input.feedbackMode,
+			status,
+			now,
+			now,
+			me.postCount < 3 ? 1 : 0,
+			JSON.stringify(input.images),
+			hash,
+			slug
+		),
+		env.DB.prepare('UPDATE users SET post_count = post_count + 1 WHERE id = ?').bind(me.id)
+	];
+	if (input.build) {
+		statements.push(
+			env.DB.prepare(
+				`INSERT INTO builds (post_id, name, one_liner, cover_key, build_status, links, stack, created_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+			).bind(
+				id,
+				input.build.name,
+				input.build.oneLiner,
+				input.build.coverKey ?? null,
+				input.build.status,
+				JSON.stringify(input.build.links),
+				JSON.stringify(input.build.stack),
+				now
+			)
+		);
+	}
+	if (status === 'held') {
+		statements.push(
+			env.DB.prepare(
+				'INSERT INTO builder_requests (id, user_id, post_id, created_at) VALUES (?, ?, ?, ?)'
+			).bind(ulid(now), me.id, id, now)
+		);
+	}
+	for (const img of input.images) {
+		statements.push(
+			env.DB.prepare(
+				'UPDATE media SET ref_count = ref_count + 1, ai_generated = ? WHERE sha256 = ?'
+			).bind(img.ai ? 1 : 0, img.key)
+		);
+	}
+	if (!ack)
+		statements.push(
+			await consentStatement(env, request, me.id, 'content_ack', 'given', 'dialog', now)
+		);
+	await env.DB.batch(statements);
+
+	const url = postUrl({ id, slug, type: input.type });
+	if (status === 'live') waitUntil(afterPublish(env, me, { id, url, input }));
+	else
+		waitUntil(
+			labelContent(env, `post:${id}`, [input.title, input.body].filter(Boolean).join('\n\n'))
+		);
+	return { id, slug, status, url };
+}
+
+/** Background work after a post goes live: AI labels, link preview, mentions, followers' bells. */
+export async function afterPublish(
+	env: Env,
+	me: Actor,
+	p: {
+		id: string;
+		url: string;
+		input: Pick<PostInput, 'title' | 'body' | 'link' | 'type' | 'build'>;
+	}
+) {
+	const tasks: Promise<unknown>[] = [
+		labelContent(env, `post:${p.id}`, [p.input.title, p.input.body].filter(Boolean).join('\n\n'))
+	];
+	if (p.input.link) {
+		tasks.push(
+			unfurl(env, p.input.link).then((meta) =>
+				meta
+					? env.DB.prepare('UPDATE posts SET link_meta = ? WHERE id = ?')
+							.bind(JSON.stringify(meta), p.id)
+							.run()
+					: null
+			)
+		);
+	}
+	tasks.push(notifyMentions(env, me, p.input.body, `post:${p.id}`, p.url));
+	if (p.input.type === 'build') {
+		tasks.push(
+			(async () => {
+				const followers = await env.DB.prepare(
+					"SELECT follower_id FROM follows WHERE followee_type = 'user' AND followee_id = ? LIMIT 500"
+				)
+					.bind(me.id)
+					.all<{ follower_id: string }>();
+				for (const f of followers.results) {
+					await notify(env, {
+						userId: f.follower_id,
+						type: 'new_build',
+						actorId: me.id,
+						target: `post:${p.id}`,
+						text: `${me.displayName} posted a new build`,
+						url: p.url
+					});
+				}
+			})()
+		);
+	}
+	await Promise.allSettled(tasks);
+}
+
+export async function notifyMentions(
+	env: Env,
+	me: { id: string; displayName: string },
+	body: string,
+	target: string,
+	url: string
+) {
+	const handles = mentionedHandles(body);
+	if (!handles.length) return;
+	const users = await env.DB.prepare(
+		`SELECT id FROM users WHERE handle IN (${handles.map(() => '?').join(',')}) AND status = 'active'`
+	)
+		.bind(...handles)
+		.all<{ id: string }>();
+	for (const u of users.results) {
+		await notify(env, {
+			userId: u.id,
+			type: 'mention',
+			actorId: me.id,
+			target,
+			text: `${me.displayName} mentioned you`,
+			url
+		});
+	}
+}
+
+type OwnPost = {
+	id: string;
+	author_id: string;
+	type: PostType;
+	title: string | null;
+	body: string;
+	created_at: number;
+	status: string;
+	slug: string;
+	flair: Flair;
+};
+
+export async function loadOwnPost(env: Env, me: { id: string }, id: string): Promise<OwnPost> {
+	const p = await env.DB.prepare(
+		'SELECT id, author_id, type, title, body, created_at, status, slug, flair FROM posts WHERE id = ?'
+	)
+		.bind(id)
+		.first<OwnPost>();
+	if (!p || p.status === 'deleted' || p.status === 'removed') throw errors.notFound();
+	if (p.author_id !== me.id) throw errors.forbidden('Only the author can change this post.');
+	return p;
+}
+
+/** Edits are allowed anytime; "edited" shows after the first 10 minutes. Builds keep revisions. */
+export async function editPost(
+	env: Env,
+	me: Actor,
+	id: string,
+	input: PostInput,
+	waitUntil: Waiter,
+	now = Date.now()
+) {
+	const p = await loadOwnPost(env, me, id);
+	if (input.type !== p.type) throw fail('type', "A post's type can't change.");
+	if (containsLink(input) && !canPostLinks(me, now)) {
+		throw fail('link_blocked', 'New accounts can add links after their first 24 hours.', 403);
+	}
+	await checkReferences(env, me, input);
+	const edited = now - p.created_at > EDIT_GRACE_MS ? now : null;
+	const statements: D1PreparedStatement[] = [];
+	if (p.type === 'build') {
+		statements.push(
+			env.DB.prepare(
+				'INSERT INTO post_revisions (id, post_id, title, body, created_at) VALUES (?, ?, ?, ?, ?)'
+			).bind(ulid(now), p.id, p.title, p.body, now)
+		);
+	}
+	statements.push(
+		env.DB.prepare(
+			`UPDATE posts SET title = ?, body = ?, body_masked = ?, body_html = ?, body_html_masked = ?, flair = ?,
+			        link_url = ?, is_mature = ?, ai_assisted = ?, feedback_mode = ?, images = ?, body_hash = ?,
+			        edited_at = COALESCE(?, edited_at)
+			  WHERE id = ? AND author_id = ?`
+		).bind(
+			input.title,
+			input.body,
+			maskText(input.body),
+			renderMarkdown(input.body, { mask: false }),
+			renderMarkdown(input.body, { mask: true }),
+			input.flair,
+			input.link,
+			input.isMature ? 1 : 0,
+			input.aiAssisted ? 1 : 0,
+			input.feedbackMode,
+			JSON.stringify(input.images),
+			await contentHash(input, input.type === 'build' || input.flair === 'show_and_tell'),
+			edited,
+			p.id,
+			me.id
+		)
+	);
+	if (input.build) {
+		statements.push(
+			env.DB.prepare(
+				'UPDATE builds SET name = ?, one_liner = ?, cover_key = ?, build_status = ?, links = ?, stack = ? WHERE post_id = ?'
+			).bind(
+				input.build.name,
+				input.build.oneLiner,
+				input.build.coverKey ?? null,
+				input.build.status,
+				JSON.stringify(input.build.links),
+				JSON.stringify(input.build.stack),
+				p.id
+			)
+		);
+	}
+	await env.DB.batch(statements);
+	waitUntil(
+		labelContent(env, `post:${p.id}`, [input.title, input.body].filter(Boolean).join('\n\n'))
+	);
+	return { id: p.id, url: postUrl(p), editedAt: edited };
+}
+
+/** Deleting leaves a stub; comments stay readable (build-spec › Post page states). */
+export async function deletePost(env: Env, me: Actor, id: string) {
+	const p = await loadOwnPost(env, me, id);
+	await env.DB.prepare(
+		"UPDATE posts SET status = 'deleted', title = NULL, body = '', body_masked = '', body_html = '', body_html_masked = '', images = '[]', link_url = NULL, link_meta = NULL WHERE id = ?"
+	)
+		.bind(p.id)
+		.run();
+	return { ok: true };
+}

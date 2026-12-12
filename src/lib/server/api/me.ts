@@ -1,0 +1,175 @@
+// /api/me: the signed-in member's own account (build-spec › API › Me).
+import { Hono } from 'hono';
+import type { ApiEnv } from './app.ts';
+import { jsonBody } from './app.ts';
+import { errors } from '../errors.ts';
+import { isProvider, PROVIDER_NAMES, type Provider } from '../auth/providers.ts';
+import { canTurnOffSwearMasking } from '../permissions.ts';
+import { sendProviderEmail } from '../security-email.ts';
+import { notify } from '../notify/notify.ts';
+import { INTEREST_TOPICS, isInterest } from '../../shared/interests.ts';
+import { THEMES } from '../../shared/theme.ts';
+import type { UserPrefs } from '../auth/session.ts';
+
+export function meRoutes() {
+	const r = new Hono<ApiEnv>();
+
+	r.get('/me', (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const { sessionId: _s, ...rest } = me;
+		return c.json({ me: rest });
+	});
+
+	// Linking happens through OAuth; this returns where to send the browser.
+	r.post('/me/identities/:provider/link', (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const p = c.req.param('provider');
+		if (!isProvider(p)) throw errors.notFound();
+		return c.json({ url: `/auth/${p}/start?link=1` });
+	});
+
+	r.delete('/me/identities/:id', async (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const db = c.get('db');
+		const rows = await db.all<{ id: string; provider: Provider }>(
+			'SELECT id, provider FROM identities WHERE user_id = ?',
+			me.id
+		);
+		const target = rows.find((r) => r.id === c.req.param('id'));
+		if (!target) throw errors.notFound();
+		if (rows.length < 2) {
+			throw errors.badRequest(
+				'Link another sign-in method before removing this one.',
+				'last_identity'
+			);
+		}
+		await db.run('DELETE FROM identities WHERE id = ? AND user_id = ?', target.id, me.id);
+		c.executionCtx.waitUntil(
+			Promise.all([
+				notify(c.env, {
+					userId: me.id,
+					type: 'provider_unlinked',
+					target: 'settings:sign-in',
+					text: `${PROVIDER_NAMES[target.provider]} was unlinked from your account`,
+					url: '/settings/sign-in'
+				}),
+				sendProviderEmail(c.env, me.id, target.provider, 'unlinked')
+			])
+		);
+		return c.json({ ok: true });
+	});
+
+	r.get('/me/sessions', async (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const rows = await c
+			.get('db')
+			.all<{
+				id: string;
+				device: string | null;
+				ip_city: string | null;
+				last_seen: number;
+				created_at: number;
+			}>(
+				'SELECT id, device, ip_city, last_seen, created_at FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY last_seen DESC LIMIT 50',
+				me.id,
+				Date.now()
+			);
+		return c.json({
+			sessions: rows.map((s) => ({
+				id: s.id,
+				device: s.device,
+				city: s.ip_city,
+				lastSeen: s.last_seen,
+				createdAt: s.created_at,
+				current: s.id === me.sessionId
+			}))
+		});
+	});
+
+	r.delete('/me/sessions/:id', async (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const res = await c
+			.get('db')
+			.run('DELETE FROM sessions WHERE id = ? AND user_id = ?', c.req.param('id'), me.id);
+		if (!res.meta.changes) throw errors.notFound();
+		return c.json({ ok: true });
+	});
+
+	r.patch('/me/prefs', async (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const body = await jsonBody(c.req.raw);
+		const next: UserPrefs = { ...me.prefs };
+		const sets: string[] = [];
+		const params: unknown[] = [];
+		if ('swearMask' in body) {
+			if (typeof body.swearMask !== 'boolean') throw errors.badRequest();
+			if (!body.swearMask && !canTurnOffSwearMasking(me))
+				throw errors.forbidden('Swear masking stays on for this account.');
+			next.swearMask = body.swearMask;
+		}
+		if ('theme' in body) {
+			if (typeof body.theme !== 'string' || !(THEMES as readonly string[]).includes(body.theme))
+				throw errors.badRequest();
+			sets.push('theme = ?');
+			params.push(body.theme);
+		}
+		if ('quietHours' in body) {
+			const q = body.quietHours as { enabled?: unknown; start?: unknown; end?: unknown };
+			const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+			if (
+				!q ||
+				typeof q.enabled !== 'boolean' ||
+				typeof q.start !== 'string' ||
+				typeof q.end !== 'string' ||
+				!hhmm.test(q.start) ||
+				!hhmm.test(q.end)
+			) {
+				throw errors.badRequest();
+			}
+			next.quietHours = { enabled: q.enabled, start: q.start, end: q.end };
+		}
+		if ('bundlePush' in body) {
+			if (typeof body.bundlePush !== 'boolean') throw errors.badRequest();
+			next.bundlePush = body.bundlePush;
+		}
+		sets.push('prefs = ?', 'updated_at = ?');
+		params.push(JSON.stringify(next), Date.now());
+		await c.get('db').run(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, ...params, me.id);
+		return c.json({ prefs: next });
+	});
+
+	r.get('/me/interests', async (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const rows = await c
+			.get('db')
+			.all<{ topic: string }>('SELECT topic FROM interests WHERE user_id = ?', me.id);
+		return c.json({ interests: rows.map((r) => r.topic), topics: INTEREST_TOPICS });
+	});
+
+	r.put('/me/interests', async (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const body = await jsonBody<{ interests?: unknown }>(c.req.raw);
+		const list = body.interests;
+		if (!Array.isArray(list) || !list.every((t) => typeof t === 'string' && isInterest(t)))
+			throw errors.badRequest();
+		const topics = [...new Set(list as string[])];
+		if (topics.length < 3) throw errors.badRequest('Pick at least 3 interests.', 'interests_min');
+		await c.env.DB.batch([
+			c.env.DB.prepare('DELETE FROM interests WHERE user_id = ?').bind(me.id),
+			...topics.map((t) =>
+				c.env.DB.prepare('INSERT INTO interests (user_id, topic) VALUES (?, ?)').bind(me.id, t)
+			)
+		]);
+		return c.json({ interests: topics });
+	});
+
+	return r;
+}

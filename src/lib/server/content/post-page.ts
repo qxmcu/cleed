@@ -1,0 +1,257 @@
+// Everything the post page needs (build-spec › Post page): the post with the viewer's
+// masking, its states (deleted, removed, held, locked, Mature, author suspended), the build,
+// community breadcrumb and the first page of comments.
+import type { Db } from '../db.ts';
+import type { SessionUser } from '../auth/session.ts';
+import { canSeeMature, canDownvote, masksSwears, isAdmin } from '../permissions.ts';
+import { maskText } from './swears.ts';
+import { postUrl } from './posts.ts';
+import { loadComments, type CommentSort } from './comments.ts';
+import type { Flair } from '../../shared/catalog.ts';
+
+export type PostPage = {
+	post: {
+		id: string;
+		url: string;
+		type: 'post' | 'discussion' | 'devlog' | 'build';
+		title: string | null;
+		html: string;
+		flair: Flair;
+		status: 'live' | 'held' | 'removed' | 'deleted';
+		removedReason: string | null;
+		isLocked: boolean;
+		isMature: boolean;
+		aiAssisted: boolean;
+		feedbackMode: string | null;
+		score: number;
+		myVote: -1 | 0 | 1;
+		bookmarked: boolean;
+		commentCount: number;
+		createdAt: number;
+		editedAt: number | null;
+		newHere: boolean;
+		isOwn: boolean;
+		topAnswerId: string | null;
+		link: {
+			url: string;
+			title: string | null;
+			description: string | null;
+			site: string | null;
+		} | null;
+		images: { key: string; alt: string; ai: boolean }[];
+		author: {
+			id: string;
+			handle: string;
+			name: string;
+			suspended: boolean;
+			isBuilder: boolean;
+			following: boolean;
+		} | null;
+		community: { slug: string; name: string } | null;
+		build: {
+			name: string;
+			oneLiner: string;
+			status: string;
+			links: Record<string, string>;
+			stack: string[];
+			feedbackCount: number;
+		} | null;
+	};
+	matureMode: 'blurred' | 'hidden' | 'shown';
+	canComment: boolean;
+	canDownvote: boolean;
+	comments: Awaited<ReturnType<typeof loadComments>>;
+};
+
+type Row = {
+	id: string;
+	author_id: string;
+	type: PostPage['post']['type'];
+	title: string | null;
+	body_html: string;
+	body_html_masked: string;
+	flair: Flair;
+	status: PostPage['post']['status'];
+	is_locked: number;
+	is_mature: number;
+	ai_assisted: number;
+	feedback_mode: string | null;
+	score: number;
+	comment_count: number;
+	created_at: number;
+	edited_at: number | null;
+	newcomer: number;
+	pinned_comment_id: string | null;
+	link_url: string | null;
+	link_meta: string | null;
+	images: string;
+	slug: string;
+	community_id: string | null;
+	handle: string | null;
+	display_name: string | null;
+	author_status: string | null;
+	is_builder: number | null;
+};
+
+export async function loadPostPage(
+	env: Env,
+	db: Db,
+	me: SessionUser | null,
+	id: string,
+	opts: { sort?: CommentSort; root?: string | null } = {}
+): Promise<PostPage | null> {
+	if (!/^[0-9A-Z]{26}$/.test(id)) return null;
+	const p = await db.first<Row>(
+		`SELECT p.id, p.author_id, p.type, p.title, p.body_html, p.body_html_masked, p.flair, p.status, p.is_locked,
+		        p.is_mature, p.ai_assisted, p.feedback_mode, p.score, p.comment_count, p.created_at, p.edited_at,
+		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id,
+		        u.handle, u.display_name, u.status AS author_status, u.is_builder
+		   FROM posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.id = ?`,
+		id
+	);
+	if (!p) return null;
+	const own = !!me && me.id === p.author_id;
+	// Held posts: the author sees "Held for review"; everyone else gets a 404.
+	if (p.status === 'held' && !own && !(me && isAdmin(me))) return null;
+
+	const mask = masksSwears(me);
+	const [build, community, myVote, bookmark, following, removal] = await Promise.all([
+		p.type === 'build'
+			? db.first<{
+					name: string;
+					one_liner: string;
+					build_status: string;
+					links: string;
+					stack: string;
+					feedback_count: number;
+				}>(
+					'SELECT name, one_liner, build_status, links, stack, feedback_count FROM builds WHERE post_id = ?',
+					p.id
+				)
+			: null,
+		p.community_id
+			? db.first<{ slug: string; name: string }>(
+					'SELECT slug, name FROM communities WHERE id = ?',
+					p.community_id
+				)
+			: null,
+		me
+			? db.first<{ value: 1 | -1 }>(
+					"SELECT value FROM votes WHERE user_id = ? AND target_type = 'post' AND target_id = ?",
+					me.id,
+					p.id
+				)
+			: null,
+		me
+			? db.first('SELECT 1 FROM bookmarks WHERE user_id = ? AND target = ?', me.id, `post:${p.id}`)
+			: null,
+		me && !own
+			? db.first(
+					"SELECT 1 FROM follows WHERE follower_id = ? AND followee_type = 'user' AND followee_id = ?",
+					me.id,
+					p.author_id
+				)
+			: null,
+		p.status === 'removed'
+			? db.first<{ reason: string }>(
+					'SELECT reason FROM moderation_actions WHERE target = ? ORDER BY created_at DESC LIMIT 1',
+					`post:${p.id}`
+				)
+			: null
+	]);
+
+	const gone = p.status === 'deleted' || p.status === 'removed';
+	const suspended = p.author_status === 'banned';
+	let link: PostPage['post']['link'] = null;
+	if (!gone && p.link_url) {
+		let meta: { title?: string | null; description?: string | null; site?: string | null } = {};
+		try {
+			meta = p.link_meta ? (JSON.parse(p.link_meta) as typeof meta) : {};
+		} catch {
+			meta = {};
+		}
+		link = {
+			url: p.link_url,
+			title: meta.title ?? null,
+			description: meta.description ?? null,
+			site: meta.site ?? null
+		};
+	}
+	const title = build?.name ?? p.title;
+	const matureMode: PostPage['matureMode'] = !p.is_mature
+		? 'shown'
+		: canSeeMature(me)
+			? 'blurred'
+			: 'hidden';
+	const comments = await loadComments(
+		env,
+		db,
+		me,
+		{ id: p.id, author_id: p.author_id },
+		{ sort: opts.sort ?? 'best', cursor: null, root: opts.root ?? null }
+	);
+
+	return {
+		post: {
+			id: p.id,
+			url: postUrl(p),
+			type: p.type,
+			title: gone || !title ? null : mask ? maskText(title) : title,
+			html: gone || matureMode === 'hidden' ? '' : mask ? p.body_html_masked : p.body_html,
+			flair: p.flair,
+			status: p.status,
+			removedReason: removal?.reason ?? null,
+			isLocked: p.is_locked === 1,
+			isMature: p.is_mature === 1,
+			aiAssisted: p.ai_assisted === 1,
+			feedbackMode: p.feedback_mode,
+			score: Math.round(p.score),
+			myVote: myVote?.value ?? 0,
+			bookmarked: !!bookmark,
+			commentCount: p.comment_count,
+			createdAt: p.created_at,
+			editedAt: p.edited_at,
+			newHere: p.newcomer === 1,
+			isOwn: own,
+			topAnswerId: p.pinned_comment_id,
+			link,
+			images: gone ? [] : safeJson(p.images),
+			author: gone
+				? null
+				: {
+						id: p.author_id,
+						handle: suspended ? '' : (p.handle ?? ''),
+						name: suspended ? '[suspended]' : (p.display_name ?? '[deleted]'),
+						suspended,
+						isBuilder: p.is_builder === 1,
+						following: !!following
+					},
+			community: community ?? null,
+			build:
+				build && !gone
+					? {
+							name: mask ? maskText(build.name) : build.name,
+							oneLiner: mask ? maskText(build.one_liner) : build.one_liner,
+							status: build.build_status,
+							links: safeJson(build.links),
+							stack: safeJson(build.stack),
+							feedbackCount: build.feedback_count
+						}
+					: null
+		},
+		matureMode,
+		canComment: !!me && me.status === 'active' && p.status === 'live' && !p.is_locked,
+		canDownvote: !!me && (isAdmin(me) || me.karma >= 50),
+		comments
+	};
+}
+
+function safeJson<T>(s: string): T {
+	try {
+		return JSON.parse(s) as T;
+	} catch {
+		return [] as T;
+	}
+}
+
+export { canDownvote };

@@ -1,0 +1,41 @@
+// Bell text for each event type, built at read time from the actor and the group count.
+import type { EventType } from './events.ts';
+
+export function describeNotification(type: string, actor: string | null, count: number): string {
+	const who = actor ?? 'Someone';
+	const many = count > 1 ? `${who} and ${count - 1} ${count - 1 === 1 ? 'other' : 'others'}` : who;
+	switch (type as EventType) {
+		case 'upvote':
+			return `${many} upvoted your post`;
+		case 'follow':
+			return `${many} followed you`;
+		case 'reply':
+			return `${many} replied to you`;
+		case 'mention':
+			return `${who} mentioned you`;
+		case 'feedback':
+			return `${who} left feedback on your build`;
+		case 'helpful':
+			return `${who} marked your feedback helpful`;
+		case 'new_build':
+			return `${who} posted a new build`;
+		case 'hub_devlog':
+			return `${who} posted a devlog in a hub you follow`;
+		case 'community_post':
+			return `${who} posted in a community you follow`;
+		case 'ship_friday':
+			return 'Ship Friday results are in for your build';
+		case 'mod_action':
+			return 'A moderator acted on your content';
+		case 'digest':
+			return 'This week’s Best of Cleed is ready';
+		case 'provider_linked':
+			return 'A sign-in method was linked to your account';
+		case 'provider_unlinked':
+			return 'A sign-in method was removed from your account';
+		case 'export_ready':
+			return 'Your data export is ready';
+		default:
+			return 'New activity';
+	}
+}

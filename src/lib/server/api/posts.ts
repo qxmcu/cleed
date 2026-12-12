@@ -1,0 +1,164 @@
+// /api/feed and /api/posts (build-spec › API › Posts).
+import { Hono } from 'hono';
+import type { ApiEnv } from './app.ts';
+import { jsonBody } from './app.ts';
+import { ApiError, errors } from '../errors.ts';
+import { enforceRateLimit } from '../ratelimit.ts';
+import { asActor, requireWriter } from '../permissions.ts';
+import { createPost, deletePost, editPost, parsePostInput } from '../content/posts.ts';
+import { castVote } from '../content/votes.ts';
+import { countNewer, loadFeed, parseFeedQuery } from '../content/feed.ts';
+import { loadPostPage } from '../content/post-page.ts';
+
+export function postRoutes() {
+	const r = new Hono<ApiEnv>();
+
+	r.get('/feed', async (c) => {
+		const me = c.get('me');
+		const url = new URL(c.req.url);
+		const q = parseFeedQuery(url, me);
+		const since = Number(url.searchParams.get('since'));
+		if (Number.isFinite(since) && since > 0) {
+			return c.json({ newCount: await countNewer(c.get('db'), me, q, since) });
+		}
+		const page = await loadFeed(c.env, c.get('db'), me, q, (p) => c.executionCtx.waitUntil(p));
+		return c.json({ items: page.items, nextCursor: page.nextCursor });
+	});
+
+	r.post('/posts', async (c) => {
+		const me = requireWriter(c.get('me'));
+		await enforceRateLimit(c.env.RL_WRITE, `user:${me.id}`);
+		const input = parsePostInput(await jsonBody(c.req.raw), c.env.UPLOADS_ENABLED === 'true');
+		const actor = await asActor(c.env, me);
+		const res = await createPost(c.env, c.req.raw, actor, input, (p) =>
+			c.executionCtx.waitUntil(p)
+		);
+		return c.json(res, 201);
+	});
+
+	r.get('/posts/:id', async (c) => {
+		const page = await loadPostPage(c.env, c.get('db'), c.get('me'), c.req.param('id'));
+		if (!page) throw errors.notFound();
+		return c.json(page);
+	});
+
+	r.patch('/posts/:id', async (c) => {
+		const me = requireWriter(c.get('me'));
+		const body = await jsonBody(c.req.raw);
+		const actor = await asActor(c.env, me);
+		// Discussion controls: lock/close and the pinned "Top answer".
+		if ('locked' in body || 'topAnswer' in body) {
+			return c.json(await discussionControls(c.env, actor.id, c.req.param('id'), body));
+		}
+		const input = parsePostInput(body, c.env.UPLOADS_ENABLED === 'true');
+		return c.json(
+			await editPost(c.env, actor, c.req.param('id'), input, (p) => c.executionCtx.waitUntil(p))
+		);
+	});
+
+	r.delete('/posts/:id', async (c) => {
+		const me = requireWriter(c.get('me'));
+		return c.json(await deletePost(c.env, await asActor(c.env, me), c.req.param('id')));
+	});
+
+	r.post('/posts/:id/vote', async (c) => {
+		const me = requireWriter(c.get('me'));
+		await enforceRateLimit(c.env.RL_WRITE, `user:${me.id}`);
+		const body = await jsonBody<{ value?: unknown; reason?: unknown }>(c.req.raw);
+		if (body.value !== 1 && body.value !== -1 && body.value !== 0) throw errors.badRequest();
+		const reason = typeof body.reason === 'string' ? body.reason : null;
+		return c.json(
+			await castVote(
+				c.env,
+				await asActor(c.env, me),
+				{ type: 'post', id: c.req.param('id') },
+				body.value,
+				reason
+			)
+		);
+	});
+
+	r.post('/posts/:id/bookmark', async (c) => {
+		const me = requireWriter(c.get('me'));
+		const body = await jsonBody<{ on?: unknown }>(c.req.raw);
+		if (typeof body.on !== 'boolean') throw errors.badRequest();
+		const id = c.req.param('id');
+		const exists = await c
+			.get('db')
+			.first("SELECT 1 FROM posts WHERE id = ? AND status = 'live'", id);
+		if (!exists) throw errors.notFound();
+		if (body.on)
+			await c
+				.get('db')
+				.run(
+					'INSERT OR IGNORE INTO bookmarks (user_id, target, created_at) VALUES (?, ?, ?)',
+					me.id,
+					`post:${id}`,
+					Date.now()
+				);
+		else
+			await c
+				.get('db')
+				.run('DELETE FROM bookmarks WHERE user_id = ? AND target = ?', me.id, `post:${id}`);
+		return c.json({ bookmarked: body.on });
+	});
+
+	r.post('/posts/:id/hide', async (c) => {
+		const me = requireWriter(c.get('me'));
+		const id = c.req.param('id');
+		const exists = await c.get('db').first('SELECT 1 FROM posts WHERE id = ?', id);
+		if (!exists) throw errors.notFound();
+		await c
+			.get('db')
+			.run('INSERT OR IGNORE INTO hidden_posts (user_id, post_id) VALUES (?, ?)', me.id, id);
+		return c.json({ hidden: true });
+	});
+
+	return r;
+}
+
+async function discussionControls(
+	env: Env,
+	userId: string,
+	id: string,
+	body: Record<string, unknown>
+) {
+	const p = await env.DB.prepare(
+		"SELECT author_id, type FROM posts WHERE id = ? AND status = 'live'"
+	)
+		.bind(id)
+		.first<{ author_id: string; type: string }>();
+	if (!p) throw errors.notFound();
+	if (p.author_id !== userId) throw errors.forbidden('Only the author can do that.');
+	if (p.type !== 'discussion')
+		throw new ApiError(
+			400,
+			'not_discussion',
+			'Only discussions can be locked or have a top answer.'
+		);
+	const sets: string[] = [];
+	const args: unknown[] = [];
+	if ('locked' in body) {
+		if (typeof body.locked !== 'boolean') throw errors.badRequest();
+		sets.push('is_locked = ?');
+		args.push(body.locked ? 1 : 0);
+	}
+	if ('topAnswer' in body) {
+		const cid = body.topAnswer;
+		if (cid !== null && typeof cid !== 'string') throw errors.badRequest();
+		if (cid) {
+			const cm = await env.DB.prepare(
+				"SELECT 1 FROM comments WHERE id = ? AND post_id = ? AND status = 'live'"
+			)
+				.bind(cid, id)
+				.first();
+			if (!cm) throw errors.notFound();
+		}
+		sets.push('pinned_comment_id = ?');
+		args.push(cid);
+	}
+	await env.DB.prepare(`UPDATE posts SET ${sets.join(', ')} WHERE id = ?`)
+		.bind(...args, id)
+		.run();
+	return { ok: true };
+}
