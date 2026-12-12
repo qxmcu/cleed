@@ -1,5 +1,6 @@
 // /api/feed and /api/posts (build-spec › API › Posts).
 import { Hono } from 'hono';
+import { uploadsEnabled } from './media.ts';
 import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
 import { ApiError, errors } from '../errors.ts';
@@ -28,7 +29,7 @@ export function postRoutes() {
 	r.post('/posts', async (c) => {
 		const me = requireWriter(c.get('me'));
 		await enforceRateLimit(c.env.RL_WRITE, `user:${me.id}`);
-		const input = parsePostInput(await jsonBody(c.req.raw), c.env.UPLOADS_ENABLED === 'true');
+		const input = parsePostInput(await jsonBody(c.req.raw), uploadsEnabled(c.env));
 		const actor = await asActor(c.env, me);
 		const res = await createPost(c.env, c.req.raw, actor, input, (p) =>
 			c.executionCtx.waitUntil(p)
@@ -50,7 +51,7 @@ export function postRoutes() {
 		if ('locked' in body || 'topAnswer' in body) {
 			return c.json(await discussionControls(c.env, actor.id, c.req.param('id'), body));
 		}
-		const input = parsePostInput(body, c.env.UPLOADS_ENABLED === 'true');
+		const input = parsePostInput(body, uploadsEnabled(c.env));
 		return c.json(
 			await editPost(c.env, actor, c.req.param('id'), input, (p) => c.executionCtx.waitUntil(p))
 		);

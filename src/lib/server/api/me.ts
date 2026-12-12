@@ -65,19 +65,13 @@ export function meRoutes() {
 	r.get('/me/sessions', async (c) => {
 		const me = c.get('me');
 		if (!me) throw errors.unauthorized();
-		const rows = await c
-			.get('db')
-			.all<{
-				id: string;
-				device: string | null;
-				ip_city: string | null;
-				last_seen: number;
-				created_at: number;
-			}>(
-				'SELECT id, device, ip_city, last_seen, created_at FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY last_seen DESC LIMIT 50',
-				me.id,
-				Date.now()
-			);
+		const rows = await c.get('db').all<{
+			id: string;
+			device: string | null;
+			ip_city: string | null;
+			last_seen: number;
+			created_at: number;
+		}>('SELECT id, device, ip_city, last_seen, created_at FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY last_seen DESC LIMIT 50', me.id, Date.now());
 		return c.json({
 			sessions: rows.map((s) => ({
 				id: s.id,

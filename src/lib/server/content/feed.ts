@@ -23,8 +23,8 @@ const WINDOW_MS: Record<TopWindow, number | null> = {
 };
 const DISCUSSION_WINDOW_MS = 48 * 3_600_000;
 const CACHE_TTL_S = 30;
-/** Up to this many followed members, Following merges per-author index ranges. */
-export const FOLLOWING_MERGE_MAX = 20;
+/** Following merges up to this many followed members' timelines (one D1 batch per round). */
+export const FOLLOWING_MAX = 100;
 
 export type FeedQuery = {
 	tab: FeedTab;
@@ -43,7 +43,8 @@ export function decodeCursor(s: string | null): Cursor | null {
 	try {
 		const [k, id] = new TextDecoder().decode(b64url.decode(s)).split('|');
 		const n = Number(k);
-		if (!Number.isFinite(n) || !id || !/^[0-9A-Z]{26}$/.test(id)) return null;
+		// The tie-breaker is a ULID, or a row's seq where the index already orders by it.
+		if (!Number.isFinite(n) || !id || !/^(?:[0-9A-Z]{26}|\d{1,15})$/.test(id)) return null;
 		return { k: n, id };
 	} catch {
 		return null;
@@ -93,106 +94,146 @@ async function sharedPage(
 	const limit = PAGE_SIZE + 1;
 	let rows: PostRow[];
 
+	// Every ordering ends with p.seq (the rowid), which each index already holds, so SQLite
+	// reads exactly the rows it returns instead of sorting a wider range.
+	// Row-value comparison so SQLite seeks straight to the cursor inside the index range.
+	const seqKey = (col: string) => (c ? `AND (${col}, p.seq) < (?, ?)` : '');
+	const seqArgs = c ? [c.k, Number(c.id)] : [];
+	if (c && !/^\d+$/.test(c.id)) return { posts: [], authors: [], builds: [], nextCursor: null };
+	const flairIn = q.flairs.length ? ` AND p.flair IN (${q.flairs.map(() => '?').join(',')})` : '';
+
 	if (q.tab === 'top') {
 		const since = WINDOW_MS[q.window] === null ? 0 : now - WINDOW_MS[q.window]!;
-		const flair = q.flairs.length ? ` AND p.flair IN (${q.flairs.map(() => '?').join(',')})` : '';
 		rows = await db.all<PostRow>(
 			`SELECT ${POST_COLUMNS} FROM posts p INDEXED BY posts_status_hot
-			  WHERE ${MAIN} AND p.hot_score > 0 AND p.created_at >= ?${mature}${flair}
-			    ${c ? 'AND (p.hot_score < ? OR (p.hot_score = ? AND p.id < ?))' : ''}
-			  ORDER BY p.hot_score DESC, p.id DESC LIMIT ?`,
+			  WHERE ${MAIN} AND p.hot_score > 0 AND p.created_at >= ?${mature}${flairIn} ${seqKey('p.hot_score')}
+			  ORDER BY p.hot_score DESC, p.seq DESC LIMIT ?`,
 			since,
 			...q.flairs,
-			...(c ? [c.k, c.k, c.id] : []),
+			...seqArgs,
 			limit
 		);
-		return finish(db, rows, (p) => ({ k: p.hot_score, id: p.id }));
+		return finish(db, rows, (p) => ({ k: p.hot_score, id: String(p.seq) }));
 	}
 
 	if (q.tab === 'discussions') {
 		rows = await db.all<PostRow>(
 			`SELECT ${POST_COLUMNS} FROM posts p INDEXED BY posts_type_status_activity
-			  WHERE p.type = 'discussion' AND ${MAIN} AND p.last_activity_at >= ?${mature}
-			    ${q.flairs.length ? `AND p.flair IN (${q.flairs.map(() => '?').join(',')})` : ''}
-			    ${c ? 'AND (p.last_activity_at < ? OR (p.last_activity_at = ? AND p.id < ?))' : ''}
-			  ORDER BY p.last_activity_at DESC, p.id DESC LIMIT ?`,
+			  WHERE p.type = 'discussion' AND ${MAIN} AND p.last_activity_at >= ?${mature}${flairIn} ${seqKey('p.last_activity_at')}
+			  ORDER BY p.last_activity_at DESC, p.seq DESC LIMIT ?`,
 			now - DISCUSSION_WINDOW_MS,
 			...q.flairs,
-			...(c ? [c.k, c.k, c.id] : []),
+			...seqArgs,
 			limit
 		);
-		return finish(db, rows, (p) => ({ k: p.last_activity_at, id: p.id }));
+		return finish(db, rows, (p) => ({ k: p.last_activity_at, id: String(p.seq) }));
 	}
-
-	const keyset = c ? 'AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?))' : '';
-	const keyArgs = c ? [c.k, c.k, c.id] : [];
 
 	if (q.tab === 'following') {
-		const follows = await db.all<{ followee_id: string }>(
-			"SELECT followee_id FROM follows WHERE follower_id = ? AND followee_type = 'user' LIMIT ?",
-			followerId,
-			FOLLOWING_MERGE_MAX + 1
+		rows = await followingRows(
+			db,
+			q,
+			followerId!,
+			c ? { k: c.k, seq: Number(c.id) } : null,
+			mature,
+			flairIn
 		);
-		if (!follows.length) return { posts: [], authors: [], builds: [], nextCursor: null };
-		const flair = q.flairs.length
-			? ` AND p.flair IN (${q.flairs.map((f) => `'${f}'`).join(',')})`
-			: '';
-		if (follows.length <= FOLLOWING_MERGE_MAX) {
-			// One bounded index range per followed member (at most 26 rows each), merged.
-			// IDs are ULIDs from D1 and flairs come from a fixed list, checked before inlining,
-			// which keeps the statement under D1's 100-parameter limit.
-			const lit = (id: string) => {
-				if (!/^[0-9A-Z]{26}$/.test(id)) throw new Error('unexpected id');
-				return `'${id}'`;
-			};
-			const ks = c
-				? `AND (p.created_at < ${Number(c.k)} OR (p.created_at = ${Number(c.k)} AND p.id < ${lit(c.id)}))`
-				: '';
-			const parts = follows.map(
-				(f) => `SELECT * FROM (SELECT ${POST_COLUMNS} FROM posts p INDEXED BY posts_author_created
-				         WHERE p.author_id = ${lit(f.followee_id)} AND ${MAIN}${mature}${flair} ${ks}
-				         ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit})`
-			);
-			rows = await db.all<PostRow>(
-				`SELECT * FROM (${parts.join(' UNION ALL ')}) ORDER BY created_at DESC, id DESC LIMIT ${limit}`
-			);
-		} else {
-			// Many follows: walk the newest-first index once and keep followed authors' posts.
-			rows = await db.all<PostRow>(
-				`SELECT ${POST_COLUMNS} FROM posts p INDEXED BY posts_status_created
-				  WHERE ${MAIN}${mature}${flair} ${keyset}
-				    AND p.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ? AND followee_type = 'user')
-				  ORDER BY p.created_at DESC, p.id DESC LIMIT ?`,
-				...keyArgs,
-				followerId,
-				limit
-			);
-		}
-		return finish(db, rows, (p) => ({ k: p.created_at, id: p.id }));
+		return finish(db, rows, (p) => ({ k: p.created_at, id: String(p.seq) }));
 	}
 
-	// Latest. With flair filters: one index range per flair, merged.
-	if (q.flairs.length) {
-		const parts = q.flairs.map(
-			() => `SELECT * FROM (SELECT ${POST_COLUMNS} FROM posts p INDEXED BY posts_status_flair_created
-			         WHERE p.flair = ? AND ${MAIN}${mature} ${keyset}
-			         ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit})`
+	// Latest with flair filters: a bounded merge of one index range per flair.
+	if (q.flairs.length > 1) {
+		rows = await mergeRanges(
+			db,
+			q.flairs.map((f) => ({
+				sql: `SELECT ${POST_COLUMNS} FROM posts p INDEXED BY posts_status_flair_created
+				       WHERE p.flair = ? AND ${MAIN}${mature} ${seqKey('p.created_at')}`,
+				params: [f, ...seqArgs]
+			}))
 		);
-		rows = await db.all<PostRow>(
-			`SELECT * FROM (${parts.join(' UNION ALL ')}) ORDER BY created_at DESC, id DESC LIMIT ?`,
-			...q.flairs.flatMap((f) => [f, ...keyArgs]),
-			limit
-		);
-	} else {
-		rows = await db.all<PostRow>(
-			`SELECT ${POST_COLUMNS} FROM posts p INDEXED BY posts_status_created
-			  WHERE ${MAIN}${mature} ${keyset}
-			  ORDER BY p.created_at DESC, p.id DESC LIMIT ?`,
-			...keyArgs,
-			limit
-		);
+		return finish(db, rows, (p) => ({ k: p.created_at, id: String(p.seq) }));
 	}
-	return finish(db, rows, (p) => ({ k: p.created_at, id: p.id }));
+	rows = await db.all<PostRow>(
+		`SELECT ${POST_COLUMNS} FROM posts p INDEXED BY ${q.flairs.length ? 'posts_status_flair_created' : 'posts_status_created'}
+		  WHERE ${MAIN}${mature}${flairIn} ${seqKey('p.created_at')}
+		  ORDER BY p.created_at DESC, p.seq DESC LIMIT ?`,
+		...q.flairs,
+		...seqArgs,
+		limit
+	);
+	return finish(db, rows, (p) => ({ k: p.created_at, id: String(p.seq) }));
+}
+
+/** Following, newest first: a bounded merge of each followed member's index range. */
+async function followingRows(
+	db: Db,
+	q: FeedQuery,
+	followerId: string,
+	c: { k: number; seq: number } | null,
+	mature: string,
+	flairIn: string
+): Promise<PostRow[]> {
+	const follows = await db.all<{ followee_id: string }>(
+		"SELECT followee_id FROM follows WHERE follower_id = ? AND followee_type = 'user' LIMIT ?",
+		followerId,
+		FOLLOWING_MAX
+	);
+	return mergeRanges(
+		db,
+		follows.map((f) => ({
+			sql: `SELECT ${POST_COLUMNS} FROM posts p INDEXED BY posts_author_created
+			       WHERE p.author_id = ? AND ${MAIN}${mature}${flairIn} ${c ? 'AND (p.created_at, p.seq) < (?, ?)' : ''}`,
+			params: [f.followee_id, ...q.flairs, ...(c ? [c.k, c.seq] : [])]
+		}))
+	);
+}
+
+/**
+ * Newest-first merge of several index ranges (one per followed member or per flair), each a
+ * query ending in its WHERE clause. Round 1 reads a small slice of every range (about
+ * PAGE_SIZE / k rows); round 2 tops up only the ranges whose slice ran out above the page's
+ * cut-off. Reads stay near PAGE_SIZE + 2k rows however long each range is, and each round is
+ * one D1 batch.
+ */
+async function mergeRanges(
+	db: Db,
+	ranges: { sql: string; params: unknown[] }[]
+): Promise<PostRow[]> {
+	const limit = PAGE_SIZE + 1;
+	if (!ranges.length) return [];
+	const order = 'ORDER BY p.created_at DESC, p.seq DESC LIMIT ?';
+	const slice = Math.max(2, Math.ceil(limit / ranges.length) + 1);
+	const first = await db.batchAll<PostRow>(
+		ranges.map((r) => ({ sql: `${r.sql} ${order}`, params: [...r.params, slice] }))
+	);
+	const newestFirst = (a: PostRow, b: PostRow) => b.created_at - a.created_at || b.seq - a.seq;
+	let merged = first.flat().sort(newestFirst).slice(0, limit);
+	const cut = merged.length === limit ? merged[limit - 1]! : null;
+	// A range whose slice was full and still above the cut-off may hold more rows for this page.
+	const topUp = first
+		.map((list, i) => ({ list, range: ranges[i]! }))
+		.filter(
+			({ list }) => list.length === slice && (!cut || newestFirst(list[list.length - 1]!, cut) < 0)
+		);
+	if (topUp.length) {
+		const more = await db.batchAll<PostRow>(
+			topUp.map(({ list, range }) => {
+				const last = list[list.length - 1]!;
+				return {
+					sql: `${range.sql} AND (p.created_at, p.seq) < (?, ?) ${cut ? 'AND (p.created_at, p.seq) >= (?, ?)' : ''} ${order}`,
+					params: [
+						...range.params,
+						last.created_at,
+						last.seq,
+						...(cut ? [cut.created_at, cut.seq] : []),
+						limit
+					]
+				};
+			})
+		);
+		merged = [...merged, ...more.flat()].sort(newestFirst).slice(0, limit);
+	}
+	return merged;
 }
 
 async function finish(db: Db, rows: PostRow[], key: (p: PostRow) => Cursor): Promise<SharedPage> {
@@ -200,13 +241,14 @@ async function finish(db: Db, rows: PostRow[], key: (p: PostRow) => Cursor): Pro
 	const posts = rows.slice(0, PAGE_SIZE);
 	const authorIds = [...new Set(posts.map((p) => p.author_id))];
 	const buildIds = posts.filter((p) => p.type === 'build').map((p) => p.id);
-	const [authors, builds] = await Promise.all([
-		authorIds.length
-			? db.all<AuthorRow>(
-					`SELECT id, handle, display_name, status, is_builder, role FROM users WHERE id IN (${authorIds.map(() => '?').join(',')})`,
-					...authorIds
-				)
-			: Promise.resolve([]),
+	// One single-key lookup per author in one batch: 1 row read each, where IN (...) costs 2.
+	const [authorLists, builds] = await Promise.all([
+		db.batchAll<AuthorRow>(
+			authorIds.map((id) => ({
+				sql: 'SELECT id, handle, display_name, status, is_builder, role FROM users WHERE id = ?',
+				params: [id]
+			}))
+		),
 		buildIds.length
 			? db.all<BuildBits>(
 					`SELECT post_id, name, one_liner, feedback_count FROM builds WHERE post_id IN (${buildIds.map(() => '?').join(',')})`,
@@ -216,7 +258,7 @@ async function finish(db: Db, rows: PostRow[], key: (p: PostRow) => Cursor): Pro
 	]);
 	return {
 		posts,
-		authors,
+		authors: authorLists.flat(),
 		builds,
 		nextCursor: more ? encodeCursor(key(posts[posts.length - 1]!)) : null
 	};

@@ -5,11 +5,12 @@ import { maskText } from './swears.ts';
 import { plainExcerpt } from './markdown.ts';
 import { postUrl } from './posts.ts';
 
-export const POST_COLUMNS = `p.id, p.author_id, p.type, p.title, p.body, p.body_masked, p.flair, p.community_id,
+export const POST_COLUMNS = `p.seq, p.id, p.author_id, p.type, p.title, p.body, p.body_masked, p.flair, p.community_id,
 	p.is_mature, p.ai_assisted, p.feedback_mode, p.status, p.score, p.hot_score, p.last_activity_at,
 	p.comment_count, p.edited_at, p.created_at, p.newcomer, p.images, p.slug, p.link_url`;
 
 export type PostRow = {
+	seq: number;
 	id: string;
 	author_id: string;
 	type: 'post' | 'discussion' | 'devlog' | 'build';
