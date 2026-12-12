@@ -102,3 +102,14 @@ export type ShellUser = {
 	}[];
 	unread: number;
 };
+
+export type NotificationItem = {
+	id: string;
+	type: string;
+	text: string;
+	url: string;
+	count: number;
+	read: boolean;
+	createdAt: number;
+	actor: { handle: string; displayName: string | null; avatarKey: string | null } | null;
+};

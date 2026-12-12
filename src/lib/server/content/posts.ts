@@ -14,20 +14,36 @@ import { unfurl } from './unfurl.ts';
 import { notify } from '../notify/notify.ts';
 import { slugify } from '../../shared/slug.ts';
 
-export const POST_TYPES = ['post', 'discussion', 'devlog', 'build'] as const;
-export type PostType = (typeof POST_TYPES)[number];
-export const MICRO_MAX = 500;
-export const BODY_MAX = 20_000;
-export const TITLE_MAX = 150;
-export const ONE_LINER_MAX = 80;
+import {
+	POST_TYPES,
+	MICRO_MAX,
+	BODY_MAX,
+	TITLE_MAX,
+	BUILD_NAME_MAX,
+	ONE_LINER_MAX,
+	MAX_IMAGES,
+	MAX_STACK,
+	MAX_LINKS,
+	BUILD_STATUSES,
+	FEEDBACK_MODES,
+	LINK_KINDS,
+	type PostType
+} from '../../shared/post-rules.ts';
+export {
+	POST_TYPES,
+	MICRO_MAX,
+	BODY_MAX,
+	TITLE_MAX,
+	ONE_LINER_MAX,
+	MAX_IMAGES,
+	MAX_STACK,
+	MAX_LINKS,
+	BUILD_STATUSES,
+	FEEDBACK_MODES,
+	type PostType
+};
 export const SELF_PROMO_COOLDOWN_MS = 48 * 3_600_000;
 export const EDIT_GRACE_MS = 10 * 60_000;
-export const MAX_IMAGES = 4;
-export const MAX_STACK = 10;
-export const MAX_LINKS = 4;
-export const BUILD_STATUSES = ['idea', 'wip', 'launched'] as const;
-export const FEEDBACK_MODES = ['roast_my_build', 'feedback_welcome', 'just_sharing'] as const;
-const LINK_KINDS = ['live', 'repo', 'store', 'other'] as const;
 
 export type ImageInput = { key: string; alt: string; ai: boolean };
 export type BuildInput = {
@@ -97,7 +113,8 @@ export function parsePostInput(raw: Record<string, unknown>, uploadsEnabled: boo
 		const name = isStr(b.name) ? b.name.trim() : '';
 		const oneLiner = isStr(b.oneLiner) ? b.oneLiner.trim() : '';
 		if (!name) throw fail('name_required', 'Give your build a name.');
-		if ([...name].length > 60) throw fail('name_too_long', 'Names are up to 60 characters.');
+		if ([...name].length > BUILD_NAME_MAX)
+			throw fail('name_too_long', `Names are up to ${BUILD_NAME_MAX} characters.`);
 		if (!oneLiner) throw fail('one_liner_required', 'Add a one-liner.');
 		if ([...oneLiner].length > ONE_LINER_MAX)
 			throw fail('one_liner_too_long', `One-liners are up to ${ONE_LINER_MAX} characters.`);

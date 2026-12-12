@@ -52,7 +52,7 @@
 		post.type === 'build' || post.flair === 'show_and_tell' || post.flair === 'devlog'
 	);
 	const FEEDBACK_MODES: Record<string, string> = {
-		roast: 'Roast My Build',
+		roast_my_build: 'Roast My Build',
 		feedback_welcome: 'Feedback Welcome',
 		just_sharing: 'Just Sharing'
 	};

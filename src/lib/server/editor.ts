@@ -1,0 +1,141 @@
+// Data for the editor at /new and /edit/:id (build-spec › Editor). Permission checks repeat
+// on the server when the post is saved; this only decides what the editor offers.
+import { env } from 'cloudflare:workers';
+import { error, redirect } from '@sveltejs/kit';
+import { Db } from './db.ts';
+import { asActor, buildPosting } from './permissions.ts';
+import { latestConsent } from './consent.ts';
+import { uploadsEnabled } from './api/media.ts';
+import type { SessionUser } from './auth/session.ts';
+import type { Flair } from '../shared/catalog.ts';
+import type { PostType } from '../shared/post-rules.ts';
+
+export type EditorDraft = {
+	type: PostType;
+	title: string;
+	body: string;
+	flair: Flair | '';
+	communityId: string;
+	alsoMain: boolean;
+	isMature: boolean;
+	aiAssisted: boolean;
+	feedbackMode: string;
+	link: string;
+	build: {
+		name: string;
+		oneLiner: string;
+		status: string;
+		links: Record<string, string>;
+		stack: string[];
+	};
+};
+
+export const emptyDraft = (type: PostType = 'post'): EditorDraft => ({
+	type,
+	title: '',
+	body: '',
+	flair:
+		type === 'build'
+			? 'show_and_tell'
+			: type === 'discussion'
+				? 'discussion'
+				: type === 'devlog'
+					? 'devlog'
+					: '',
+	communityId: '',
+	alsoMain: true,
+	isMature: false,
+	aiAssisted: false,
+	feedbackMode: '',
+	link: '',
+	build: { name: '', oneLiner: '', status: 'wip', links: {}, stack: [] }
+});
+
+export async function loadEditor(me: SessionUser | null, url: URL, editId?: string) {
+	if (!me) redirect(303, `/signin?next=${encodeURIComponent(url.pathname + url.search)}`);
+	if (me.status !== 'active')
+		error(403, { code: 'forbidden', message: 'Posting is paused on your account.' });
+	const db = new Db(env.DB);
+	const [actor, ack, communities] = await Promise.all([
+		asActor(env, me),
+		latestConsent(env, me.id, 'content_ack'),
+		db.all<{ id: string; name: string }>(
+			`SELECT c.id, c.name FROM community_members m JOIN communities c ON c.id = m.community_id
+			  WHERE m.user_id = ? AND c.archived = 0 LIMIT 50`,
+			me.id
+		)
+	]);
+
+	let draft: EditorDraft;
+	if (editId) {
+		const p = await db.first<{
+			author_id: string;
+			type: PostType;
+			title: string | null;
+			body: string;
+			flair: Flair;
+			community_id: string | null;
+			also_main: number;
+			is_mature: number;
+			ai_assisted: number;
+			feedback_mode: string | null;
+			link_url: string | null;
+			status: string;
+			name: string | null;
+			one_liner: string | null;
+			build_status: string | null;
+			links: string | null;
+			stack: string | null;
+		}>(
+			`SELECT p.author_id, p.type, p.title, p.body, p.flair, p.community_id, p.also_main, p.is_mature,
+			        p.ai_assisted, p.feedback_mode, p.link_url, p.status,
+			        b.name, b.one_liner, b.build_status, b.links, b.stack
+			   FROM posts p LEFT JOIN builds b ON b.post_id = p.id WHERE p.id = ?`,
+			editId
+		);
+		if (!p || p.status === 'deleted' || p.status === 'removed')
+			error(404, { code: 'not_found', message: 'This page wandered off.' });
+		if (p.author_id !== me.id)
+			error(403, { code: 'forbidden', message: 'Only the author can edit this post.' });
+		const json = <T>(s: string | null, d: T): T => {
+			try {
+				return s ? (JSON.parse(s) as T) : d;
+			} catch {
+				return d;
+			}
+		};
+		draft = {
+			type: p.type,
+			title: p.title ?? '',
+			body: p.body,
+			flair: p.flair,
+			communityId: p.community_id ?? '',
+			alsoMain: p.also_main === 1,
+			isMature: p.is_mature === 1,
+			aiAssisted: p.ai_assisted === 1,
+			feedbackMode: p.feedback_mode ?? '',
+			link: p.link_url ?? '',
+			build: {
+				name: p.name ?? '',
+				oneLiner: p.one_liner ?? '',
+				status: p.build_status ?? 'wip',
+				links: json(p.links, {}),
+				stack: json(p.stack, [])
+			}
+		};
+	} else {
+		const t = url.searchParams.get('type');
+		draft = emptyDraft(t === 'discussion' || t === 'devlog' || t === 'build' ? t : 'post');
+	}
+
+	return {
+		editId: editId ?? null,
+		draft,
+		communities,
+		buildMode: buildPosting(actor),
+		adult: me.ageBand === '18+',
+		needsAck: !ack || ack.action !== 'given',
+		firstPost: me.postCount === 0,
+		uploadsEnabled: uploadsEnabled(env)
+	};
+}

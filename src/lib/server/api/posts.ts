@@ -5,7 +5,9 @@ import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
 import { ApiError, errors } from '../errors.ts';
 import { enforceRateLimit } from '../ratelimit.ts';
-import { asActor, requireWriter } from '../permissions.ts';
+import { asActor, masksSwears, requireWriter } from '../permissions.ts';
+import { renderMarkdown } from '../content/markdown.ts';
+import { BODY_MAX } from '../../shared/post-rules.ts';
 import { createPost, deletePost, editPost, parsePostInput } from '../content/posts.ts';
 import { castVote } from '../content/votes.ts';
 import { countNewer, loadFeed, parseFeedQuery } from '../content/feed.ts';
@@ -35,6 +37,21 @@ export function postRoutes() {
 			c.executionCtx.waitUntil(p)
 		);
 		return c.json(res, 201);
+	});
+
+	// Editor preview: the same sanitising renderer posts use when saved, so the preview matches.
+	r.post('/markdown/preview', async (c) => {
+		const me = requireWriter(c.get('me'));
+		await enforceRateLimit(c.env.RL_READ_IP, `user:${me.id}`);
+		const body = await jsonBody<{ body?: unknown }>(c.req.raw);
+		const src = typeof body.body === 'string' ? body.body : '';
+		if ([...src].length > BODY_MAX)
+			throw new ApiError(
+				400,
+				'body_too_long',
+				`That's over ${BODY_MAX.toLocaleString('en-IN')} characters.`
+			);
+		return c.json({ html: renderMarkdown(src, { mask: masksSwears(me) }) });
 	});
 
 	r.get('/posts/:id', async (c) => {

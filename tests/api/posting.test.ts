@@ -269,3 +269,28 @@ describe('votes', () => {
 		).toBe(0);
 	});
 });
+
+describe('editor preview', () => {
+	it('renders Markdown with raw HTML off for members only', async () => {
+		expect((await api('POST', '/markdown/preview', { body: { body: '# Hi' } })).status).toBe(401);
+		const u = await createUser(env);
+		const res = await api('POST', '/markdown/preview', {
+			cookie: u.cookie,
+			body: { body: '**bold** <script>alert(1)</script> [x](javascript:alert(1))' }
+		});
+		expect(res.status).toBe(200);
+		const { html } = (await res.data()) as { html: string };
+		expect(html).toContain('<strong>bold</strong>');
+		expect(html).not.toContain('<script');
+		expect(html).not.toContain('javascript:');
+	});
+
+	it('refuses bodies over the post limit', async () => {
+		const u = await createUser(env);
+		const res = await api('POST', '/markdown/preview', {
+			cookie: u.cookie,
+			body: { body: 'x'.repeat(20_001) }
+		});
+		expect(res.status).toBe(400);
+	});
+});

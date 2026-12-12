@@ -27,12 +27,14 @@
 	import Dialog from '../Dialog.svelte';
 	import ThemeSwitch from '../ThemeSwitch.svelte';
 	import SearchField from './SearchField.svelte';
+	import BellPanel from './BellPanel.svelte';
 	import { NEW_ITEMS, signInHref } from './nav.ts';
 
 	type Props = { user: ShellUser | null; path: string; theme: Theme; csrfToken: string };
 	let { user, path, theme = $bindable(), csrfToken }: Props = $props();
 
 	let shortcuts = $state(false);
+	let bellOpen = $state(false);
 	let themeOpen = $state(false);
 
 	const avatarItems = $derived<MenuItem[]>(
@@ -89,15 +91,25 @@
 					{#snippet trigger()}<Plus size={16} strokeWidth={1.5} /> New{/snippet}
 				</Menu>
 			</span>
-			<a
-				class="icon-btn bell bell-wide"
-				href="/notifications"
-				aria-current={path.startsWith('/notifications') ? 'page' : undefined}
-			>
-				<Bell size={20} strokeWidth={1.5} aria-hidden="true" />
-				{#if user.unread}<span class="count">{badgeCount(user.unread)}</span>{/if}
-				<span class="visually-hidden">Notifications{user.unread ? ' unread' : ''}</span>
-			</a>
+			<span class="bell-wrap bell-wide">
+				<button
+					type="button"
+					class="icon-btn bell"
+					aria-expanded={bellOpen}
+					aria-current={path.startsWith('/notifications') ? 'page' : undefined}
+					onclick={(e) => {
+						e.stopPropagation();
+						bellOpen = !bellOpen;
+					}}
+				>
+					<Bell size={20} strokeWidth={1.5} aria-hidden="true" />
+					{#if user.unread}<span class="count">{badgeCount(user.unread)}</span>{/if}
+					<span class="visually-hidden">
+						Notifications{user.unread ? `, ${user.unread} unread` : ''}
+					</span>
+				</button>
+				<BellPanel open={bellOpen} onclose={() => (bellOpen = false)} />
+			</span>
 			<Menu
 				label="Account menu"
 				items={avatarItems}
@@ -188,6 +200,22 @@
 
 	.icon-btn:hover {
 		background: var(--hover);
+	}
+
+	button.icon-btn {
+		border: 0;
+		background: transparent;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.icon-btn:focus-visible {
+		outline: 2px solid var(--focus-ring);
+		outline-offset: 2px;
+	}
+
+	.bell-wrap {
+		position: relative;
 	}
 
 	.count {
