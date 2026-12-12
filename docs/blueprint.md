@@ -42,7 +42,7 @@ The whole stack fits in free tiers if you follow one rule: request handlers only
 | Layer | Service | Free limit (verified) | How Cleed stays under it |
 | --- | --- | --- | --- |
 | Website + API | Cloudflare Workers, SvelteKit SSR + Hono | 100,000 requests/day, 10 ms CPU, 50 subrequests per request; static assets free and unlimited | Static assets served free. Handlers do 2–5 queries each, no heavy parsing. |
-| Cron | Workers Cron Triggers | 5 per account, 10 ms CPU each | Use only 2: daily counter reset and ban-list sync. Everything heavy goes to Actions. |
+| Cron | Workers Cron Triggers | 5 per account, 10 ms CPU each | Use only 3: daily counter reset, ban-list sync and the 5-minute notification outbox. Everything heavy goes to Actions. |
 | Database | D1 (SQLite + FTS5) | 5M rows read/day, 100k rows written/day, 500 MB per DB, 5 GB total. Queries fail when exceeded. | Index every feed and lookup path. Watch `rows_read` per query in dev. |
 | Feed cache | Workers Cache API | No write quota | Latest, Top and News pages cached 60–300 s |
 | KV | Workers KV | 100k reads/day, 1,000 writes/day | Ban/revocation list only, written by admin actions |
@@ -110,7 +110,7 @@ The only way to drop the consent step entirely is 18+ accounts only. The read-wi
 | Strong language, horror or violent game art, dark humour, heavy topics like burnout or layoffs | Nudity or sexual content, gore of real people, content sexualising minors, non-consensual images |
 
 - The author ticks **Mature** in the editor. The AI suggests it when a post looks mature and isn't labelled.
-- Mature posts are blurred with a tap-to-reveal for adults, and hidden completely for under-18s and signed-out visitors.
+- Mature posts are hidden by default for adults too; adults who turn on "Show Mature posts" see them blurred with a tap-to-reveal. They're hidden completely for under-18s and signed-out visitors.
 - A missed label gets a friendly flair-style fix, not a strike. Repeatedly skipping labels on purpose counts as a normal ladder step.
 - Images from accounts under 7 days old get a vision-model check when the daily AI budget allows. CSAM scanning stays on for every image.
 
@@ -233,11 +233,11 @@ This isn't legal advice. Re-check each source's terms when you add it, and keep 
 
 The core features are the same as v1, with the formulas fixed so they work from day one.
 
-- **Editor:** 500-character micro-posts or Markdown devlogs, raw HTML off, sanitised output, drafts auto-saved to localStorage.
+- **Editor:** 500-character micro-posts or Markdown devlogs, raw HTML off, rendered and sanitised once at write time (never per page view, to stay inside 10 ms CPU), drafts auto-saved to localStorage.
 - **Flairs (pick 1):** Show & Tell, Devlog, Engineering, Design, AI Workflow, Discussion, Ask, News. Optional tags: AI-assisted, Roast My Build, Feedback Welcome.
-- **Upvote-only** on Show & Tell and Devlog. Downvotes elsewhere need 50+ karma.
+- **Upvote-only** on Show & Tell and Devlog. Downvotes elsewhere need 50+ karma. A newcomer's first 3 posts can't be downvoted, and downvoting an Ask post needs a reason.
 - **Comments** nested 3 levels, collapsible, with an OP badge.
-- **Feeds:** Latest is the default until you follow 5 people, then Following. Top and News are also tabs.
+- **Feeds:** Latest is the default until you follow 5 people, then Following. Top and News are also tabs. A home-feed For you tab waits for v1.1.
 - **Profiles:** avatar, bio, links, pinned repos (imported from GitHub), Project Hubs (/p/slug), karma, join date.
 
 **Formulas**
@@ -383,7 +383,7 @@ People join a new site for what they get on day one, not for its moderation. Cle
 4. **First 5 minutes.** After sign-up: pick interests → review imported builds → post your first build from the launch template → say hi in the welcome thread. Show a progress bar until it's done.
 5. **Bring them back.** Web Push, Telegram or Discord alerts for the first reply and for feedback, plus a weekly "Best of Cleed" (see Notifications).
 6. **Mobile-first.** Design for 360 px phones first. Add a web app manifest and icons so it can be added to the home screen, with a tiny service worker used only for Web Push (no offline mode).
-7. **Measure the funnel.** Use Cloudflare Web Analytics (free, no cookies) for visits, plus a few counters in D1: sign-ups, first posts, first feedback received, day-7 returns.
+7. **Measure the funnel.** Use only counters in D1 (no analytics script, not even Cloudflare Web Analytics): sign-ups, first posts, first feedback received, day-7 returns.
 8. **Your weekly time.** Budget 4–5 hours a week for welcoming new members, leaving feedback, hosting Ship Friday and posting Cleed's own devlog on X and LinkedIn. Nothing else matters as much for the first 6 months.
 
 Teens who stop at the parent-consent step can still read everything public without an account, and they're one click from joining once a parent approves.
@@ -450,7 +450,7 @@ Cleed looks like a mid-century magazine printed on dark paper: Matisse-style pap
 **Texture and illustration**
 
 - One static grain overlay (an SVG noise texture at 4–6% opacity) across the page, plus heavier risograph grain inside illustrations.
-- Spot illustrations for empty states, onboarding, 404, Marks and community banners: flat cut-paper shapes with uneven edges, 2–4 palette colours, dry-brush ink lines. Start with about 12 and build them from a shared set of SVG shapes so they stay consistent.
+- Spot illustrations for empty states, onboarding, 404, Marks and community banners: flat cut-paper shapes with uneven edges, 2–4 palette colours, dry-brush ink lines. Start with the spec's launch set of 16 and build them from a shared set of SVG shapes so they stay consistent.
 - Marks (achievements) look like letterpress stamps: one colour, slightly off-register.
 - The logo stays monochrome, in cream on warm black. Remove the grey outline.
 
@@ -541,7 +541,7 @@ With AI pair-programming, the full scope reaches public launch in about 15 weeks
 
 | Phase | What "done" means |
 | --- | --- |
-| Setup + design system | Worker `cleed` live at `https://cleed.qxmcu.workers.dev` (custom domain later), Worker deploys from GitHub, D1/R2/KV bound, Zero Trust on /admin, CSP + headers, billing alert. Design tokens, Fraunces + Inter, grain overlay, first 12 illustrations, Stylelint bans in place. |
+| Setup + design system | Worker `cleed` live at `https://cleed.qxmcu.workers.dev` (custom domain later), Worker deploys from GitHub, D1/R2/KV bound, Zero Trust on /admin, CSP + headers, billing alert. Design tokens, Fraunces + Inter, grain overlay, first 16 illustrations, Stylelint bans in place. |
 | Core, sign-ins, email | 4 OAuth providers (GitHub, Google, Discord, GitLab) with account linking, Member/Builder tiers, posts, flairs, Latest/Following, comments, votes, WebP uploads, notification bell, Web Push, Telegram bot, security emails (to the dev outbox until the domain and Resend are set up) |
 | Portfolios + feedback | Portfolio profile with pinned builds, build score sorting, Marks, Craft rank, Feedback button and the review-to-feature loop, PDF export |
 | AI moderation + filters | Llama Guard + rubric labels, swear masking, Mature labels, speech-policy nudges, held queue, public /modlog, appeals |

@@ -16,6 +16,8 @@ Build one screen or flow at a time. Paste its section, plus the tokens, componen
 6. Mobile first: design at 360 px, then 768 px, then 1200 px.
 7. Every page has a `<title>`, meta description, canonical URL and OG image.
 
+**Decisions from the kickoff review (12 Dec 2026)** are folded into the sections below. In short: 8 flairs; no home-feed For you tab until v1.1 (the News For you tab stays); profile tabs Builds · Posts · Career · Skills · Feedback · Marks; Markdown rendered and sanitised at write time; Top and Discussions sorted by precomputed, indexed columns; D1 counters instead of any analytics script; Turnstile is the only third-party script; 3 cron triggers; 16 illustrations.
+
 **Hosting until the domain is bought:** the Worker is named `cleed` and served at `https://cleed.qxmcu.workers.dev`. Canonical URLs, OG URLs and the sitemap use a single `PUBLIC_ORIGIN` setting so switching to the custom domain is one config change.
 
 **Definition of done (every screen)**
@@ -43,7 +45,7 @@ These are all of Cleed's routes. Visibility: **Public** = anyone, including sign
 | `/b/:id/feedback` | All feedback on a build | Public, unless the author made it private |
 | `/hub/:slug` | Project hub | Public |
 | `/@:handle` | Portfolio profile | Public (teens: hidden from search engines) |
-| `/@:handle/builds`, `/@:handle/posts`, `/@:handle/feedback` | Profile tabs | Public |
+| `/@:handle/builds`, `/@:handle/posts`, `/@:handle/career`, `/@:handle/skills`, `/@:handle/feedback`, `/@:handle/marks` | Profile tabs | Public |
 | `/c` | Communities directory | Public |
 | `/c/:slug` | Community feed | Public |
 | `/c/:slug/about` | Rules, mods, modlog link | Public |
@@ -167,16 +169,16 @@ Accents get darker shades in Paper to keep AA contrast; check each with a contra
 | Tabs | Page tabs, segmented control | Active, inactive, focus, with count badge |
 | Avatar | 24, 32, 48, 96 px; paper-cut frame on profiles | Image, loading (blur), fallback initials on a palette colour |
 | Badges | Builder, Mod, Admin, OP, New here, Mature, AI-assisted, Collaborator | Plain; tooltip explaining each |
-| Flair chip | 9 flairs, each a palette colour | Default, selected, disabled |
+| Flair chip | 8 flairs (Show & Tell, Devlog, Engineering, Design, AI Workflow, Discussion, Ask, News), each using one of the 5 accent colours (shared) | Default, selected, disabled |
 | Vote control | Up + down, upvote-only | Neutral, upvoted, downvoted, downvote disabled (weekly limit, with tooltip), own post (disabled), signed out (prompts sign-in) |
 | Post card | Micro-post, devlog, news share, community post | Normal, Mature blurred, held (author only), removed ("Removed by mods" stub), deleted ("Deleted by author" stub), pinned |
 | Build card | Large (featured), compact (lists) | With cover, without cover (illustrated placeholder), WIP / Launched / Idea status |
 | News card | Tier A, Tier B | Unread, read, "Why you see this" open |
 | Community card, person card | — | Joined / not joined, followed / not followed |
 | Feedback form | Quick (ratings only), full review | Empty, partially filled, too short (counter), submitting, submitted, already reviewed (edit) |
-| Markdown renderer | — | Headings, lists, quotes, tables, code (syntax highlight + copy button), images, embeds (GitHub repo, YouTube as click-to-load), masked words |
+| Markdown renderer | Rendered and sanitised once when the post or comment is saved (raw HTML off, allowlist sanitiser that needs no DOM); pages serve the stored HTML | Headings, lists, quotes, tables, code (syntax highlight + copy button), images, embeds (GitHub repo, YouTube as click-to-load), masked words |
 | Image | Inline, cover, gallery | Blur placeholder, loaded, failed (retry), lightbox open |
-| Mature overlay | — | Blurred with "Mature: tap to show"; hidden entirely for under-18s and signed-out visitors |
+| Mature overlay | — | Hidden for adults who haven't turned on "Show Mature posts" (the default); blurred with "Mature: tap to show" for adults who have; hidden entirely for under-18s and signed-out visitors |
 | Masked word | — | Masked (`f***`); tap to reveal only for adults with masking off |
 | Dialog / bottom sheet | Info, confirm, danger confirm, form | Open, submitting, error |
 | Toast | Success, error, info, undo | Auto-hide after 4 s; undo toasts stay 8 s |
@@ -212,7 +214,7 @@ States: if Ship Friday has no entries yet, show "First Ship Friday is coming. Be
 
 - 4 provider buttons in this order: GitHub, Google, Discord, GitLab. Each has its logo and "Continue with X".
 - Under them: "New here? Signing in creates your account." plus links to Terms and Privacy.
-- Turnstile runs invisibly; if it needs a challenge, show it inline above the buttons.
+- Turnstile runs invisibly (it is the only third-party script Cleed loads; the CSP allows `challenges.cloudflare.com` for it and nothing else); if it needs a challenge, show it inline above the buttons.
 - `?next=` keeps where the visitor was; only relative paths are allowed.
 - **Errors:** provider cancelled ("Sign-in cancelled. Try again?"); unverified email at Google or Discord ("Verify your email with X first"); banned ("This account can't sign in. Appeal here"); under 14 (refused, nothing stored); rate-limited.
 - **Already signed in with another provider whose email matches:** never merge automatically. Show "Sign in with GitHub, then link Google in Settings."
@@ -221,7 +223,7 @@ States: if Ship Friday has no entries yet, show "First Ship Friday is coming. Be
 
 | Step | Screen | Details |
 | --- | --- | --- |
-| 1 | About you | Date of birth (only the birth month and year are stored, to work out the age band: 14–17 or 18+), handle (prefilled from the provider, checked for availability live, 3–20 characters, letters, numbers and underscore), display name, Terms + Privacy checkbox with versions. Under 14 → "Cleed is for ages 14+", nothing saved. 14–17 → parent email field and the teen path. |
+| 1 | About you | Date of birth as month and year only (only the birth month and year are collected and stored, to work out the age band: 14–17 or 18+), handle (prefilled from the provider, checked for availability live, 3–20 characters, letters, numbers and underscore), display name, Terms + Privacy checkbox with versions. Under 14 → "Cleed is for ages 14+", nothing saved. 14–17 → parent email field and the teen path. |
 | 2 | Preferences | Pick 3+ interests (chips); swear masking Yes/No (adults only); theme (Dark, Paper, System). |
 | 3 | Your builds | GitHub/GitLab users see their public non-fork repos with checkboxes to import as builds (name, description, link and stack prefilled, editable). Others see "Add your first build" or "Verify as a Builder" options. |
 | 4 | Follow people | 9 suggested builders by shared interests and city, plus 3 official communities to join. "Follow all" button. |
@@ -229,8 +231,11 @@ States: if Ship Friday has no entries yet, show "First Ship Friday is coming. Be
 
 Onboarding state is saved per step, so closing the tab and returning resumes at the same step.
 
+**Nothing is stored before step 1 passes.** The OAuth callback doesn't create a user. It puts the verified provider identity (provider, provider ID, handle, avatar, email) in a short-lived (30 min), signed, encrypted HttpOnly cookie. Submitting step 1 with an age of 14+ creates the user, identity, session and consent rows in one batch. Under 14: the cookie is cleared and nothing is written. Age is worked out conservatively from month and year (as if born on the last day of that month).
+
 ### Teen path and consent
 
+- **Until an email provider is connected (domain not bought yet), the teen path is switched off in production:** a 14–17 answer at step 1 shows "Cleed accounts for under-18s open soon. You can read everything without an account." and nothing is stored. It works in local dev and preview, with the parent email in the dev outbox.
 - **Teen after step 1:** a screen saying "We've emailed your parent or guardian. Until they approve, you can read everything but can't post." Buttons: **Resend email** (max 3 a day), **Change email**, **Continue reading**. A global banner stays until approved.
 - **Parent page (`/consent/:token`, valid 7 days):** what Cleed is, what data is kept, what's different for teens, then the verification step (the chosen Rule 10 method), then **Approve** or **Decline**. Afterwards: "Thanks, you can withdraw anytime at `/legal/teens`."
 - **Declined or expired:** the teen account and its data are deleted, and the teen sees "Your account wasn't approved" on the next visit.
@@ -240,7 +245,8 @@ Onboarding state is saved per step, so closing the tab and returning resumes at 
 
 ### Home feed (`/`, signed in)
 
-- **Tabs:** For you (interests + follows, default once you follow 5 people), Following (strict newest first), Latest (everything, newest first), Top (Today / Week / Month / All), Discussions (Discussion posts only, sorted by most active in the last 48 h), Ship Friday.
+- **Tabs:** Following (strict newest first; the default once you follow 5 people, Latest before that), Latest (everything, newest first), Top (Today / Week / Month / All), Discussions (Discussion posts only, sorted by `last_activity_at`, last 48 h), Ship Friday. A home-feed **For you** tab (interests + follows) comes in v1.1; the News page's For you tab is at launch.
+- **Top** sorts by `hot_score`, which GitHub Actions recomputes hourly for posts from the last 30 days using the top score formula; the Worker never computes it per request.
 - **Filter row** under the tabs: flair chips (multi-select) and a "Hide Mature" toggle (adults only).
 - **Composer prompt** at the top: avatar + "What did you ship today?". Tapping it opens `/new`.
 - **Card actions:** vote, comment count, Feedback (builds and self-promo only), bookmark, share, and an overflow menu (Copy link, Mute author, Hide this post, Report; plus Edit, Delete and Pin to profile on your own posts).
@@ -299,7 +305,7 @@ States: post deleted (stub, comments stay readable), removed by mods (stub with 
 - **Header:** cover pattern (cut-out motif in the member's accent colour), avatar in a paper-cut frame, name, handle, badges, Craft rank, one-liner, city, links (website, GitHub, X, LinkedIn, Behance, Dribbble, itch.io, YouTube), "Open to: collabs / work", join date, follower and following counts.
 - **Header actions:** Follow / Following, Share, overflow (Copy link, Mute, Block, Report). Own profile: Edit profile, Customise, Download PDF.
 - **Featured builds:** up to 6 large buttons (cover + name + one-liner). Own profile in edit mode: drag to reorder, pin and unpin.
-- **Tabs:** Builds (sorted by build score, toggle to Newest) · Posts · Feedback given (only reviews the authors made public) · Marks.
+- **Tabs:** Builds (sorted by build score, toggle to Newest) · Posts · Career · Skills · Feedback (feedback given; only reviews the authors made public) · Marks.
 - **Side blocks:** Shipping record (launches by month as a row of small stamps), Feedback record ("Gave 42, 31 helpful"), Stack (top 8 tools), joined communities.
 - **Customise sheet:** accent colour (5 options), cut-out motif (6 options), pick featured builds, show or hide each side block.
 - **Download PDF:** a print-styled single page with the header, featured builds, stack and links; generated by the browser's print dialog.
@@ -342,7 +348,7 @@ Every member can build a LinkedIn-style career profile by hand: work experience,
 - A **Career** tab (mobile) or a set of side blocks (desktop) in this order: Experience, Education, Licences and certifications, Skills, Honours and awards, Volunteering, Languages, Courses. Empty sections don't appear.
 - Each section is an editorial vertical timeline with a thin cream line and small dots, newest first, descriptions collapsed to 2 lines with "More". Durations are calculated ("Jun 2026 – Present · 7 mos").
 - Linked builds appear as small build chips inside the entry, so a job or course connects to real work.
-- Every entry shows a muted "Self-reported" note. A current job can earn a **"Verified at company.com"** badge: the member enters a work email at that company's domain (free email domains refused), receives a 6-digit code, and Cleed stores only the domain, date and a hash of the email. It expires after 12 months unless re-verified. A credential URL on a certification is shown as "View credential" but isn't verified.
+- Every entry shows a muted "Self-reported" note. (Work-email verification stays hidden in production until an email provider is connected.) A current job can earn a **"Verified at company.com"** badge: the member enters a work email at that company's domain (free email domains refused), receives a 6-digit code, and Cleed stores only the domain, date and a hash of the email. It expires after 12 months unless re-verified. A credential URL on a certification is shown as "View credential" but isn't verified.
 - Teen accounts default every entry to Members only; their profiles are hidden from search engines anyway.
 - The portfolio PDF includes all Public career sections.
 
@@ -529,7 +535,7 @@ With email down to a handful a day, one free provider is plenty: Resend (100/day
 2. `/sw.js` does only two things: shows the notification on `push` (title, short body, icon, `tag` for grouping, URL in `data`) and opens or focuses that URL on `notificationclick`. No offline caching, so Cleed stays a normal website.
 3. Ask permission only after a user action that makes it useful: the first post ("Want to know when someone gives feedback?") or the button in Settings. Never on first visit.
 4. On permission, subscribe with `userVisibleOnly: true` and the VAPID public key, then `POST /api/push/subscribe`. Store one row per device.
-5. Sending: an outbox table in D1. A cron every 5 minutes (or `waitUntil` for urgent ones) bundles each member's pending items into at most 1 push per 10 minutes ("3 new replies on Weather CLI"). Quiet hours hold pushes until the morning.
+5. Sending: an outbox table in D1. A cron every 5 minutes (one of Cleed's 3 cron triggers: daily counter reset, ban-list sync, notification outbox) (or `waitUntil` for urgent ones) bundles each member's pending items into at most 1 push per 10 minutes ("3 new replies on Weather CLI"). Quiet hours hold pushes until the morning.
 6. Encrypt with `aes128gcm` and sign the VAPID JWT (ES256) using WebCrypto in the Worker, via a Web Push library that runs on Workers. The Node `web-push` package is fine inside GitHub Actions for the weekly digest.
 7. A `404` or `410` from the push service → delete that subscription. `429` → retry later. Set TTL to 24 h.
 8. iPhone: push only works after Add to Home Screen (iOS 16.4+). On iPhones, the prompt opens a sheet showing those steps.
@@ -553,8 +559,9 @@ These 12 flows cross several screens. Test each one end to end before calling a 
 **1. Adult sign-up**
 
 1. `/signin` → provider → OAuth (state + PKCE) → callback.
-2. New provider ID → create user (status `onboarding`) → session cookie → `/onboarding/1`.
-3. DOB 18+ → steps 2–5 → status `active` → first post page → notifications prompt.
+2. New provider ID → pending-identity cookie (no rows written) → `/onboarding/1`.
+3. Step 1 passes with 14+ → create user (status `onboarding`), identity, consents and session in one batch → `/onboarding/2`.
+4. Steps 2–5 → status `active` → first post page → notifications prompt.
 
 **2. Teen sign-up**
 
@@ -618,6 +625,8 @@ The server checks every row of this table on every request; the UI only hides wh
 | Post builds (Show & Tell, Build) | — | Builder teens only | 1 to manual queue | ✓ | ✓ | ✓ |
 | Upvote | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Downvote (not on builds) | — | 50+ karma | 50+ karma | 50+ karma | ✓ | ✓ |
+| Downvote a newcomer's first 3 posts | — | — | — | — | — | — |
+| Downvote an Ask post | — | with a reason | with a reason | with a reason | with a reason | with a reason |
 | Give feedback | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Enter Ship Friday | — | Builder teens | — | ✓ with 2 helpful reviews that week | ✓ same rule | ✓ same rule |
 | Join communities, follow, bookmark | — | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -628,6 +637,8 @@ The server checks every row of this table on every request; the UI only hides wh
 | Grant Builder, change roles, edit controls | — | — | — | — | — | ✓ |
 | Access `/admin` | — | — | — | — | — | ✓ + Zero Trust |
 
+**Downvote rules (from the Blueprint's newcomer lessons):** a member's first 3 posts can't be downvoted by anyone and show a "New here" badge. Downvoting an Ask post requires picking a reason: "Unclear question", "Already answered", "Not enough detail", "Off-topic"; it's stored in `votes.reason`. The server enforces both.
+
 **Ownership rules:** only the author edits or deletes their content; collaborators can add devlogs to a shared hub but can't edit the build; admins can remove but never edit someone's words.
 
 ## Data model
@@ -636,23 +647,25 @@ One D1 database holds everything below; IDs are ULIDs (sortable by time) and eve
 
 | Table | Key columns | Indexes / notes |
 | --- | --- | --- |
-| `users` | id, handle, display\_name, avatar\_key, bio, city, links (JSON), age\_band (`14-17`/`18+`), status (`onboarding`, `awaiting_parent`, `active`, `cooloff`, `banned`, `deleting`), role, is\_builder, builder\_method, karma, craft\_rank, theme, prefs (JSON), terms\_version, privacy\_version | unique(handle); (status) |
+| `users` | id, handle, display\_name, avatar\_key, bio, city, links (JSON), birth\_ym (`YYYY-MM`), age\_band (`14-17`/`18+`), onboarding\_step, handle\_changed\_at, status (`onboarding`, `awaiting_parent`, `active`, `cooloff`, `banned`, `deleting`), role, is\_builder, builder\_method, karma, craft\_rank, theme, prefs (JSON), terms\_version, privacy\_version | unique(handle); (status) |
 | `identities` | user\_id, provider (`github`, `google`, `discord`, `gitlab`), provider\_user\_id, email *enc*, email\_verified, linked\_at | unique(provider, provider\_user\_id) |
 | `sessions` | id (hashed), user\_id, device, ip\_city, last\_seen, expires\_at | (user\_id) |
-| `consents` | user\_id, parent\_email *enc*, method, verified\_at, withdrawn\_at, token\_hash, token\_expires | append-only |
-| `posts` | id, author\_id, type (`post`, `discussion, devlog`, `build`), title, body, body\_masked, flair, community\_id, also\_main, hub\_id, is\_mature, ai\_assisted, feedback\_mode, status (`live`, `held`, `removed`, `deleted`), score, comment\_count, edited\_at | (created\_at), (flair, created\_at), (community\_id, created\_at), (author\_id, created\_at), (hub\_id) |
+| `consents` | id, user\_id, type (see Legal), version, action (`given`/`withdrawn`), method, ip\_hash, ua\_hash | append-only: withdrawing adds a new row; (user\_id, type, created\_at) |
+| `parent_consent_requests` | id, teen\_user\_id, parent\_email *enc*, token\_hash, expires\_at, used\_at, outcome, method, verified\_at, resend\_count | unique(token\_hash); (teen\_user\_id) |
+| `handle_history` | old\_handle, user\_id, released\_at | primary(old\_handle); redirects and reservation for 30 days |
+| `posts` | id, author\_id, type (`post`, `discussion`, `devlog`, `build`), title, body, body\_masked, body\_html, body\_html\_masked, flair, community\_id, also\_main, hub\_id, is\_mature, ai\_assisted, feedback\_mode, status (`live`, `held`, `removed`, `deleted`), score, hot\_score, last\_activity\_at, comment\_count, edited\_at | (status, created\_at), (status, flair, created\_at), (status, hot\_score), (type, status, last\_activity\_at), (community\_id, created\_at), (author\_id, created\_at), (hub\_id) |
 | `builds` | post\_id, name, one\_liner, cover\_key, build\_status, links (JSON), stack (JSON), build\_score, feedback\_private | (build\_score) |
 | `collaborators` | build\_id, user\_id, confirmed | unique(build\_id, user\_id) |
 | `hubs` | id, slug, owner\_id, name, description, archived | unique(slug) |
 | `comments` | id, post\_id, parent\_id, author\_id, body, body\_masked, depth, status, score | (post\_id, created\_at) |
-| `votes` | user\_id, target\_type, target\_id, target\_author\_id, value (+1/−1), weight | unique(user\_id, target\_type, target\_id); (target\_author\_id, user\_id, created\_at) for the downvote limit |
+| `votes` | user\_id, target\_type, target\_id, target\_author\_id, value (+1/−1), weight, reason (Ask downvotes only) | unique(user\_id, target\_type, target\_id); (target\_author\_id, user\_id, created\_at) for the downvote limit |
 | `feedback` | id, build\_id, reviewer\_id, idea, design, execution, usefulness, would\_use, works, change, is\_full, helpful\_at, author\_reply | unique(build\_id, reviewer\_id) |
 | `follows` | follower\_id, followee\_type (user/hub/community), followee\_id | (follower\_id), (followee\_type, followee\_id) |
 | `communities` | id, slug, name, one\_liner, description, banner (JSON), owner\_id, allow\_mature, allowed\_flairs (JSON), archived | unique(slug) |
 | `community_members`, `community_mods`, `community_rules`, `community_bans` | community\_id + user\_id (+ position, title, text / reason, expires\_at) | (community\_id) |
 | `marks` | user\_id, mark, earned\_at | unique(user\_id, mark) |
 | `ship_friday` | week, build\_id, final\_score, rank | (week, rank) |
-| `media` | sha256, r2\_key, ref\_count, width, height, thumbhash | primary(sha256) |
+| `media` | sha256, r2\_key, uploader\_id, ai\_generated, ref\_count, width, height, thumbhash | primary(sha256); (uploader\_id) |
 | `news_sources` | id, name, url, tier, licence, topic, enabled, last\_fetch\_status | — |
 | `news_items` | id, source\_id, url\_hash, title, excerpt, ai\_brief, body (Tier A only), topics (JSON), published\_at, discussion\_count | unique(url\_hash); (published\_at) |
 | `interests` | user\_id, topic, weight | primary(user\_id, topic) |
@@ -779,7 +792,7 @@ Plus: 8 Mark stamps (one icon each: first boat, five boats, ten boats, star, qui
 - [ ] `sitemap.xml` (posts, builds, profiles, hubs, communities, news), `robots.txt`, JSON-LD on profiles and builds.
 - [ ] `noindex` on teen profiles, held/removed content, search results and settings.
 
-**Analytics events (counted in D1, no personal tracking; none for under-18s beyond totals)**
+**Analytics events (counted in D1, no personal tracking; none for under-18s beyond totals; no analytics script of any kind, Cloudflare Web Analytics included)**
 
 `signup_started`, `signup_completed`, `onboarding_step_n`, `first_post`, `build_posted`, `feedback_given`, `feedback_received_first`, `helpful_marked`, `push_enabled`, `telegram_connected`, `community_joined`, `news_discuss_clicked`, `returned_day_7`.
 
