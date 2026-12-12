@@ -53,9 +53,15 @@ export async function useIdentity(context: BrowserContext, identity: StubIdentit
 
 const rand255 = () => Math.floor(Math.random() * 255);
 
+/** Waits until Svelte has hydrated, so typed values reach component state. */
+export async function hydrated(page: Page) {
+	await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+}
+
 /** Sign-in page → provider → stub OAuth → back on Cleed. */
 export async function signIn(page: Page, provider = 'GitHub') {
 	await page.goto('/signin');
+	await hydrated(page);
 	await page.getByRole('button', { name: `Continue with ${provider}` }).click();
 }
 
@@ -66,6 +72,7 @@ export async function onboardAdult(
 	opts: { importRepo?: boolean } = {}
 ) {
 	await expect(page).toHaveURL(/\/onboarding\/1$/);
+	await hydrated(page);
 	await page.getByLabel('Birth month').selectOption('03');
 	await page.getByLabel('Birth year').selectOption('2000');
 	await page.getByRole('checkbox', { name: 'This is my real date of birth' }).check();

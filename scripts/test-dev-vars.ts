@@ -35,7 +35,8 @@ const vars: Record<string, string> = {
 writeFileSync(
 	'.dev.vars',
 	Object.entries(vars)
-		.map(([k, v]) => `${k}=${JSON.stringify(v)}`)
+		// dotenv keeps single-quoted values literally; double quotes would leave \" escapes in JSON.
+		.map(([k, v]) => `${k}='${v}'`)
 		.join('\n') + '\n'
 );
 console.log('.dev.vars written for tests');

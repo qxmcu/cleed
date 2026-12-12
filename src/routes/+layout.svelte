@@ -2,10 +2,15 @@
 	import '#lib/styles/fonts.css';
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
 	import type { LayoutProps } from './$types';
+
+	// Marks the page as interactive once Svelte has hydrated (used by the Playwright flows).
+	onMount(() => {
+		document.documentElement.dataset.hydrated = '';
+	});
 
 	let { children, data }: LayoutProps = $props();
 	let theme = $state(untrack(() => data.theme));
