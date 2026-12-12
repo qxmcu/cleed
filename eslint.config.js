@@ -26,7 +26,11 @@ export default ts.config(
 				'error',
 				{ argsIgnorePattern: '^_', varsIgnorePattern: '^_' }
 			],
-			'svelte/no-at-html-tags': 'error'
+			'svelte/no-at-html-tags': 'error',
+			// The nonce CSP blocks style attributes: use classes or CSSOM in actions instead.
+			'svelte/no-inline-styles': 'error',
+			// Cleed is served at the origin root with no paths.base, so resolve() on every link adds nothing.
+			'svelte/no-navigation-without-resolve': 'off'
 		}
 	},
 	{

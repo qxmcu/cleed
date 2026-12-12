@@ -1,0 +1,52 @@
+// Progressive enhancement for stored, already-sanitised Markdown HTML: copy buttons on code
+// blocks and collapsing of code blocks over 30 lines (spec edge case). Runs in the browser only.
+export const COLLAPSE_LINES = 30;
+
+export function enhanceMarkdown(node: HTMLElement) {
+	const cleanups: (() => void)[] = [];
+	for (const pre of Array.from(node.querySelectorAll('pre'))) {
+		const code = pre.querySelector('code');
+		if (!code || pre.dataset.enhanced) continue;
+		pre.dataset.enhanced = '1';
+		const wrap = document.createElement('div');
+		wrap.className = 'code-wrap';
+		pre.replaceWith(wrap);
+		wrap.appendChild(pre);
+
+		const copy = document.createElement('button');
+		copy.type = 'button';
+		copy.className = 'code-copy';
+		copy.textContent = 'Copy';
+		const onCopy = async () => {
+			try {
+				await navigator.clipboard.writeText(code.textContent ?? '');
+				copy.textContent = 'Copied';
+			} catch {
+				copy.textContent = 'Copy failed';
+			}
+			setTimeout(() => (copy.textContent = 'Copy'), 2000);
+		};
+		copy.addEventListener('click', onCopy);
+		cleanups.push(() => copy.removeEventListener('click', onCopy));
+		wrap.appendChild(copy);
+
+		const lines = (code.textContent ?? '').split('\n').length;
+		if (lines > COLLAPSE_LINES) {
+			wrap.classList.add('collapsed');
+			const more = document.createElement('button');
+			more.type = 'button';
+			more.className = 'code-more';
+			more.textContent = `Show all ${lines} lines`;
+			more.setAttribute('aria-expanded', 'false');
+			const onMore = () => {
+				const open = wrap.classList.toggle('collapsed') === false;
+				more.textContent = open ? 'Show less' : `Show all ${lines} lines`;
+				more.setAttribute('aria-expanded', String(open));
+			};
+			more.addEventListener('click', onMore);
+			cleanups.push(() => more.removeEventListener('click', onMore));
+			wrap.appendChild(more);
+		}
+	}
+	return { destroy: () => cleanups.forEach((f) => f()) };
+}

@@ -93,9 +93,10 @@
 	--dusty-blue-text: #829cad;
 	--clay-text: #c48a7a;
 
-	/* Tonal interaction (no outlines) */
-	--fill: #2a2723;
-	--fill-input: #1f1d1a;
+	/* Tonal interaction (no outlines). Fills are translucent text-tone so they read on
+	   ink, surface and dialogs alike (AA-checked for every *-text token on ink and surface). */
+	--fill: rgb(237 230 214 / 8%);
+	--fill-input: rgb(237 230 214 / 5%);
 	--hover: #34302b;
 	--pressed: #3d3832;
 	--selected: rgb(237 230 214 / 12%);
@@ -131,8 +132,8 @@
 	--dusty-blue-text: #485c69;
 	--clay-text: #735147;
 
-	--fill: #e4dcc9;
-	--fill-input: #e4dcc9;
+	--fill: rgb(31 29 26 / 6%);
+	--fill-input: rgb(31 29 26 / 4%);
 	--hover: #dcd2bc;
 	--pressed: #d1c6ad;
 	--selected: rgb(31 29 26 / 8%);
@@ -169,8 +170,8 @@
 		--dusty-blue-text: #485c69;
 		--clay-text: #735147;
 
-		--fill: #e4dcc9;
-		--fill-input: #e4dcc9;
+		--fill: rgb(31 29 26 / 6%);
+		--fill-input: rgb(31 29 26 / 4%);
 		--hover: #dcd2bc;
 		--pressed: #d1c6ad;
 		--selected: rgb(31 29 26 / 8%);

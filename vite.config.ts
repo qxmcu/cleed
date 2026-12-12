@@ -21,6 +21,12 @@ export default defineConfig({
 					'default-src': ['self'],
 					'script-src': ['self', TURNSTILE],
 					'style-src': ['self'],
+					// One exact style attribute: SvelteKit's visually-hidden route announcer (root.svelte).
+					// Hash of that attribute only; no 'unsafe-inline'. tests/e2e/csp.test.ts fails if Kit changes it.
+					'style-src-attr': [
+						'unsafe-hashes',
+						'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='
+					],
 					'img-src': ['self', 'data:', 'blob:'],
 					'font-src': ['self'],
 					'connect-src': ['self'],
