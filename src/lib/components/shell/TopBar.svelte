@@ -103,7 +103,9 @@
 					}}
 				>
 					<Bell size={20} strokeWidth={1.5} aria-hidden="true" />
-					{#if user.unread}<span class="count">{badgeCount(user.unread)}</span>{/if}
+					{#if user.unread}<span class="count" aria-hidden="true">
+							{badgeCount(user.unread)}
+						</span>{/if}
 					<span class="visually-hidden">
 						Notifications{user.unread ? `, ${user.unread} unread` : ''}
 					</span>

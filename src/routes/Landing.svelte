@@ -133,9 +133,14 @@
 	.landing {
 		display: grid;
 		gap: var(--space-7);
-		padding: var(--space-5) var(--space-4) var(--space-7);
+		padding: var(--space-5) 0 var(--space-7);
 		max-width: 960px;
+		min-width: 0;
 		margin: 0 auto;
+	}
+
+	.landing > :global(*) {
+		min-width: 0;
 	}
 
 	h1 {
@@ -176,6 +181,11 @@
 	.art {
 		justify-self: center;
 		max-width: 100%;
+	}
+
+	.art :global(svg) {
+		max-width: 100%;
+		height: auto;
 	}
 
 	.steps {
