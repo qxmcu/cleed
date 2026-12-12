@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+APP_ENV=development
+PUBLIC_ORIGIN=http://localhost:5173
+# 32 random bytes, base64: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+DATA_KEY=

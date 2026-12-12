@@ -1,0 +1,384 @@
+<!--
+  Post card. Variants: micro-post, devlog, news share, community post (community in the meta).
+  States: normal, Mature blurred, held (author only), removed stub, deleted stub, pinned.
+-->
+<script lang="ts">
+	import {
+		MessageSquare,
+		Bookmark,
+		BookmarkCheck,
+		Share2,
+		Ellipsis,
+		Pin,
+		Clock,
+		Link as LinkIcon,
+		VolumeX,
+		EyeOff,
+		Flag,
+		Pencil,
+		Trash2
+	} from '@lucide/svelte';
+	import type { PostCardData } from '#lib/shared/view-types.ts';
+	import type { MatureMode } from '#lib/shared/mature.ts';
+	import Avatar from './Avatar.svelte';
+	import Badge from './Badge.svelte';
+	import FlairChip from './FlairChip.svelte';
+	import VoteControl from './VoteControl.svelte';
+	import RelativeTime from './RelativeTime.svelte';
+	import Menu, { type MenuItem } from './Menu.svelte';
+	import MatureOverlay from './MatureOverlay.svelte';
+	import Image from './Image.svelte';
+
+	type Props = {
+		post: PostCardData;
+		signedIn?: boolean;
+		matureMode?: MatureMode;
+		downvoteBlocked?: string | null;
+		onvote?: (v: -1 | 0 | 1, reason?: string) => void;
+		onaction?: (action: string) => void;
+		headingLevel?: 2 | 3;
+	};
+	let {
+		post,
+		signedIn = true,
+		matureMode = 'blurred',
+		downvoteBlocked = null,
+		onvote,
+		onaction,
+		headingLevel = 2
+	}: Props = $props();
+
+	const menu = $derived<MenuItem[]>([
+		{ id: 'copy', label: 'Copy link', icon: LinkIcon },
+		...(post.isOwn
+			? [
+					{ id: 'edit', label: 'Edit', icon: Pencil },
+					{ id: 'pin', label: post.pinned ? 'Unpin from profile' : 'Pin to profile', icon: Pin },
+					{ id: 'delete', label: 'Delete', icon: Trash2, danger: true, separatorBefore: true }
+				]
+			: [
+					{ id: 'mute', label: 'Mute author', icon: VolumeX },
+					{ id: 'hide', label: 'Hide this post', icon: EyeOff },
+					{ id: 'report', label: 'Report', icon: Flag, danger: true, separatorBefore: true }
+				])
+	]);
+	const blockedForNewcomer = $derived(
+		post.newHere ? 'New here: their first 3 posts can’t be downvoted.' : null
+	);
+</script>
+
+{#if post.status === 'deleted'}
+	<article class="card stub" aria-label="Deleted post">
+		<Trash2 size={16} strokeWidth={1.5} aria-hidden="true" /> Deleted by author
+	</article>
+{:else if post.status === 'removed'}
+	<article class="card stub" aria-label="Removed post">
+		<EyeOff size={16} strokeWidth={1.5} aria-hidden="true" />
+		<span>
+			Removed by mods{#if post.removedReason}: {post.removedReason}{/if}.
+			<a href="/modlog">See the modlog</a>
+		</span>
+	</article>
+{:else}
+	<article class="card" class:held={post.status === 'held'} aria-labelledby="post-{post.id}-title">
+		{#if post.pinned}<p class="pinned">
+				<Pin size={16} strokeWidth={1.5} aria-hidden="true" /> Pinned
+			</p>{/if}
+		{#if post.status === 'held'}
+			<p class="held-note" role="note">
+				<Clock size={16} strokeWidth={1.5} aria-hidden="true" /> Held for review. Only you can see this.
+				A human will check it within 24 h.
+			</p>
+		{/if}
+		<div class="layout">
+			<div class="vote-col">
+				<VoteControl
+					score={post.score}
+					vote={post.myVote ?? 0}
+					own={post.isOwn}
+					{signedIn}
+					downvoteBlocked={downvoteBlocked ?? blockedForNewcomer}
+					needsReason={post.flair === 'ask'}
+					{onvote}
+				/>
+			</div>
+			<div class="main">
+				<header class="meta">
+					{#if post.kind === 'news_share' && post.news}
+						<span class="source">{post.news.source}</span>
+						<span>· shared by <a href="/@{post.author.handle}">{post.author.name}</a></span>
+					{:else}
+						<a class="author" href="/@{post.author.handle}">
+							<Avatar name={post.author.name} src={post.author.avatarUrl} size={24} decorative />
+							<span>{post.author.suspended ? '[suspended]' : post.author.name}</span>
+						</a>
+						{#each post.author.badges ?? [] as b (b)}<Badge kind={b} />{/each}
+						{#if post.newHere}<Badge kind="new_here" />{/if}
+						{#if post.aiAssisted}<Badge kind="ai_assisted" />{/if}
+					{/if}
+					{#if post.community}
+						<span>· <a href="/c/{post.community.slug}">{post.community.name}</a></span>
+					{/if}
+					<span>· <RelativeTime at={post.createdAt} /></span>
+					{#if post.editedAt}<span title="Edited">· edited</span>{/if}
+					<span class="flair"><FlairChip flair={post.flair} /></span>
+				</header>
+
+				{#snippet body()}
+					{#if post.title}
+						<svelte:element this={`h${headingLevel}`} class="title" id="post-{post.id}-title">
+							<a href={post.url}>{post.title}</a>
+						</svelte:element>
+					{:else}
+						<svelte:element
+							this={`h${headingLevel}`}
+							class="visually-hidden"
+							id="post-{post.id}-title"
+						>
+							Post by {post.author.name}
+						</svelte:element>
+					{/if}
+					<p class="excerpt">{post.excerpt}</p>
+					{#if post.news?.brief}
+						<div class="brief">
+							<span class="brief-label">AI summary</span>
+							<p>{post.news.brief}</p>
+						</div>
+					{/if}
+					{#if post.image}
+						<Image {...post.image} variant="cover" zoomable={false} />
+					{/if}
+				{/snippet}
+
+				{#if post.mature}
+					<MatureOverlay mode={matureMode}>{@render body()}</MatureOverlay>
+				{:else}
+					{@render body()}
+				{/if}
+
+				<footer class="actions">
+					<a class="act" href="{post.url}#comments">
+						<MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" />
+						{post.commentCount}
+						<span class="word">{post.commentCount === 1 ? 'comment' : 'comments'}</span>
+					</a>
+					{#if post.feedbackCount !== undefined && post.feedbackCount !== null}
+						<a class="act" href="{post.url}#feedback">Feedback ({post.feedbackCount})</a>
+					{/if}
+					<span class="spacer"></span>
+					<button
+						type="button"
+						class="act icon"
+						aria-label={post.bookmarked ? 'Remove bookmark' : 'Bookmark'}
+						aria-pressed={post.bookmarked ?? false}
+						onclick={() => onaction?.('bookmark')}
+					>
+						{#if post.bookmarked}<BookmarkCheck size={20} strokeWidth={1.5} />{:else}<Bookmark
+								size={20}
+								strokeWidth={1.5}
+							/>{/if}
+					</button>
+					<button
+						type="button"
+						class="act icon"
+						aria-label="Share"
+						onclick={() => onaction?.('share')}
+					>
+						<Share2 size={20} strokeWidth={1.5} />
+					</button>
+					<Menu label="More actions" items={menu} onselect={(id) => onaction?.(id)}>
+						{#snippet trigger()}<Ellipsis size={20} strokeWidth={1.5} />{/snippet}
+					</Menu>
+				</footer>
+			</div>
+		</div>
+	</article>
+{/if}
+
+<style>
+	.card {
+		display: grid;
+		gap: var(--space-3);
+		padding: var(--space-4);
+		border-radius: var(--radius-card);
+		background: var(--surface);
+	}
+
+	.stub {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		color: var(--muted);
+		font-size: var(--text-secondary);
+	}
+
+	.pinned,
+	.held-note {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: 0;
+		color: var(--muted);
+		font-size: var(--text-caption);
+	}
+
+	.held-note {
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--radius-input);
+		background: var(--fill);
+		color: var(--ochre-text);
+	}
+
+	.layout {
+		display: flex;
+		gap: var(--space-3);
+	}
+
+	.vote-col {
+		flex: none;
+		margin-left: calc(-1 * var(--space-2));
+	}
+
+	.main {
+		display: grid;
+		flex: 1;
+		gap: var(--space-2);
+		min-width: 0;
+	}
+
+	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1) var(--space-2);
+		color: var(--muted);
+		font-size: var(--text-caption);
+	}
+
+	.meta a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.meta a:hover {
+		color: var(--paper);
+		text-decoration: underline;
+	}
+
+	.author {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		color: var(--paper) !important;
+		font-weight: 600;
+	}
+
+	.source {
+		color: var(--dusty-blue-text);
+	}
+
+	.flair {
+		margin-left: auto;
+	}
+
+	.title {
+		margin: 0;
+		font-size: var(--text-small-heading);
+		line-height: var(--leading-heading);
+	}
+
+	.title a {
+		color: var(--paper);
+		text-decoration: none;
+	}
+
+	.title a:hover {
+		text-decoration: underline;
+	}
+
+	.excerpt {
+		margin: 0;
+		color: var(--muted);
+		overflow-wrap: anywhere;
+	}
+
+	.brief {
+		padding: var(--space-3);
+		border-radius: var(--radius-input);
+		background: var(--fill);
+		font-size: var(--text-secondary);
+	}
+
+	.brief p {
+		margin: var(--space-1) 0 0;
+		color: var(--muted);
+	}
+
+	.brief-label {
+		color: var(--ochre-text);
+		font-size: var(--text-caption);
+		font-weight: 600;
+	}
+
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		margin-top: var(--space-1);
+		padding-top: var(--space-2);
+		border-top: 1px solid var(--rule);
+	}
+
+	.spacer {
+		flex: 1;
+	}
+
+	.act {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: var(--tap);
+		padding: 0 var(--space-2);
+		border: 0;
+		border-radius: var(--radius-button);
+		background: transparent;
+		color: var(--muted);
+		font-size: var(--text-caption);
+		text-decoration: none;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	@media (width < 420px) {
+		.word {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		.actions {
+			gap: 0;
+		}
+
+		.vote-col {
+			margin-left: calc(-1 * var(--space-3));
+		}
+	}
+
+	.act.icon {
+		justify-content: center;
+		width: var(--tap);
+		padding: 0;
+	}
+
+	.act:hover {
+		background: var(--hover);
+		color: var(--paper);
+	}
+
+	.act[aria-pressed='true'] {
+		color: var(--ochre-text);
+	}
+</style>

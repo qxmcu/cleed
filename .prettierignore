@@ -1,0 +1,15 @@
+.svelte-kit/
+build/
+node_modules/
+.wrangler/
+design/
+docs/
+pnpm-lock.yaml
+worker-configuration.d.ts
+playwright-report/
+test-results/
+static/fonts/
+.claude/
+CLAUDE.md
+README.md
+LICENSE

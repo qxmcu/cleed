@@ -1,0 +1,103 @@
+// Shapes the card components render. Loaders map D1 rows onto these.
+import type { BadgeKind, Flair } from './catalog.ts';
+
+export type Author = {
+	handle: string;
+	name: string;
+	avatarUrl?: string | null;
+	badges?: BadgeKind[];
+	suspended?: boolean;
+};
+
+export type PostStatus = 'live' | 'held' | 'removed' | 'deleted';
+
+export type PostCardData = {
+	id: string;
+	url: string;
+	kind: 'micro' | 'devlog' | 'news_share' | 'discussion';
+	flair: Flair;
+	title?: string | null;
+	excerpt: string;
+	author: Author;
+	community?: { slug: string; name: string } | null;
+	createdAt: number;
+	editedAt?: number | null;
+	score: number;
+	myVote?: -1 | 0 | 1;
+	commentCount: number;
+	feedbackCount?: number | null; // set only for builds and self-promo posts
+	mature?: boolean;
+	aiAssisted?: boolean;
+	newHere?: boolean;
+	pinned?: boolean;
+	bookmarked?: boolean;
+	status: PostStatus;
+	removedReason?: string | null;
+	news?: { source: string; brief?: string | null } | null;
+	image?: { src: string; alt: string; width: number; height: number; placeholder?: string } | null;
+	isOwn?: boolean;
+};
+
+export type BuildStatus = 'idea' | 'wip' | 'launched';
+export type BuildCardData = {
+	id: string;
+	url: string;
+	name: string;
+	oneLiner: string;
+	status: BuildStatus;
+	cover?: { src: string; alt: string; width: number; height: number; placeholder?: string } | null;
+	builder: Author;
+	stack: string[];
+	score: number;
+	feedbackCount: number;
+};
+
+export type NewsCardData = {
+	id: string;
+	url: string;
+	sourceUrl: string;
+	tier: 'A' | 'B';
+	source: string;
+	title: string;
+	excerpt?: string | null;
+	brief?: string | null;
+	topics: string[];
+	publishedAt: number;
+	discussionCount: number;
+	read?: boolean;
+	bookmarked?: boolean;
+	whyInterest?: string | null;
+};
+
+export type CommunityCardData = {
+	slug: string;
+	name: string;
+	oneLiner: string;
+	memberCount: number;
+	postsThisWeek: number;
+	joined: boolean;
+	banner?: { color: 'terracotta' | 'ochre' | 'olive' | 'dusty-blue' | 'clay' };
+};
+
+export type PersonCardData = Author & {
+	bio?: string | null;
+	city?: string | null;
+	builds: number;
+	following: boolean;
+	isSelf?: boolean;
+};
+
+/** What the app shell needs about the signed-in member. */
+export type ShellUser = {
+	handle: string;
+	name: string;
+	avatarUrl?: string | null;
+	isAdmin: boolean;
+	modOf: { slug: string; name: string }[];
+	joined: {
+		slug: string;
+		name: string;
+		color: 'terracotta' | 'ochre' | 'olive' | 'dusty-blue' | 'clay';
+	}[];
+	unread: number;
+};

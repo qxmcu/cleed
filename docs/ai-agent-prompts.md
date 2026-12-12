@@ -54,9 +54,10 @@ Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-
 - SvelteKit (SSR) + Hono API, TypeScript strict, on Cloudflare Workers (adapter-cloudflare).
 - D1 (SQLite + FTS5) with numbered SQL migrations in /migrations. R2 for images (cookie-less media subdomain). KV only for the ban list. Workers Cache API for feeds. Workers Rate Limiting binding.
 - Workers AI: Llama Guard 3 8B + a small Llama rubric model; Groq as optional fallback.
+- Hosting: Worker named `cleed`, served at https://cleed.qxmcu.workers.dev until the custom domain exists. OAuth providers: GitHub, Google, Discord, GitLab (no Microsoft); callbacks at /auth/<provider>/callback.
 - GitHub Actions (public repo) for news ingest, AI news briefs, digests, sitemap, data exports.
 - Turnstile; Cloudflare Zero Trust on /admin.
-- Notifications: in-site bell, Web Push (VAPID, minimal service worker with NO offline caching), Telegram bot, Discord webhook. Email ONLY for account/security/legal messages (Resend, Brevo fallback).
+- Notifications: in-site bell, Web Push (VAPID, minimal service worker with NO offline caching), Telegram bot, Discord webhook. Email ONLY for account/security/legal messages, all through one sendEmail(). Until the domain is bought it writes to the dev outbox (email_outbox table + Worker log) and calls no outside service; Resend (Brevo fallback) comes after.
 - Tests: Vitest (unit + API) and Playwright (flows, 360/768/1440 px). Package manager: pnpm.
 
 ## Hard limits (Cloudflare free plan)
@@ -88,7 +89,7 @@ Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-
 - Every consent checkbox exactly as in the spec's Legal section: unticked by default, plain notice beside it, recorded in the consents table with version. Optional consents never bundled with required ones; withdrawing is as easy as giving.
 - Under-18 accounts: parental consent flow, no behavioural personalisation, Mature hidden, swear masking forced on, profile noindex.
 - AI-generated images get a visible "AI-generated" label when the uploader marks them.
-- Never add analytics trackers, ads, or third-party scripts.
+- Never add analytics trackers, ads, or third-party scripts. The one exception is Turnstile (challenges.cloudflare.com), allowed in the CSP for that alone.
 
 ## Accessibility
 - Keyboard usable, visible focus, labels on every control, alt text required on uploads, AA contrast in both themes, prefers-reduced-motion respected.
@@ -161,13 +162,13 @@ Done when: the shell and components match the Stitch screenshots, Lighthouse acc
 Phase 2: Core loop, sign-ins and notifications. Follow CLAUDE.md. Spec sections: Screens › landing, sign-in, onboarding (adult path only for now); feeds, post page, editor; Notifications; Key user flows 1, 3, 5, 10; Permissions; API (Auth, Onboarding, Me, Posts, Comments, Social, Media, Notifications).
 
 Build in this order:
-1. OAuth for GitHub, Google, Discord, GitLab, Microsoft (state + PKCE), account linking, sessions, sign-out everywhere. Tests: callback tampering, linking an ID owned by another account, unverified emails.
+1. OAuth for GitHub, Google, Discord, GitLab (state + PKCE; callbacks at /auth/<provider>/callback; nothing stored until onboarding step 1 passes), account linking, sessions, sign-out everywhere. Tests: callback tampering, linking an ID owned by another account, unverified emails.
 2. Member and Builder tiers with the GitHub/GitLab automatic Builder check.
 3. Onboarding steps 1–5 for adults, including the consent checkboxes from the Legal section (stored in consents with versions), interests, swear-masking choice, GitHub repo import as builds.
 4. Editor for Post, Discussion, Devlog, Build with autosave, image upload pipeline (browser WebP compression, /api/upload rules, alt text required, AI-generated toggle), self-promo cooldown, duplicate check, first-24-hours link block.
 5. Feeds: For you, Following, Latest, Top, Discussions, with flair filters, keyset pagination, Cache API, the "new posts" pill.
 6. Post page and discussion page with nested comments, votes (vote weight formula, upvote-only on builds, the 3-per-author weekly downvote limit enforced server-side), bookmarks, share, report dialog, swear masking stored at write time.
-7. Notifications: in-site bell + page, Web Push (VAPID, minimal sw.js, bundling, quiet hours, 404/410 cleanup), Telegram bot connect + sending, Discord webhook, and security emails (new device, provider linked) via Resend.
+7. Notifications: in-site bell + page, Web Push (VAPID, minimal sw.js, bundling, quiet hours, 404/410 cleanup), Telegram bot connect + sending, Discord webhook, and security emails (new device, provider linked) through sendEmail() into the dev outbox (Resend comes after the domain is bought).
 8. Landing page and sign-in page.
 
 Done when: flows 1, 3, 5 and 10 pass in Playwright at 3 widths, all permission tests pass, and rows_read per feed page is under 100.

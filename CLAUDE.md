@@ -13,9 +13,10 @@ Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-
 - SvelteKit (SSR) + Hono API, TypeScript strict, on Cloudflare Workers (adapter-cloudflare).
 - D1 (SQLite + FTS5) with numbered SQL migrations in /migrations. R2 for images (cookie-less media subdomain). KV only for the ban list. Workers Cache API for feeds. Workers Rate Limiting binding.
 - Workers AI: Llama Guard 3 8B + a small Llama rubric model; Groq as optional fallback.
+- Hosting: Worker named `cleed`, served at https://cleed.qxmcu.workers.dev until the custom domain exists. OAuth providers: GitHub, Google, Discord, GitLab (no Microsoft); callbacks at /auth/<provider>/callback.
 - GitHub Actions (public repo) for news ingest, AI news briefs, digests, sitemap, data exports.
 - Turnstile; Cloudflare Zero Trust on /admin.
-- Notifications: in-site bell, Web Push (VAPID, minimal service worker with NO offline caching), Telegram bot, Discord webhook. Email ONLY for account/security/legal messages (Resend, Brevo fallback).
+- Notifications: in-site bell, Web Push (VAPID, minimal service worker with NO offline caching), Telegram bot, Discord webhook. Email ONLY for account/security/legal messages, all through one sendEmail(). Until the domain is bought it writes to the dev outbox (email_outbox table + Worker log) and calls no outside service; Resend (Brevo fallback) comes after.
 - Tests: Vitest (unit + API) and Playwright (flows, 360/768/1440 px). Package manager: pnpm.
 
 ## Hard limits (Cloudflare free plan)
@@ -47,7 +48,7 @@ Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-
 - Every consent checkbox exactly as in the spec's Legal section: unticked by default, plain notice beside it, recorded in the consents table with version. Optional consents never bundled with required ones; withdrawing is as easy as giving.
 - Under-18 accounts: parental consent flow, no behavioural personalisation, Mature hidden, swear masking forced on, profile noindex.
 - AI-generated images get a visible "AI-generated" label when the uploader marks them.
-- Never add analytics trackers, ads, or third-party scripts.
+- Never add analytics trackers, ads, or third-party scripts. The one exception is Turnstile (challenges.cloudflare.com), allowed in the CSP for that alone.
 
 ## Accessibility
 - Keyboard usable, visible focus, labels on every control, alt text required on uploads, AA contrast in both themes, prefers-reduced-motion respected.
