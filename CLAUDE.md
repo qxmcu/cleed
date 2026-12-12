@@ -1,0 +1,72 @@
+# Cleed — rules for Claude Code
+
+Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-style career profiles, builds with structured feedback, devlogs, discussions, communities, a news page, and glass-box AI moderation. Built by one student developer (John) who reviews every change. Audience: Indian student and indie builders, ages 14+.
+
+## Source of truth
+- docs/build-spec.md decides WHAT to build: routes, screens and all their states, components, flows, permissions, data model, API, notifications, legal consent checkpoints, edge cases, QA.
+- docs/blueprint.md explains WHY: stack, free-tier limits, moderation, legal, growth.
+- design/stitch/ (design.md, HTML, screenshots) shows how things LOOK. Visual reference only.
+- If the spec and a mockup disagree, follow the spec and tell me. If the spec is silent, STOP and ask; propose the exact addition. Never invent features, screens, options or copy.
+- docs/progress.md: update it at the end of every task (done, in progress, open questions).
+
+## Stack (don't change without asking)
+- SvelteKit (SSR) + Hono API, TypeScript strict, on Cloudflare Workers (adapter-cloudflare).
+- D1 (SQLite + FTS5) with numbered SQL migrations in /migrations. R2 for images (cookie-less media subdomain). KV only for the ban list. Workers Cache API for feeds. Workers Rate Limiting binding.
+- Workers AI: Llama Guard 3 8B + a small Llama rubric model; Groq as optional fallback.
+- GitHub Actions (public repo) for news ingest, AI news briefs, digests, sitemap, data exports.
+- Turnstile; Cloudflare Zero Trust on /admin.
+- Notifications: in-site bell, Web Push (VAPID, minimal service worker with NO offline caching), Telegram bot, Discord webhook. Email ONLY for account/security/legal messages (Resend, Brevo fallback).
+- Tests: Vitest (unit + API) and Playwright (flows, 360/768/1440 px). Package manager: pnpm.
+
+## Hard limits (Cloudflare free plan)
+- 10 ms CPU per request: handlers only wait on I/O; no heavy parsing, image work or crypto loops in requests. Heavy work goes to GitHub Actions or the browser.
+- D1 counts rows READ: every query uses an index; keyset pagination (never OFFSET), 25 items per page; log rows_read in dev and flag anything over 1,000 per request.
+- Never write to KV from user actions. Use D1 for counters, Cache API for caching.
+- Max 50 subrequests per request; keep handlers to a few queries.
+
+## Security (non-negotiable)
+- OAuth with state + PKCE; accounts keyed to (provider, provider_user_id), never email or username; never auto-merge accounts by email.
+- Sessions in HttpOnly; Secure; SameSite=Lax cookies; CSRF token on every write.
+- Markdown rendered with raw HTML off and sanitised; CSP with SvelteKit nonces (kit.csp), no unsafe-inline.
+- Uploads only through /api/upload: auth, ≤ 200 KB, magic-byte check, WebP/PNG/JPEG only, nosniff, served from the media subdomain.
+- Link unfurling: https:443 only, block private/loopback IPs, 3 s timeout, 100 KB cap, max 2 redirects re-checked.
+- /api/ingest: HMAC signature + 5-minute timestamp window.
+- Every permission enforced on the SERVER per the permissions matrix; the UI only hides what the server refuses.
+- AI prompts treat user text as data inside delimiters; validate model JSON with a schema; invalid output = "needs human review". AI never bans, mutes or shadow-limits.
+- No secrets in code or commits. .dev.vars is git-ignored.
+
+## Design
+- Use ONLY the design tokens (CSS variables) from the spec. No raw hex in components, no box-shadow, no gradients, no #FFFFFF or #000000. Add Stylelint rules enforcing this.
+- Two themes: Dark (default) and Paper, plus System. Every screen works in both.
+- Interaction style: tonal fills, NO borders or coloured outlines on buttons, chips, tabs, inputs, toggles. Hover/pressed/selected per the spec tokens. One solid terracotta primary per screen. Keyboard focus ring via :focus-visible only.
+- Fonts: Fraunces (headings), Inter (UI/body), JetBrains Mono (code). Lucide icons, 1.5 px stroke.
+- Mobile first: 360 px, then 768 px, then 1200 px+. No horizontal overflow except intentional carousels. Tap targets ≥ 44 px.
+- Every screen implements all 6 states: loading, empty, partial, error, no permission, signed out.
+
+## Legal and privacy
+- Every consent checkbox exactly as in the spec's Legal section: unticked by default, plain notice beside it, recorded in the consents table with version. Optional consents never bundled with required ones; withdrawing is as easy as giving.
+- Under-18 accounts: parental consent flow, no behavioural personalisation, Mature hidden, swear masking forced on, profile noindex.
+- AI-generated images get a visible "AI-generated" label when the uploader marks them.
+- Never add analytics trackers, ads, or third-party scripts.
+
+## Accessibility
+- Keyboard usable, visible focus, labels on every control, alt text required on uploads, AA contrast in both themes, prefers-reduced-motion respected.
+
+## How to work
+1. Before coding any task, write a short plan: files to create/change, migrations, tests. Wait for my OK on anything structural.
+2. Work on one screen or flow at a time, in the order of the phase prompt.
+3. Write tests first for anything with rules (auth, permissions, formulas, limits, consent, moderation).
+4. After each task: run lint, typecheck and tests; fix failures; then show me files changed, how to test it manually, and the spec's Definition of Done checklist with each item ticked or explained.
+5. Small commits with clear messages (feat:, fix:, test:, chore:). Never force-push.
+6. If you're unsure, ask. If something in the spec looks wrong or unsafe, say so before building it.
+
+## Git Commits
+Before making any git commits in a cloud environment, always configure git user identity to match my GitHub profile:
+- `git config user.name "qxmcu"`
+- `git config user.email "johnscomputer104@gmail.com"`
+
+## Don't
+- Don't change the stack, add paid services, or add dependencies over 50 KB without asking.
+- Don't scrape LinkedIn or any site; LinkedIn import reads the member's own data file in the browser only.
+- Don't write placeholder TODOs in place of required states or checks.
+- Don't claim something works without running it.

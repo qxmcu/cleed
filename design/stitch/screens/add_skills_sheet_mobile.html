@@ -1,0 +1,593 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add skills — cleed.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'ochre': '#C9A24B',
+        'on-ochre': '#161513',
+        'olive': '#7C8455',
+        'on-olive': '#161513',
+        'dusty-blue': '#6E8CA0',
+        'on-dusty-blue': '#161513',
+        'clay': '#C48A7A',
+        'on-clay': '#161513',
+        'light-background': '#EDE6D6',
+        'light-on-background': '#1F1D1A',
+        'light-surface': '#E4DCC9',
+        'light-on-surface': '#1F1D1A',
+        'light-surface-raised': '#D9CFB8',
+        'light-on-surface-raised': '#1F1D1A',
+        'light-on-surface-muted': '#5E574B',
+        'light-border': '#C4B99F',
+        'light-terracotta': '#A6522F',
+        'light-on-terracotta': '#F0EADC',
+        'dark-background': '#161513',
+        'dark-on-background': '#EDE6D6',
+        'dark-surface': '#1F1D1A',
+        'dark-on-surface': '#EDE6D6',
+        'dark-surface-raised': '#2A2723',
+        'dark-on-surface-raised': '#EDE6D6',
+        'dark-on-surface-muted': '#A89F8D',
+        'dark-border': '#3A362F',
+        'dark-terracotta': '#C1663F',
+        'dark-on-terracotta': '#161513',
+      },
+      borderRadius: {
+        'input': '4px',
+        'DEFAULT': '6px',
+        'card': '6px',
+        'button': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        '4': '4px',
+        '8': '8px',
+        '12': '12px',
+        '16': '16px',
+        '24': '24px',
+        '32': '32px',
+        '48': '48px',
+        '64': '64px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'wordmark': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '29px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'wordmark': ['24px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '900' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '21px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '18px', fontWeight: '500' }],
+        'code-md': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,900&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+  <style data-stitch-css-vh="82e3ee3c7e023d0c===
+    [hidden] { display: none !important; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    .paper-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      opacity: 0.05;
+      mix-blend-mode: overlay;
+    }
+    .btn-tonal {
+      background-color: #2A2723;
+      color: #EDE6D6;
+    }
+    .btn-tonal:hover { background-color: #34302B; }
+    .btn-tonal:active { background-color: #3D3832; }
+    .selected-cream {
+      background-color: rgba(237, 230, 214, 0.12);
+      color: #EDE6D6;
+      font-weight: 600;
+    }
+    .sheet-container {
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-color: #161513;
+    }
+    @media (min-width: 768px) {
+      .sheet-backdrop {
+        padding: 32px 24px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+      }
+      .sheet-container {
+        max-width: 560px;
+        min-height: auto;
+        border-radius: 6px;
+        background-color: #1F1D1A;
+        overflow: hidden;
+      }
+    }
+  
+    html, body { max-width: 100%; overflow-x: hidden; }
+    img, svg { max-width: 100%; }
+    .cleed-resp-grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-resp-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-shell-3col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-shell-2col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-hide-mobile { display: none; }
+    .cleed-hide-tablet { display: none; }
+    @media (min-width: 768px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-resp-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 72px minmax(0, 1fr); }
+      .cleed-shell-2col { grid-template-columns: 220px minmax(0, 1fr); }
+      .cleed-hide-mobile { display: flex; }
+      .cleed-hide-mobile-block { display: block; }
+    }
+    @media (min-width: 1200px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 240px minmax(0, 640px) 300px; justify-content: space-between; }
+      .cleed-hide-tablet { display: flex; }
+    }
+  
+    /* Part 1: No borders/outlines on interactive elements; quiet tonal states */
+    button, input, select, textarea, [role=&#34;tab&#34;], [role=&#34;switch&#34;], [role=&#34;button&#34;], .btn-tonal {
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    html.dark .btn-tonal, html.dark input:not([type=&#34;checkbox&#34;]):not([type=&#34;radio&#34;]), html.dark select, html.dark textarea {
+      background-color: #2A2723;
+      color: #EDE6D6;
+    }
+    html.dark input:not([type=&#34;checkbox&#34;]):not([type=&#34;radio&#34;]), html.dark select, html.dark textarea {
+      background-color: #1F1D1A;
+    }
+    html.dark .btn-tonal:hover { background-color: #34302B; }
+    html.dark .btn-tonal:active { background-color: #3D3832; }
+    html.dark .selected-cream, html.dark [aria-selected=&#34;true&#34;], html.dark [aria-pressed=&#34;true&#34;] {
+      background-color: rgba(237, 230, 214, 0.12) !important;
+      color: #EDE6D6 !important;
+      font-weight: 600 !important;
+    }
+    html.dark [role=&#34;switch&#34;] { background-color: #3D3832 !important; }
+    html.dark [role=&#34;switch&#34;][aria-checked=&#34;true&#34;] { background-color: #EDE6D6 !important; }
+    html.dark [aria-label*=&#34;Upvote&#34;] svg { fill: #EDE6D6; }
+
+    html.paper body { background-color: #EDE6D6 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal { background-color: #E4DCC9 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal:hover { background-color: #DCD2BC !important; }
+    html.paper .btn-tonal:active { background-color: #D1C6AD !important; }
+    html.paper input:not([type=&#34;checkbox&#34;]):not([type=&#34;radio&#34;]), html.paper select, html.paper textarea {
+      background-color: #E4DCC9 !important;
+      color: #1F1D1A !important;
+    }
+    html.paper .selected-ink, html.paper [aria-selected=&#34;true&#34;], html.paper [aria-pressed=&#34;true&#34;] {
+      background-color: rgba(31, 29, 26, 0.08) !important;
+      color: #1F1D1A !important;
+      font-weight: 600 !important;
+    }
+    html.paper [role=&#34;switch&#34;] { background-color: #D1C6AD !important; }
+    html.paper [role=&#34;switch&#34;][aria-checked=&#34;true&#34;] { background-color: #1F1D1A !important; }
+    html.paper [aria-label*=&#34;Upvote&#34;] svg { fill: #1F1D1A; }
+  ">
+    [hidden] { display: none !important; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    .paper-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      opacity: 0.05;
+      mix-blend-mode: overlay;
+    }
+    .btn-tonal {
+      background-color: #2A2723;
+      color: #EDE6D6;
+    }
+    .btn-tonal:hover { background-color: #34302B; }
+    .btn-tonal:active { background-color: #3D3832; }
+    .selected-cream {
+      background-color: rgba(237, 230, 214, 0.12);
+      color: #EDE6D6;
+      font-weight: 600;
+    }
+    .sheet-container {
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+      min-height: 884px;
+      display: flex;
+      flex-direction: column;
+      background-color: #161513;
+    }
+    @media (min-width: 768px) {
+      .sheet-backdrop {
+        padding: 32px 24px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+      }
+      .sheet-container {
+        max-width: 560px;
+        min-height: auto;
+        border-radius: 6px;
+        background-color: #1F1D1A;
+        overflow: hidden;
+      }
+    }
+  
+    html, body { max-width: 100%; overflow-x: hidden; }
+    img, svg { max-width: 100%; }
+    .cleed-resp-grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-resp-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-shell-3col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-shell-2col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-hide-mobile { display: none; }
+    .cleed-hide-tablet { display: none; }
+    @media (min-width: 768px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-resp-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 72px minmax(0, 1fr); }
+      .cleed-shell-2col { grid-template-columns: 220px minmax(0, 1fr); }
+      .cleed-hide-mobile { display: flex; }
+      .cleed-hide-mobile-block { display: block; }
+    }
+    @media (min-width: 1200px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 240px minmax(0, 640px) 300px; justify-content: space-between; }
+      .cleed-hide-tablet { display: flex; }
+    }
+  
+    /* Part 1: No borders/outlines on interactive elements; quiet tonal states */
+    button, input, select, textarea, [role="tab"], [role="switch"], [role="button"], .btn-tonal {
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    html.dark .btn-tonal, html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #2A2723;
+      color: #EDE6D6;
+    }
+    html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #1F1D1A;
+    }
+    html.dark .btn-tonal:hover { background-color: #34302B; }
+    html.dark .btn-tonal:active { background-color: #3D3832; }
+    html.dark .selected-cream, html.dark [aria-selected="true"], html.dark [aria-pressed="true"] {
+      background-color: rgba(237, 230, 214, 0.12) !important;
+      color: #EDE6D6 !important;
+      font-weight: 600 !important;
+    }
+    html.dark [role="switch"] { background-color: #3D3832 !important; }
+    html.dark [role="switch"][aria-checked="true"] { background-color: #EDE6D6 !important; }
+    html.dark [aria-label*="Upvote"] svg { fill: #EDE6D6; }
+
+    html.paper body { background-color: #EDE6D6 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal { background-color: #E4DCC9 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal:hover { background-color: #DCD2BC !important; }
+    html.paper .btn-tonal:active { background-color: #D1C6AD !important; }
+    html.paper input:not([type="checkbox"]):not([type="radio"]), html.paper select, html.paper textarea {
+      background-color: #E4DCC9 !important;
+      color: #1F1D1A !important;
+    }
+    html.paper .selected-ink, html.paper [aria-selected="true"], html.paper [aria-pressed="true"] {
+      background-color: rgba(31, 29, 26, 0.08) !important;
+      color: #1F1D1A !important;
+      font-weight: 600 !important;
+    }
+    html.paper [role="switch"] { background-color: #D1C6AD !important; }
+    html.paper [role="switch"][aria-checked="true"] { background-color: #1F1D1A !important; }
+    html.paper [aria-label*="Upvote"] svg { fill: #1F1D1A; }
+  </style>
+</head>
+<body class="min-h-[884px] bg-dark-background text-dark-on-background font-body antialiased selection:bg-dark-terracotta selection:text-dark-on-terracotta" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Subtle 5% risograph paper grain -->
+  <svg class="paper-grain w-full h-full" aria-hidden="true">
+    <filter id="cleed-paper-grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch"></feTurbulence>
+      <feColorMatrix type="saturate" values="0"></feColorMatrix>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#cleed-paper-grain)"></rect>
+  </svg>
+
+  <div class="sheet-backdrop min-h-[884px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="sheet-container">
+
+      <!-- Sheet Header -->
+      <header class="sticky top-0 z-30 bg-dark-surface px-16 py-12 flex items-center justify-between gap-12">
+        <div class="flex items-center gap-12">
+          <button type="button" aria-label="Close sheet" class="btn-tonal inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button">
+            <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-background">Add skills</h1>
+        </div>
+
+        <span id="skills-counter" class="px-12 py-4 rounded-full bg-dark-surface-raised text-dark-on-surface tabular-nums">
+          <span data-design-text-token="label-md" class="font-label text-label-md">3/5</span>
+        </span>
+      </header>
+
+      <main class="flex-1 px-16 py-16 flex flex-col gap-24">
+
+        <!-- Search Field + Suggestions -->
+        <section class="flex flex-col gap-12">
+          <label for="skill-search" class="sr-only font-label text-label-md" data-design-text-token="label-md">Search skills</label>
+          <div class="relative flex items-center w-full">
+            <span aria-hidden="true" class="absolute left-12 text-dark-on-surface-muted pointer-events-none">
+              <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path>
+              </svg>
+            </span>
+            <input id="skill-search" type="search" placeholder="Search skills (e.g. Rust, Figma, Python)..." class="w-full min-h-[44px] pl-32 pr-12 py-8 rounded-input bg-dark-surface-raised text-body-md text-dark-on-surface placeholder:text-dark-on-surface-muted focus: focus-visible: focus-visible: focus-visible: focus-visible:-2">
+          </div>
+          <p id="limit-note" hidden data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">
+            You can add up to 5 skills
+          </p>
+
+          <!-- Suggestions -->
+          <div class="flex flex-col gap-8">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-muted">Suggestions</span>
+            <div id="suggestions-list" class="flex flex-wrap gap-8">
+              <button type="button" data-skill="Python" class="btn-tonal inline-flex items-center gap-4 min-h-[44px] px-12 py-8 rounded-full">
+                <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Python</span>
+              </button>
+              <button type="button" data-skill="Malayalam NLP" class="btn-tonal inline-flex items-center gap-4 min-h-[44px] px-12 py-8 rounded-full">
+                <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Malayalam NLP</span>
+              </button>
+              <button type="button" data-skill="TypeScript" class="btn-tonal inline-flex items-center gap-4 min-h-[44px] px-12 py-8 rounded-full">
+                <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                <span data-design-text-token="label-md" class="font-label text-label-md">TypeScript</span>
+              </button>
+              <button type="button" data-skill="SQLite" class="btn-tonal inline-flex items-center gap-4 min-h-[44px] px-12 py-8 rounded-full">
+                <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                <span data-design-text-token="label-md" class="font-label text-label-md">SQLite</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Chosen Skills (Removable Chips + Drag Handles + Level Picker) -->
+        <section class="flex flex-col gap-12">
+          <div class="flex items-center justify-between gap-8">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-background">Chosen skills</h2>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">Drag to reorder</span>
+          </div>
+
+          <div id="chosen-skills" class="flex flex-col gap-12">
+            <!-- Skill 1: Rust -->
+            <article class="bg-dark-surface-raised rounded-card p-12 flex flex-col gap-12" data-chosen="Rust">
+              <div class="flex items-center justify-between gap-8">
+                <div class="flex items-center gap-8 min-w-0">
+                  <button type="button" aria-label="Reorder Rust" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button text-dark-on-surface-muted cursor-grab">
+                    <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle>
+                      <circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle>
+                      <circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle>
+                    </svg>
+                  </button>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface">Rust</span>
+                </div>
+                <button type="button" aria-label="Remove Rust" class="remove-skill inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button text-dark-on-surface-muted hover:text-dark-on-surface">
+                  <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-8" role="group" aria-label="Rust proficiency level">
+                <button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Learning</span></button>
+                <button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Comfortable</span></button>
+                <button type="button" class="level-btn selected-cream min-h-[44px] px-12 py-8 rounded-full"><span data-design-text-token="label-md" class="font-label text-label-md">Advanced</span></button>
+                <button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Expert</span></button>
+              </div>
+            </article>
+
+            <!-- Skill 2: SvelteKit -->
+            <article class="bg-dark-surface-raised rounded-card p-12 flex flex-col gap-12" data-chosen="SvelteKit">
+              <div class="flex items-center justify-between gap-8">
+                <div class="flex items-center gap-8 min-w-0">
+                  <button type="button" aria-label="Reorder SvelteKit" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button text-dark-on-surface-muted cursor-grab">
+                    <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle>
+                      <circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle>
+                      <circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle>
+                    </svg>
+                  </button>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface">SvelteKit</span>
+                </div>
+                <button type="button" aria-label="Remove SvelteKit" class="remove-skill inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button text-dark-on-surface-muted hover:text-dark-on-surface">
+                  <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-8" role="group" aria-label="SvelteKit proficiency level">
+                <button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Learning</span></button>
+                <button type="button" class="level-btn selected-cream min-h-[44px] px-12 py-8 rounded-full"><span data-design-text-token="label-md" class="font-label text-label-md">Comfortable</span></button>
+                <button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Advanced</span></button>
+                <button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Expert</span></button>
+              </div>
+            </article>
+
+            <!-- Skill 3: Figma -->
+            <article class="bg-dark-surface-raised rounded-card p-12 flex flex-col gap-12" data-chosen="Figma">
+              <div class="flex items-center justify-between gap-8">
+                <div class="flex items-center gap-8 min-w-0">
+                  <button type="button" aria-label="Reorder Figma" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button text-dark-on-surface-muted cursor-grab">
+                    <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle>
+                      <circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle>
+                      <circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle>
+                    </svg>
+                  </button>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface">Figma</span>
+                </div>
+                <button type="button" aria-label="Remove Figma" class="remove-skill inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button text-dark-on-surface-muted hover:text-dark-on-surface">
+                  <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-8" role="group" aria-label="Figma proficiency level">
+                <button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Learning</span></button>
+                <button type="button" class="level-btn selected-cream min-h-[44px] px-12 py-8 rounded-full"><span data-design-text-token="label-md" class="font-label text-label-md">Comfortable</span></button>
+                <button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Advanced</span></button>
+                <button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Expert</span></button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Sticky Footer Save -->
+      <footer class="sticky bottom-0 z-30 bg-dark-surface px-16 py-12">
+        <button type="button" class="w-full min-h-[44px] px-24 py-12 rounded-button bg-dark-terracotta text-dark-on-terracotta hover:opacity-90">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Save</span>
+        </button>
+      </footer>
+
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var chosenContainer = document.getElementById('chosen-skills');
+      var counterEl = document.getElementById('skills-counter').querySelector('span');
+      var searchInput = document.getElementById('skill-search');
+      var limitNote = document.getElementById('limit-note');
+      var suggestionsList = document.getElementById('suggestions-list');
+
+      function updateCounter() {
+        var count = chosenContainer.querySelectorAll('[data-chosen]').length;
+        counterEl.textContent = count + '/5';
+        var atLimit = count >= 5;
+        searchInput.disabled = atLimit;
+        searchInput.classList.toggle('opacity-50', atLimit);
+        limitNote.hidden = !atLimit;
+        suggestionsList.querySelectorAll('button').forEach(function (btn) {
+          btn.disabled = atLimit;
+          btn.classList.toggle('opacity-50', atLimit);
+        });
+      }
+
+      chosenContainer.addEventListener('click', function (e) {
+        var levelBtn = e.target.closest('.level-btn');
+        if (levelBtn) {
+          var group = levelBtn.parentElement;
+          group.querySelectorAll('.level-btn').forEach(function (b) {
+            b.classList.remove('selected-cream');
+            b.classList.add('bg-dark-surface', 'text-dark-on-surface-muted');
+          });
+          levelBtn.classList.add('selected-cream');
+          levelBtn.classList.remove('bg-dark-surface', 'text-dark-on-surface-muted');
+          return;
+        }
+        var removeBtn = e.target.closest('.remove-skill');
+        if (removeBtn) {
+          removeBtn.closest('[data-chosen]').remove();
+          updateCounter();
+        }
+      });
+
+      suggestionsList.addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-skill]');
+        if (!btn) return;
+        var count = chosenContainer.querySelectorAll('[data-chosen]').length;
+        if (count >= 5) return;
+        var name = btn.getAttribute('data-skill');
+        if (chosenContainer.querySelector('[data-chosen="' + name + '"]')) return;
+        var card = document.createElement('article');
+        card.className = 'bg-dark-surface-raised rounded-card p-12 flex flex-col gap-12';
+        card.setAttribute('data-chosen', name);
+        card.innerHTML =
+          '<div class="flex items-center justify-between gap-8">' +
+            '<div class="flex items-center gap-8 min-w-0">' +
+              '<button type="button" aria-label="Reorder ' + name + '" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button text-dark-on-surface-muted cursor-grab">' +
+                '<svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>' +
+              '</button>' +
+              '<span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface">' + name + '</span>' +
+            '</div>' +
+            '<button type="button" aria-label="Remove ' + name + '" class="remove-skill inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button text-dark-on-surface-muted hover:text-dark-on-surface">' +
+              '<svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+            '</button>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-8" role="group">' +
+            '<button type="button" class="level-btn selected-cream min-h-[44px] px-12 py-8 rounded-full"><span data-design-text-token="label-md" class="font-label text-label-md">Learning</span></button>' +
+            '<button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Comfortable</span></button>' +
+            '<button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Advanced</span></button>' +
+            '<button type="button" class="level-btn min-h-[44px] px-12 py-8 rounded-full bg-dark-surface text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Expert</span></button>' +
+          '</div>';
+        chosenContainer.appendChild(card);
+        updateCounter();
+      });
+
+      updateCounter();
+    })();
+  </script>
+
+  <footer class="cleed-theme-footer w-full border-t border-dark-border mt-24 py-16 px-16 md:px-32">
+    <div class="w-full max-w-[1200px] mx-auto flex flex-wrap items-center justify-between gap-12">
+      <div class="flex items-center gap-12">
+        <span data-design-text-token="wordmark" class="font-wordmark text-wordmark text-dark-on-background">cleed.</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">Build in the open, together</span>
+      </div>
+      <div class="inline-flex items-center gap-4 p-4 rounded-button bg-dark-surface" role="group" aria-label="Theme">
+        <button type="button" data-theme-choice="dark" class="selected-cream min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Dark</button>
+        <button type="button" data-theme-choice="paper" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Paper</button>
+        <button type="button" data-theme-choice="system" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">System</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="cleed-avatar-menu" hidden class="fixed top-64 right-16 z-50 w-[220px] rounded-card bg-dark-surface-raised p-12 flex flex-col gap-8">
+    <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-muted px-8">Theme</span>
+    <div class="flex items-center gap-4" role="group" aria-label="Avatar menu theme">
+      <button type="button" data-theme-choice="dark" class="selected-cream flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Dark</button>
+      <button type="button" data-theme-choice="paper" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Paper</button>
+      <button type="button" data-theme-choice="system" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">System</button>
+    </div>
+  </div>
+
+
+</body></html>

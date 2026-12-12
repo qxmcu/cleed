@@ -1,0 +1,366 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Queue Item #Q-4092 — Admin — cleed.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'ochre': '#C9A24B',
+        'on-ochre': '#161513',
+        'olive': '#7C8455',
+        'on-olive': '#161513',
+        'dusty-blue': '#6E8CA0',
+        'on-dusty-blue': '#161513',
+        'clay': '#C48A7A',
+        'on-clay': '#161513',
+        'light-background': '#EDE6D6',
+        'light-on-background': '#1F1D1A',
+        'light-surface': '#E4DCC9',
+        'light-on-surface': '#1F1D1A',
+        'light-surface-raised': '#D9CFB8',
+        'light-on-surface-raised': '#1F1D1A',
+        'light-on-surface-muted': '#5E574B',
+        'light-border': '#C4B99F',
+        'light-terracotta': '#A6522F',
+        'light-on-terracotta': '#F0EADC',
+        'dark-background': '#161513',
+        'dark-on-background': '#EDE6D6',
+        'dark-surface': '#1F1D1A',
+        'dark-on-surface': '#EDE6D6',
+        'dark-surface-raised': '#2A2723',
+        'dark-on-surface-raised': '#EDE6D6',
+        'dark-on-surface-muted': '#A89F8D',
+        'dark-border': '#3A362F',
+        'dark-terracotta': '#C1663F',
+        'dark-on-terracotta': '#161513',
+      },
+      borderRadius: {
+        'input': '4px',
+        'DEFAULT': '6px',
+        'card': '6px',
+        'button': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        '4': '4px',
+        '8': '8px',
+        '12': '12px',
+        '16': '16px',
+        '24': '24px',
+        '32': '32px',
+        '48': '48px',
+        '64': '64px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'wordmark': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '29px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'wordmark': ['24px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '900' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '21px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '18px', fontWeight: '500' }],
+        'code-md': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,900&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    .paper-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      opacity: 0.05;
+      mix-blend-mode: overlay;
+    }
+  
+    html, body { max-width: 100%; overflow-x: hidden; }
+    img, svg { max-width: 100%; }
+    .cleed-resp-grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-resp-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-shell-3col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-shell-2col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-hide-mobile { display: none; }
+    .cleed-hide-tablet { display: none; }
+    @media (min-width: 768px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-resp-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 72px minmax(0, 1fr); }
+      .cleed-shell-2col { grid-template-columns: 220px minmax(0, 1fr); }
+      .cleed-hide-mobile { display: flex; }
+      .cleed-hide-mobile-block { display: block; }
+    }
+    @media (min-width: 1200px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 240px minmax(0, 640px) 300px; justify-content: space-between; }
+      .cleed-hide-tablet { display: flex; }
+    }
+  
+    /* Part 1: No borders/outlines on interactive elements; quiet tonal states */
+    button, input, select, textarea, [role="tab"], [role="switch"], [role="button"], .btn-tonal {
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    html.dark .btn-tonal, html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #2A2723;
+      color: #EDE6D6;
+    }
+    html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #1F1D1A;
+    }
+    html.dark .btn-tonal:hover { background-color: #34302B; }
+    html.dark .btn-tonal:active { background-color: #3D3832; }
+    html.dark .selected-cream, html.dark [aria-selected="true"], html.dark [aria-pressed="true"] {
+      background-color: rgba(237, 230, 214, 0.12) !important;
+      color: #EDE6D6 !important;
+      font-weight: 600 !important;
+    }
+    html.dark [role="switch"] { background-color: #3D3832 !important; }
+    html.dark [role="switch"][aria-checked="true"] { background-color: #EDE6D6 !important; }
+    html.dark [aria-label*="Upvote"] svg { fill: #EDE6D6; }
+
+    html.paper body { background-color: #EDE6D6 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal { background-color: #E4DCC9 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal:hover { background-color: #DCD2BC !important; }
+    html.paper .btn-tonal:active { background-color: #D1C6AD !important; }
+    html.paper input:not([type="checkbox"]):not([type="radio"]), html.paper select, html.paper textarea {
+      background-color: #E4DCC9 !important;
+      color: #1F1D1A !important;
+    }
+    html.paper .selected-ink, html.paper [aria-selected="true"], html.paper [aria-pressed="true"] {
+      background-color: rgba(31, 29, 26, 0.08) !important;
+      color: #1F1D1A !important;
+      font-weight: 600 !important;
+    }
+    html.paper [role="switch"] { background-color: #D1C6AD !important; }
+    html.paper [role="switch"][aria-checked="true"] { background-color: #1F1D1A !important; }
+    html.paper [aria-label*="Upvote"] svg { fill: #1F1D1A; }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-dark-background text-dark-on-background font-body antialiased selection:bg-dark-terracotta selection:text-dark-on-terracotta" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Subtle 5% risograph paper grain -->
+  <svg class="paper-grain w-full h-full" aria-hidden="true">
+    <filter id="cleed-paper-grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch"></feTurbulence>
+      <feColorMatrix type="saturate" values="0"></feColorMatrix>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#cleed-paper-grain)"></rect>
+  </svg>
+
+  <!-- Top Bar with Large Clay "Emergency hide" at Top Right -->
+  <header class="sticky top-0 z-40 h-64 bg-dark-background border-b border-dark-border">
+    <div class="max-w-full max-w-[1440px] mx-auto h-full px-32 flex items-center justify-between gap-24">
+      <div class="flex items-center gap-16">
+        <a href="#queue" class="inline-flex items-center gap-8 min-h-[44px] text-dark-on-surface-muted hover:text-dark-on-surface">
+          <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Queue</span>
+        </a>
+        <span class="text-dark-border">/</span>
+        <span data-design-text-token="code-md" class="font-code text-code-md text-dark-on-surface">#Q-4092 · Held post</span>
+      </div>
+
+      <button type="button" class="min-h-[48px] px-24 py-12 rounded-button bg-clay text-on-clay hover:opacity-90">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Emergency hide</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 3-Column Dense Inspection Layout -->
+  <main class="max-w-[1400px] mx-auto px-32 py-24 pb-[140px] cleed-resp-grid-3 gap-24 items-start">
+
+    <!-- Left Column: Content & Edit History -->
+    <section class="flex flex-col gap-16">
+      <div class="bg-dark-surface border border-dark-border rounded-card p-24 flex flex-col gap-12">
+        <div class="flex items-center justify-between">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ochre">Content</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">c/student-projects</span>
+        </div>
+        <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">
+          Get 50% off cloud credits with my referral code!
+        </h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">
+          Sign up using my partner link before Friday to claim free hosting credits for your next SaaS launch. DM me for bonus coupons.
+        </p>
+        <div class="p-8 rounded-input bg-dark-background border border-dark-border">
+          <code data-design-text-token="code-md" class="font-code text-code-md text-dusty-blue">https://cloud-example.in/?ref=promo99</code>
+        </div>
+      </div>
+
+      <div class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+        <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Edit history</h2>
+        <div class="flex flex-col gap-8 border-l border-dark-border pl-12">
+          <div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface">v2 · 14m ago</span>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">Added partner referral URL and DM prompt.</p>
+          </div>
+          <div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-muted">v1 · 22m ago</span>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">Initial draft without external link.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Middle Column: AI Labels & Reports -->
+    <section class="flex flex-col gap-16">
+      <div class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+        <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">AI labels</h2>
+        <div class="p-12 rounded-input bg-dark-background border border-clay flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-clay">spam</span>
+            <span data-design-text-token="code-md" class="font-code text-code-md text-clay tabular-nums">0.91</span>
+          </div>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">
+            Affiliate referral link with promotional urgency and no build or technical details.
+          </p>
+        </div>
+        <div class="p-12 rounded-input bg-dark-background border border-ochre flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-ochre">self-promo</span>
+            <span data-design-text-token="code-md" class="font-code text-code-md text-ochre tabular-nums">0.74</span>
+          </div>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">
+            Solicits DMs for coupon codes.
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+        <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Reports (3)</h2>
+        <div class="flex flex-col divide-y divide-dark-border border border-dark-border rounded-input bg-dark-background">
+          <div class="p-12 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface">Reporter #1</span>
+              <span data-design-text-token="code-md" class="font-code text-code-md text-ochre">trust 0.94</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">Pure referral spam, not a student build.</p>
+          </div>
+          <div class="p-12 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface">Reporter #2</span>
+              <span data-design-text-token="code-md" class="font-code text-code-md text-ochre">trust 0.88</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">Affiliate link posted twice today.</p>
+          </div>
+          <div class="p-12 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface">Reporter #3</span>
+              <span data-design-text-token="code-md" class="font-code text-code-md text-dark-on-surface-muted">trust 0.61</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">Breaks rule 2 (no cold self-promo).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Author -->
+    <section class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-16">
+      <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Author</h2>
+      <div class="flex flex-col gap-4 p-12 rounded-input bg-dark-background border border-dark-border">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface">@dev_promo99</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-clay">Account age: 3 days</span>
+      </div>
+
+      <div class="flex flex-col gap-8">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface">Strikes</span>
+        <div class="p-12 rounded-input bg-dark-background border border-clay flex items-center justify-between">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface">Strike 1 · Self-promo</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-clay">expires 10 Jan 2027</span>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-8">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface">Past actions</span>
+        <ul class="flex flex-col gap-4 text-body-sm text-dark-on-surface-muted list-disc pl-16">
+          <li>10 Dec: Post removed (Rule 2 — self-promo)</li>
+          <li>09 Dec: Warning issued for affiliate link</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Fixed Bottom Action Bar -->
+  <footer class="fixed bottom-0 inset-x-0 z-40 bg-dark-surface border-t border-dark-border px-32 py-12">
+    <div class="max-w-[1400px] mx-auto flex flex-col gap-8">
+      <div class="flex items-center gap-12">
+        <label for="mod-reason" class="sr-only">Reason (required)</label>
+        <input id="mod-reason" type="text" placeholder="Reason (required before taking action)..." class="flex-1 min-h-[36px] px-12 py-4 rounded-input bg-dark-background - text-body-md text-dark-on-surface placeholder:text-dark-on-surface-muted focus: focus:">
+      </div>
+      <div class="flex flex-wrap items-center gap-8">
+        <button type="button" class="min-h-[36px] px-12 py-4 rounded-button bg-olive text-on-olive"><span data-design-text-token="label-md" class="font-label text-label-md">Approve</span></button>
+        <button type="button" class="min-h-[36px] px-12 py-4 rounded-button bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Fix flair</span></button>
+        <button type="button" class="min-h-[36px] px-12 py-4 rounded-button bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Mark Mature</span></button>
+        <button type="button" class="min-h-[36px] px-12 py-4 rounded-button bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Nudge</span></button>
+        <button type="button" class="min-h-[36px] px-12 py-4 rounded-button bg-dark-background text-clay"><span data-design-text-token="label-md" class="font-label text-label-md">Remove</span></button>
+        <button type="button" class="min-h-[36px] px-12 py-4 rounded-button bg-dark-background text-ochre"><span data-design-text-token="label-md" class="font-label text-label-md">Warn</span></button>
+        <button type="button" class="min-h-[36px] px-12 py-4 rounded-button bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Cool-off 24 h</span></button>
+        <button type="button" class="min-h-[36px] px-12 py-4 rounded-button bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Cool-off 7 d</span></button>
+        <button type="button" class="min-h-[36px] px-12 py-4 rounded-button bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Lock</span></button>
+        <button type="button" class="min-h-[36px] px-12 py-4 rounded-button bg-clay text-on-clay"><span data-design-text-token="label-md" class="font-label text-label-md">Ban</span></button>
+        <button type="button" class="min-h-[36px] px-12 py-4 rounded-button bg-dark-background - text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Escalate</span></button>
+      </div>
+    </div>
+  </footer>
+
+
+  <footer class="cleed-theme-footer w-full border-t border-dark-border mt-24 py-16 px-16 md:px-32">
+    <div class="w-full max-w-[1200px] mx-auto flex flex-wrap items-center justify-between gap-12">
+      <div class="flex items-center gap-12">
+        <span data-design-text-token="wordmark" class="font-wordmark text-wordmark text-dark-on-background">cleed.</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">Build in the open, together</span>
+      </div>
+      <div class="inline-flex items-center gap-4 p-4 rounded-button bg-dark-surface" role="group" aria-label="Theme">
+        <button type="button" data-theme-choice="dark" class="selected-cream min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Dark</button>
+        <button type="button" data-theme-choice="paper" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Paper</button>
+        <button type="button" data-theme-choice="system" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">System</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="cleed-avatar-menu" hidden class="fixed top-64 right-16 z-50 w-[220px] rounded-card bg-dark-surface-raised p-12 flex flex-col gap-8">
+    <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-muted px-8">Theme</span>
+    <div class="flex items-center gap-4" role="group" aria-label="Avatar menu theme">
+      <button type="button" data-theme-choice="dark" class="selected-cream flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Dark</button>
+      <button type="button" data-theme-choice="paper" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Paper</button>
+      <button type="button" data-theme-choice="system" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">System</button>
+    </div>
+  </div>
+
+
+</body></html>
