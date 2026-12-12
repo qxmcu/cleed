@@ -335,11 +335,8 @@
 		color: var(--muted);
 		font-size: var(--text-caption);
 		text-decoration: none;
-		cursor: pointer;
-	}
-
-	.act {
 		white-space: nowrap;
+		cursor: pointer;
 	}
 
 	@media (width < 420px) {
