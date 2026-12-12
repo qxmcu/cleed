@@ -1,0 +1,27 @@
+// Calls one scheduled-job endpoint on the Worker, signed with JOBS_HMAC_KEY.
+// Usage: JOBS_HMAC_KEY=… node scripts/job.ts notify-flush|daily-reset|ban-sync [origin]
+import { createHmac } from 'node:crypto';
+
+const name = process.argv[2] ?? '';
+if (!['notify-flush', 'daily-reset', 'ban-sync'].includes(name)) {
+	console.error('usage: node scripts/job.ts notify-flush|daily-reset|ban-sync [origin]');
+	process.exit(2);
+}
+const secret = process.env.JOBS_HMAC_KEY;
+if (!secret) {
+	console.error('JOBS_HMAC_KEY is not set');
+	process.exit(2);
+}
+const origin = process.argv[3] ?? 'https://cleed.qxmcu.workers.dev';
+const path = `/api/jobs/${name}`;
+const body = '';
+const ts = String(Date.now());
+const sig = createHmac('sha256', secret).update(`${ts}.POST.${path}.${body}`).digest('hex');
+const res = await fetch(origin + path, {
+	method: 'POST',
+	headers: { 'x-cleed-timestamp': ts, 'x-cleed-signature': sig },
+	body
+});
+const text = await res.text();
+console.log(`${name}: ${res.status} ${text.slice(0, 500)}`);
+if (!res.ok) process.exit(1);
