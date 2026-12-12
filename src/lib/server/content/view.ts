@@ -79,6 +79,7 @@ export function toCard(
 				: build.one_liner
 			: plainExcerpt(body, p.type === 'post' ? 500 : 280),
 		author: {
+			id: suspended ? undefined : author?.id,
 			handle: suspended ? '' : (author?.handle ?? ''),
 			name: suspended ? '[suspended]' : (author?.display_name ?? '[deleted]'),
 			badges: author?.is_builder ? ['builder'] : [],

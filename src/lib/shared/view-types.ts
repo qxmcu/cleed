@@ -2,6 +2,7 @@
 import type { BadgeKind, Flair } from './catalog.ts';
 
 export type Author = {
+	id?: string;
 	handle: string;
 	name: string;
 	avatarUrl?: string | null;

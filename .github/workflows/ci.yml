@@ -28,12 +28,7 @@ jobs:
 
       # Local-only settings for tests (the real .dev.vars is git-ignored).
       - name: Write .dev.vars for tests
-        run: |
-          {
-            echo "APP_ENV=development"
-            echo "PUBLIC_ORIGIN=http://localhost:4173"
-            echo "DATA_KEY=$(openssl rand -base64 32)"
-          } > .dev.vars
+        run: node --experimental-strip-types scripts/test-dev-vars.ts --force
 
       - run: pnpm check
       - run: pnpm lint
