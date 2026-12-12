@@ -92,13 +92,11 @@
 			<a
 				class="icon-btn bell bell-wide"
 				href="/notifications"
-				aria-label={user.unread ? `Notifications, ${user.unread} unread` : 'Notifications'}
 				aria-current={path.startsWith('/notifications') ? 'page' : undefined}
 			>
-				<Bell size={20} strokeWidth={1.5} />
-				{#if user.unread}<span class="count" aria-hidden="true">
-						{badgeCount(user.unread)}
-					</span>{/if}
+				<Bell size={20} strokeWidth={1.5} aria-hidden="true" />
+				{#if user.unread}<span class="count">{badgeCount(user.unread)}</span>{/if}
+				<span class="visually-hidden">Notifications{user.unread ? ' unread' : ''}</span>
 			</a>
 			<Menu
 				label="Account menu"

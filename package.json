@@ -56,5 +56,9 @@
 	"dependencies": {
 		"@lucide/svelte": "^1.91.0",
 		"hono": "^5.0.1"
+	},
+	"packageManager": "pnpm@10.28.0",
+	"engines": {
+		"node": ">=22.12"
 	}
 }

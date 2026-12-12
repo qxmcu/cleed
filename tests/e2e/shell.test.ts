@@ -31,7 +31,7 @@ test('signed-in shell matches the breakpoint layout', async ({ page, viewport })
 		await expect(bottom).toBeVisible();
 		await expect(left).toBeHidden();
 		await expect(rail).toBeHidden();
-		await expect(bottom.getByRole('link', { name: 'Notifications, 12 unread' })).toBeVisible();
+		await expect(bottom.getByRole('link', { name: 'Notifications unread' })).toBeVisible();
 	} else if (w < 1200) {
 		await expect(bottom).toBeHidden();
 		await expect(left).toBeVisible();
@@ -43,7 +43,7 @@ test('signed-in shell matches the breakpoint layout', async ({ page, viewport })
 		await expect(left.getByText('News', { exact: true })).toBeVisible();
 		await expect(left.getByText('Kerala Builders')).toBeVisible();
 		await expect(rail).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Notifications, 12 unread' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Notifications unread' })).toBeVisible();
 	}
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -97,4 +97,12 @@ test('account menu lists the spec items for an admin', async ({ page, viewport }
 		'Sign out'
 	]);
 	expect(viewport).toBeTruthy();
+});
+
+test('feed card titles sit at heading level 2 under the page h1', async ({ page }) => {
+	await page.goto('/dev/shell', { waitUntil: 'networkidle' });
+	await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeAttached();
+	await expect(
+		page.getByRole('heading', { level: 2, name: 'Monsoon Alerts CLI' }).first()
+	).toBeVisible();
 });

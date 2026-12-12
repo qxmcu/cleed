@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, typecheck, tests, Playwright (360/768/1440)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Local-only settings for tests (the real .dev.vars is git-ignored).
+      - name: Write .dev.vars for tests
+        run: |
+          {
+            echo "APP_ENV=development"
+            echo "PUBLIC_ORIGIN=http://localhost:4173"
+            echo "DATA_KEY=$(openssl rand -base64 32)"
+          } > .dev.vars
+
+      - run: pnpm check
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  deploy:
+    name: Deploy to cleed.qxmcu.workers.dev
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://cleed.qxmcu.workers.dev
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Apply D1 migrations (remote)
+        run: pnpm exec wrangler d1 migrations apply cleed-db --remote
+      - name: Deploy Worker
+        run: pnpm exec wrangler deploy
+      - name: Create DATA_KEY once if it is missing (never rotated here, never printed)
+        run: |
+          if pnpm exec wrangler secret list --format json | grep -q '"DATA_KEY"'; then
+            echo "DATA_KEY already set"
+          else
+            openssl rand -base64 32 | pnpm exec wrangler secret put DATA_KEY
+          fi
+      - name: Smoke test the live Worker
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS https://cleed.qxmcu.workers.dev/api/health | grep -q '"ok":true'; then
+              curl -fsS -o /dev/null -w "home %{http_code}\n" https://cleed.qxmcu.workers.dev/
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Health check failed" && exit 1

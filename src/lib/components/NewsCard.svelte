@@ -19,7 +19,7 @@
 		<Avatar name={item.source} size={24} decorative />
 		<span class="source">{item.source}</span>
 		<span>· <RelativeTime at={item.publishedAt} /></span>
-		{#if !item.read}<span class="unread" aria-label="Unread"></span>{/if}
+		{#if !item.read}<span class="unread"><span class="visually-hidden">Unread</span></span>{/if}
 	</header>
 	<h3 id="news-{item.id}"><a href={item.url}>{item.title}</a></h3>
 	{#if item.tier === 'A' && item.excerpt}

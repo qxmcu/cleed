@@ -100,6 +100,7 @@
 
 	.tone-terracotta {
 		background: var(--terracotta);
+		color: var(--on-terracotta);
 	}
 
 	.tone-ochre {

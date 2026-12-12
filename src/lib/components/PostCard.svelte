@@ -36,6 +36,7 @@
 		downvoteBlocked?: string | null;
 		onvote?: (v: -1 | 0 | 1, reason?: string) => void;
 		onaction?: (action: string) => void;
+		headingLevel?: 2 | 3;
 	};
 	let {
 		post,
@@ -43,7 +44,8 @@
 		matureMode = 'blurred',
 		downvoteBlocked = null,
 		onvote,
-		onaction
+		onaction,
+		headingLevel = 2
 	}: Props = $props();
 
 	const menu = $derived<MenuItem[]>([
@@ -124,9 +126,17 @@
 
 				{#snippet body()}
 					{#if post.title}
-						<h3 class="title" id="post-{post.id}-title"><a href={post.url}>{post.title}</a></h3>
+						<svelte:element this={`h${headingLevel}`} class="title" id="post-{post.id}-title">
+							<a href={post.url}>{post.title}</a>
+						</svelte:element>
 					{:else}
-						<h3 class="visually-hidden" id="post-{post.id}-title">Post by {post.author.name}</h3>
+						<svelte:element
+							this={`h${headingLevel}`}
+							class="visually-hidden"
+							id="post-{post.id}-title"
+						>
+							Post by {post.author.name}
+						</svelte:element>
 					{/if}
 					<p class="excerpt">{post.excerpt}</p>
 					{#if post.news?.brief}

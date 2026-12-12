@@ -51,7 +51,6 @@
 			href={bellHref}
 			class="tab"
 			aria-current={path.startsWith('/notifications') ? 'page' : undefined}
-			aria-label={user?.unread ? `Notifications, ${user.unread} unread` : undefined}
 		>
 			<span class="bell">
 				<Bell size={20} strokeWidth={1.5} aria-hidden="true" />
@@ -59,7 +58,9 @@
 						{badgeCount(user.unread)}
 					</span>{/if}
 			</span>
-			<span>Notifications</span>
+			<span>
+				Notifications{#if user?.unread}<span class="visually-hidden"> unread</span>{/if}
+			</span>
 		</a>
 	</nav>
 {/if}

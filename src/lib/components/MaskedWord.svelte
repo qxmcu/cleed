@@ -10,13 +10,13 @@
 		type="button"
 		class="masked"
 		class:shown
-		aria-label={shown ? word : 'Masked word, tap to reveal'}
+		aria-label={shown ? word : `${masked} (masked, tap to reveal)`}
 		onclick={() => (shown = !shown)}
 	>
 		{shown ? word : masked}
 	</button>
 {:else}
-	<span class="masked static" aria-label="Masked word">{masked}</span>
+	<span class="masked static">{masked}<span class="visually-hidden"> (masked)</span></span>
 {/if}
 
 <style>
