@@ -24,7 +24,7 @@ export type CommentView = {
 	id: string;
 	parentId: string | null;
 	depth: number;
-	author: { handle: string; name: string; suspended: boolean; isOp: boolean } | null;
+	author: { id: string; handle: string; name: string; suspended: boolean; isOp: boolean } | null;
 	html: string;
 	createdAt: number;
 	editedAt: number | null;
@@ -32,6 +32,8 @@ export type CommentView = {
 	myVote: -1 | 0 | 1;
 	status: 'live' | 'held' | 'removed' | 'deleted';
 	isOwn: boolean;
+	/** The Markdown source, sent only to the author so they can edit it. */
+	source?: string;
 	hasMore: boolean;
 	replies: CommentView[];
 };
@@ -40,6 +42,7 @@ type Row = {
 	id: string;
 	parent_id: string | null;
 	author_id: string | null;
+	body: string;
 	body_html: string;
 	body_html_masked: string;
 	depth: number;
@@ -52,7 +55,7 @@ type Row = {
 	author_status: string | null;
 };
 
-const COLS = `c.id, c.parent_id, c.author_id, c.body_html, c.body_html_masked, c.depth, c.status, c.score,
+const COLS = `c.id, c.parent_id, c.author_id, c.body, c.body_html, c.body_html_masked, c.depth, c.status, c.score,
 	c.edited_at, c.created_at, u.handle, u.display_name, u.status AS author_status`;
 
 type Post = {
@@ -240,6 +243,7 @@ function toView(
 			gone || !r.author_id
 				? null
 				: {
+						id: r.author_id,
 						handle: suspended ? '' : (r.handle ?? ''),
 						name: suspended ? '[suspended]' : (r.display_name ?? '[deleted]'),
 						suspended,
@@ -252,6 +256,7 @@ function toView(
 		myVote: votes.get(r.id) ?? 0,
 		status: r.status,
 		isOwn: !!me && r.author_id === me.id,
+		...(!!me && r.author_id === me.id && !gone ? { source: r.body } : {}),
 		hasMore: false,
 		replies: []
 	};

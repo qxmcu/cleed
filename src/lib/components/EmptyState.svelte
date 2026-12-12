@@ -6,7 +6,7 @@
 	type Props = {
 		illustration: IllustrationName;
 		title: string;
-		text: string;
+		text?: string;
 		action?: Snippet;
 		headingLevel?: 2 | 3;
 	};
@@ -16,7 +16,7 @@
 <section class="empty">
 	<Illustration name={illustration} />
 	<svelte:element this={`h${headingLevel}`} class="title">{title}</svelte:element>
-	<p>{text}</p>
+	{#if text}<p>{text}</p>{/if}
 	{#if action}<div class="action">{@render action()}</div>{/if}
 </section>
 

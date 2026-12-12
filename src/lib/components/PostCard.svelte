@@ -98,6 +98,7 @@
 					own={post.isOwn}
 					{signedIn}
 					downvoteBlocked={downvoteBlocked ?? blockedForNewcomer}
+					upOnly={post.flair === 'show_and_tell' || post.flair === 'devlog'}
 					needsReason={post.flair === 'ask'}
 					{onvote}
 				/>
