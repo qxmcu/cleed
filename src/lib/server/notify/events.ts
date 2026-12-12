@@ -1,0 +1,74 @@
+// Notification events and their default channels (build-spec › Notifications, event × channel).
+export const CHANNELS = ['bell', 'push', 'telegram', 'discord'] as const;
+export type Channel = (typeof CHANNELS)[number];
+
+export const EVENTS = {
+	feedback: { bell: true, push: true, chat: true, tab: 'feedback', group: false },
+	reply: { bell: true, push: true, chat: true, tab: 'replies', group: true },
+	mention: { bell: true, push: true, chat: true, tab: 'mentions', group: false },
+	helpful: { bell: true, push: false, chat: false, tab: 'feedback', group: false },
+	upvote: { bell: true, push: false, chat: false, tab: 'all', group: true },
+	follow: { bell: true, push: false, chat: false, tab: 'all', group: true },
+	new_build: { bell: true, push: false, chat: false, tab: 'all', group: false },
+	ship_friday: { bell: true, push: true, chat: true, tab: 'all', group: false },
+	hub_devlog: { bell: true, push: false, chat: false, tab: 'all', group: false },
+	community_post: { bell: true, push: false, chat: false, tab: 'all', group: false },
+	mod_action: { bell: true, push: true, chat: false, tab: 'mod', group: false },
+	digest: { bell: true, push: true, chat: true, tab: 'all', group: false },
+	provider_linked: { bell: true, push: false, chat: false, tab: 'all', group: false },
+	provider_unlinked: { bell: true, push: false, chat: false, tab: 'all', group: false },
+	export_ready: { bell: true, push: false, chat: false, tab: 'all', group: false }
+} as const satisfies Record<
+	string,
+	{ bell: boolean; push: boolean; chat: boolean; tab: string; group: boolean }
+>;
+
+export type EventType = keyof typeof EVENTS;
+export const NOTIFICATION_TABS = ['all', 'feedback', 'replies', 'mentions', 'mod'] as const;
+export type NotificationTab = (typeof NOTIFICATION_TABS)[number];
+
+/** Events a member can switch per channel in Settings › Notifications, in display order. */
+export const SETTINGS_EVENTS: { type: EventType; label: string; channels: Channel[] }[] = [
+	{
+		type: 'feedback',
+		label: 'Feedback on your build',
+		channels: ['bell', 'push', 'telegram', 'discord']
+	},
+	{
+		type: 'reply',
+		label: 'Replies to your posts and comments',
+		channels: ['bell', 'push', 'telegram', 'discord']
+	},
+	{ type: 'mention', label: '@mentions', channels: ['bell', 'push', 'telegram', 'discord'] },
+	{ type: 'helpful', label: 'Your feedback marked Helpful', channels: ['bell'] },
+	{ type: 'upvote', label: 'Upvotes', channels: ['bell'] },
+	{ type: 'follow', label: 'New followers', channels: ['bell'] },
+	{
+		type: 'ship_friday',
+		label: 'Ship Friday results for your build',
+		channels: ['bell', 'push', 'telegram', 'discord']
+	},
+	{ type: 'hub_devlog', label: 'New devlogs in hubs you follow', channels: ['bell'] },
+	{ type: 'mod_action', label: 'Mod actions and appeal results', channels: ['bell', 'push'] },
+	{
+		type: 'digest',
+		label: 'Weekly "Best of Cleed"',
+		channels: ['bell', 'push', 'telegram', 'discord']
+	}
+];
+
+export function channelDefault(type: EventType, channel: Channel): boolean {
+	const e = EVENTS[type];
+	if (channel === 'bell') return e.bell;
+	if (channel === 'push') return e.push;
+	return e.chat;
+}
+
+export function channelEnabled(
+	prefs: { notify?: Record<string, Record<string, boolean>> },
+	type: EventType,
+	channel: Channel
+): boolean {
+	const set = prefs.notify?.[type]?.[channel];
+	return typeof set === 'boolean' ? set : channelDefault(type, channel);
+}

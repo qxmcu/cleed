@@ -47,20 +47,54 @@ Updated by the AI coding agent at the end of every task.
   - Unit and API tests: 81 passed.
   - Playwright: 93 passed and 3 skipped (width-specific tests).
   - Lighthouse accessibility: 100 on `/dev/components` and `/dev/shell` in Dark and Paper.
+- Phase 2, core loop, sign-ins and notifications (branch `claude/vibrant-goodall-bg6kpa`):
+  1. **Sign-in.** OAuth for GitHub, Google, Discord and GitLab with state + PKCE (GitHub asks for `user:email`); accounts keyed to (provider, provider ID), never merged by email; pending-identity cookie until onboarding step 1; sessions, new-device emails, sign out and sign out everywhere; linking and unlinking (the last method can't be removed). `/signin` with every error state and Turnstile.
+  2. **Tiers.** Member and Builder, with the GitHub/GitLab repo check at sign-up; a Member's one build waits in the queue.
+  3. **Onboarding 1–5 (adults).** Age band from birth month and year (under 14 refused; 14–17 refused until the teen path ships), handle checks, Terms, consent notice, interests, swear masking, theme, optional consents, repo import, follow suggestions, first post or launch.
+  4. **Editor** at `/new` and `/edit/:id`: four types, build form, Write/Preview through `POST /api/markdown/preview`, autosave every 3 s with restore, flair, community, tags, Mature, Ctrl/Cmd+Enter. Server checks: content notice, link block for the first 24 h, self-promo cooldown (time left shown), repeat check, flair. Upload pipeline (`/api/upload`, magic bytes, 200 KB, browser compression, alt text, AI label) behind `UPLOADS_ENABLED`.
+  5. **Feeds.** Following, Latest, Top (hourly hot scores from GitHub Actions) and Discussions; keyset pagination of 25; Cache API for shared pages; the new-posts pill; flair chips and Hide Mature. Measured `rows_read` per page: Latest 58, two flairs 45, Following (12 people) 81.
+  6. **Post and discussion pages** (`/p/…`, `/b/…`): comments 3 levels deep with Continue thread, sort, edit, delete, report, hide a user's comments; votes with the approved karma rules; bookmarks, share, swear masking, Mature, deleted/removed/held/locked states; lock and top answer for discussions. Lazy, self-hosted highlight.js.
+  7. **Notifications.** Bell dropdown, `/notifications` with tabs and grouping, Web Push (RFC 8291 + VAPID in WebCrypto, `/sw.js` with no caching, explainer sheet), Telegram bot linking, Discord webhooks, quiet hours 22:00–08:00 IST, 10-minute push bundling, outbox flushed by GitHub Actions; security emails to the dev outbox. Settings: sign-in methods, notifications, connections.
+  8. **Landing page** with the Ship Friday empty state, how it works, a portfolio preview labelled "Example" (a fixed copy of the seeded member `asha_builds`, `src/lib/shared/example-profile.ts`), glass-box points, promises and the latest 5 posts.
+- Checks at the end of Phase 2:
+  - `pnpm check`: 0 errors. `pnpm lint`: clean.
+  - Unit and API tests: 206 passed (permissions, karma, votes, consent, onboarding, posting, uploads, notifications, Web Push crypto, feeds and their `rows_read`).
+  - Playwright: 114 passed and 3 skipped (width-specific). Key user flows 1, 3, 5 and 10 pass at 360, 768 and 1440 px against the stub server (`tests/stub/server.ts`); `scripts/test-dev-vars.ts` writes test-only `.dev.vars`.
+
+## Decisions (Phase 1 review, 12 Dec 2026)
+- Report reasons approved; added to the spec's Report dialog row.
+- Badge tooltip and Mark "how to earn" wording in `src/lib/shared/catalog.ts` approved.
+- System page illustrations approved: 401 uses "welcome", 403 "glass-box", maintenance "server-error".
+- YouTube: link card only, never embedded; the CSP stays without `frame-src`.
+- Analytics: server-side D1 counters only, no client script.
+- Scheduled jobs (daily counter reset, ban-list sync, notification outbox) run in GitHub Actions and call HMAC-signed Worker endpoints.
+- R2 is not enabled yet. The upload pipeline is built behind `UPLOADS_ENABLED=false`; upload controls stay hidden until the flag is on.
+
+## Decisions (Phase 2 plan, 12 Dec 2026)
+- Karma (as built in `src/lib/server/content/votes.ts`): +1 per upvote received, −1 per downvote received; self-votes and votes from accounts under 24 h earn nothing; upvotes add at most 50 karma a day (IST); never below 0; vote weight `1 + log10(karma + 1)`; downvoting needs 50 karma.
+- `marked` (56.9 KB) approved; it runs on the server only. highlight.js is self-hosted, lazy and limited to common languages.
+- Llama Guard writes `ai_labels` only and never acts.
+- Phase 2 ships three settings pages: sign-in methods, notifications, connections.
+- Tests use the stub server; no localhost OAuth apps.
 
 ## In progress
-- Phase 1 PR review and the first deploy (runs when the PR merges to `main`).
+- Phase 2 review.
+
+## Deferred from Phase 2 (spec items not built yet)
+- Ship Friday tab and results (no entries exist yet; the landing page shows the spec's empty state).
+- Feedback button, feedback summary and the build page's version history (the feedback phase).
+- AI tone nudge on comments and the AI Mature suggestion in the editor (need a synchronous model call).
+- Link unfurl preview inside the editor (the post page shows it after posting), project hub picker, collaborators.
+- Teen sign-up path (parent consent) and `/verify-builder`.
+- Following merges at most 100 follows per page; above about 35 follows a page costs more than 100 rows. A fan-out timeline table would fix it.
 
 ## Open questions
-- **R2 isn't enabled** on the Cloudflare account; creating the bucket failed with code 10042. Enable R2 in the dashboard, then the `MEDIA` binding gets added. Uploads (Phase 3) need it.
-- **Report reasons**: the spec has the report dialog's flow (reason, then note, then sent) but no list of reasons. Proposed: Spam or scam · Attacks a person · Harassment or threats · Sexual content · Self-harm · Personal info (doxxing) · Malware or phishing · Impersonation · Fake role or impersonation (career entries) · Breaks community rule (pick rule) · Something else. Needs your OK.
-- **Badge tooltips and Mark "how to earn" lines**: I wrote these from the spec and Blueprint definitions (`src/lib/shared/catalog.ts`). Please review the wording.
-- **System page illustrations**: the spec names one for 404, 500, rate limit/daily limit and banned. For the rest I picked: 401 uses "welcome" (the door), 403 uses "glass-box", maintenance uses "server-error". OK?
-- **YouTube click-to-load embeds**: they need `frame-src https://www.youtube-nocookie.com` in the CSP, and CLAUDE.md allows only Turnstile as a third party. Proposal: open YouTube in a new tab (a link card) and never embed. Decide before Phase 2's Markdown renderer.
-- **Cron triggers**: the adapter-generated Worker has no `scheduled` handler. The 3 crons in the spec need either a small second Worker or GitHub Actions schedules. Proposal: GitHub Actions, which already handles ingest and digests.
-- **Counts format**: I picked Indian grouping (1,00,000) everywhere, as the microcopy rules allow.
-- **FTS**: the spec says "an FTS5 table"; I built 4 external-content tables (posts, builds, users, news) so each search tab uses its own index. I also added a `post_revisions` table for build version history.
+- **Counts format**: Indian grouping (1,00,000) everywhere, as the microcopy rules allow.
+- **FTS**: 4 external-content FTS5 tables (posts, builds, users, news) instead of one, so each search tab uses its own index. A `post_revisions` table holds build version history.
 - **To test on the first deploy**: the Cache API on workers.dev, and a Zero Trust Access app on the `/admin` path only.
-- **Avatar menu button**: its accessible name is "Account menu" while the visible text is the initials. Lighthouse flags this in a non-scoring audit. I kept it because "Account menu" says what the button does.
-- **Karma values** are due in Phase 2 and **Craft rank thresholds** in Phase 3, for your approval.
+- **Avatar menu button**: accessible name "Account menu" while the visible text is the initials; Lighthouse flags this in a non-scoring audit.
+- **Craft rank thresholds** are due in Phase 3.
+- Copy written without a spec source, pending review: the Terms 5-line summary and consent notice text (onboarding step 1, needs legal review), bell texts, the push explainer and iPhone steps, sign-in and link error messages, editor and empty-state lines ("Nothing here yet.", "Couldn’t load the feed"), landing section headings ("Your portfolio", "Our promises"), delete-dialog lines and the Telegram/Discord confirmations.
+- `/legal/terms` and `/legal/privacy` are linked from onboarding but the legal pages don't exist yet.
+- `JOBS_HMAC_KEY` must hold the same value in the Worker secrets and the GitHub Actions secrets; the session could not set the GitHub secret.
 - Still open from kickoff: official launch communities (5–6); domain/TLD (blocks Resend and the cookie-less media subdomain); the teen consent verification method (Rule 10).

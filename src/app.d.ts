@@ -13,8 +13,10 @@ declare global {
 			requestId: string;
 			csrfToken: string;
 			theme: import('#lib/shared/theme.ts').Theme;
-			/** Signed-in member, or null. Sessions arrive in Phase 2; until then always null. */
+			/** What the app shell shows about the signed-in member, or null. */
 			user: import('#lib/shared/view-types.ts').ShellUser | null;
+			/** The signed-in member as the server sees it (status, tier, prefs), or null. */
+			me: import('#lib/server/auth/session.ts').SessionUser | null;
 		}
 	}
 }

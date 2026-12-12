@@ -43,7 +43,8 @@ test('signed-in shell matches the breakpoint layout', async ({ page, viewport })
 		await expect(left.getByText('News', { exact: true })).toBeVisible();
 		await expect(left.getByText('Kerala Builders')).toBeVisible();
 		await expect(rail).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Notifications unread' })).toBeVisible();
+		// From 768 px the bell opens a dropdown, so it is a button.
+		await expect(page.getByRole('button', { name: /^Notifications, \d+ unread$/ })).toBeVisible();
 	}
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth

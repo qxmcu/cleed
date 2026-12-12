@@ -2,6 +2,7 @@
 import type { BadgeKind, Flair } from './catalog.ts';
 
 export type Author = {
+	id?: string;
 	handle: string;
 	name: string;
 	avatarUrl?: string | null;
@@ -100,4 +101,15 @@ export type ShellUser = {
 		color: 'terracotta' | 'ochre' | 'olive' | 'dusty-blue' | 'clay';
 	}[];
 	unread: number;
+};
+
+export type NotificationItem = {
+	id: string;
+	type: string;
+	text: string;
+	url: string;
+	count: number;
+	read: boolean;
+	createdAt: number;
+	actor: { handle: string; displayName: string | null; avatarKey: string | null } | null;
 };

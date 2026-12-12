@@ -60,6 +60,7 @@ Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-
 4. After each task: run lint, typecheck and tests; fix failures; then show me files changed, how to test it manually, and the spec's Definition of Done checklist with each item ticked or explained.
 5. Small commits with clear messages (feat:, fix:, test:, chore:). Never force-push.
 6. If you're unsure, ask. If something in the spec looks wrong or unsafe, say so before building it.
+7. PR descriptions, commit messages and docs are written for people reading the repo, not for me. Say what changed, why, and how to test it, in neutral third person. No questions, no "you", no chat-style updates, no "I did X". Questions and decisions for me go only in the chat.
 
 ## Git Commits
 Before making any git commits in a cloud environment, always configure git user identity to match my GitHub profile:

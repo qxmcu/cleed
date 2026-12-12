@@ -183,4 +183,26 @@
 	.md :global(hr) {
 		margin: var(--space-5) 0;
 	}
+
+	/* Syntax colours from the palette tokens (highlight.js classes). */
+	.md :global(:where(.hljs-keyword, .hljs-built_in, .hljs-selector-tag)) {
+		color: var(--terracotta-text);
+	}
+
+	.md :global(:where(.hljs-string, .hljs-attr, .hljs-regexp)) {
+		color: var(--olive-text);
+	}
+
+	.md :global(:where(.hljs-number, .hljs-literal, .hljs-type)) {
+		color: var(--ochre-text);
+	}
+
+	.md :global(:where(.hljs-title, .hljs-function, .hljs-name)) {
+		color: var(--dusty-blue-text);
+	}
+
+	.md :global(:where(.hljs-comment, .hljs-meta)) {
+		color: var(--muted);
+		font-style: italic;
+	}
 </style>

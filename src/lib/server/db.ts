@@ -50,6 +50,18 @@ export class Db {
 		return res.results[0] ?? null;
 	}
 
+	/** Several reads in one round trip; each result is logged like all(). */
+	async batchAll<T>(queries: { sql: string; params: unknown[] }[]): Promise<T[][]> {
+		if (!queries.length) return [];
+		const res = await this.d1.batch<T>(
+			queries.map((q) => this.d1.prepare(q.sql).bind(...q.params))
+		);
+		return res.map((r, i) => {
+			this.record(queries[i]!.sql, r.meta);
+			return r.results;
+		});
+	}
+
 	async run(sql: string, ...params: unknown[]): Promise<D1Result> {
 		const res = await this.d1
 			.prepare(sql)

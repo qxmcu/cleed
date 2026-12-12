@@ -1,0 +1,31 @@
+// Worker secrets (set in the Cloudflare dashboard or with `wrangler secret put`, never in
+// wrangler.jsonc) and dev-only settings, merged into the generated Env type.
+interface __BaseEnv_Env {
+	GITHUB_CLIENT_ID: string;
+	GITHUB_CLIENT_SECRET: string;
+	GOOGLE_CLIENT_ID: string;
+	GOOGLE_CLIENT_SECRET: string;
+	DISCORD_CLIENT_ID: string;
+	DISCORD_CLIENT_SECRET: string;
+	GITLAB_CLIENT_ID: string;
+	GITLAB_CLIENT_SECRET: string;
+	TELEGRAM_BOT_TOKEN: string;
+	TELEGRAM_BOT_USERNAME: string;
+	TELEGRAM_WEBHOOK_SECRET: string;
+	TURNSTILE_SITE_KEY: string;
+	TURNSTILE_SECRET_KEY: string;
+	/** P-256 private key as a JWK (JSON). The public key is derived from it. */
+	VAPID_PRIVATE_KEY: string;
+	/** Shared with GitHub Actions: signs scheduled-job calls to /api/jobs/*. */
+	JOBS_HMAC_KEY: string;
+	UPLOADS_ENABLED: string;
+	VAPID_SUBJECT: string;
+	/** R2 bucket for images; bound once R2 is enabled on the account. */
+	MEDIA?: R2Bucket;
+	/**
+	 * Development and tests only: every outside service (OAuth providers, GitHub/GitLab APIs,
+	 * Turnstile, Telegram, Discord, push services) is reached through this local stub server.
+	 * Ignored unless APP_ENV is "development".
+	 */
+	STUB_ORIGIN?: string;
+}

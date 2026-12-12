@@ -1,0 +1,58 @@
+// /api/jobs/*: the 3 scheduled jobs (notification outbox, daily counter reset, ban-list sync).
+// Only GitHub Actions calls these, signed with JOBS_HMAC_KEY.
+import { Hono } from 'hono';
+import type { ApiEnv } from './app.ts';
+import { errors } from '../errors.ts';
+import { SIG_HEADER, TS_HEADER, verifyJob } from '../jobs.ts';
+import { flushOutbox } from '../notify/flush.ts';
+
+export function jobRoutes() {
+	const r = new Hono<ApiEnv>();
+
+	r.use('/jobs/*', async (c, next) => {
+		const body = await c.req.text();
+		const ok = await verifyJob(c.env.JOBS_HMAC_KEY, {
+			method: c.req.method,
+			path: new URL(c.req.url).pathname,
+			ts: c.req.header(TS_HEADER),
+			sig: c.req.header(SIG_HEADER),
+			body
+		});
+		if (!ok) throw errors.forbidden();
+		await next();
+	});
+
+	r.post('/jobs/notify-flush', async (c) => c.json(await flushOutbox(c.env)));
+
+	// Daily: clear date-keyed counters older than 2 days and notifications older than 30 days.
+	r.post('/jobs/daily-reset', async (c) => {
+		const now = Date.now();
+		const res = await c.env.DB.batch([
+			c.env.DB.prepare(
+				"DELETE FROM counters WHERE (key LIKE 'karma_up:%' OR key LIKE 'push_last:%') AND created_at < ?"
+			).bind(now - 2 * 86_400_000),
+			c.env.DB.prepare('DELETE FROM notifications WHERE created_at < ?').bind(
+				now - 30 * 86_400_000
+			),
+			c.env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now)
+		]);
+		return c.json({ deleted: res.map((x) => x.meta.changes ?? 0) });
+	});
+
+	// Copies banned accounts and fingerprints from D1 to the one KV key the ban list lives in.
+	r.post('/jobs/ban-sync', async (c) => {
+		const [users, prints] = await c.env.DB.batch([
+			c.env.DB.prepare("SELECT id FROM users WHERE status = 'banned'"),
+			c.env.DB.prepare('SELECT hmac FROM ban_fingerprints')
+		]);
+		const list = {
+			users: (users!.results as { id: string }[]).map((u) => u.id),
+			fingerprints: (prints!.results as { hmac: string }[]).map((p) => p.hmac),
+			syncedAt: Date.now()
+		};
+		await c.env.BANS.put('ban_list', JSON.stringify(list));
+		return c.json({ users: list.users.length, fingerprints: list.fingerprints.length });
+	});
+
+	return r;
+}

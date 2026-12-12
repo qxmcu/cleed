@@ -1,5 +1,6 @@
 // Progressive enhancement for stored, already-sanitised Markdown HTML: copy buttons on code
-// blocks and collapsing of code blocks over 30 lines (spec edge case). Runs in the browser only.
+// blocks, collapsing of code blocks over 30 lines (spec edge case) and syntax highlighting,
+// whose code loads only when a block names a language. Runs in the browser only.
 export const COLLAPSE_LINES = 30;
 
 export function enhanceMarkdown(node: HTMLElement) {
@@ -47,6 +48,10 @@ export function enhanceMarkdown(node: HTMLElement) {
 			cleanups.push(() => more.removeEventListener('click', onMore));
 			wrap.appendChild(more);
 		}
+	}
+	const tagged = Array.from(node.querySelectorAll<HTMLElement>('pre code[class*="language-"]'));
+	if (tagged.length) {
+		import('#lib/client/highlight.ts').then((m) => m.highlightAll(tagged)).catch(() => undefined); // plain code stays readable if the chunk fails to load
 	}
 	return { destroy: () => cleanups.forEach((f) => f()) };
 }
