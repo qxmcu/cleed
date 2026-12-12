@@ -48,19 +48,22 @@ Updated by the AI coding agent at the end of every task.
   - Playwright: 93 passed and 3 skipped (width-specific tests).
   - Lighthouse accessibility: 100 on `/dev/components` and `/dev/shell` in Dark and Paper.
 
+## Decisions (Phase 1 review, 12 Dec 2026)
+- Report reasons approved; added to the spec's Report dialog row.
+- Badge tooltip and Mark "how to earn" wording in `src/lib/shared/catalog.ts` approved.
+- System page illustrations approved: 401 uses "welcome", 403 "glass-box", maintenance "server-error".
+- YouTube: link card only, never embedded; the CSP stays without `frame-src`.
+- Analytics: server-side D1 counters only, no client script.
+- Scheduled jobs (daily counter reset, ban-list sync, notification outbox) run in GitHub Actions and call HMAC-signed Worker endpoints.
+- R2 is not enabled yet. The upload pipeline is built behind `UPLOADS_ENABLED=false`; upload controls stay hidden until the flag is on.
+
 ## In progress
-- Phase 1 PR review and the first deploy (runs when the PR merges to `main`).
+- Phase 2 plan (core loop, sign-ins, notifications) awaiting approval.
 
 ## Open questions
-- **R2 isn't enabled** on the Cloudflare account; creating the bucket failed with code 10042. Enable R2 in the dashboard, then the `MEDIA` binding gets added. Uploads (Phase 3) need it.
-- **Report reasons**: the spec has the report dialog's flow (reason, then note, then sent) but no list of reasons. Proposed: Spam or scam · Attacks a person · Harassment or threats · Sexual content · Self-harm · Personal info (doxxing) · Malware or phishing · Impersonation · Fake role or impersonation (career entries) · Breaks community rule (pick rule) · Something else. Needs your OK.
-- **Badge tooltips and Mark "how to earn" lines**: I wrote these from the spec and Blueprint definitions (`src/lib/shared/catalog.ts`). Please review the wording.
-- **System page illustrations**: the spec names one for 404, 500, rate limit/daily limit and banned. For the rest I picked: 401 uses "welcome" (the door), 403 uses "glass-box", maintenance uses "server-error". OK?
-- **YouTube click-to-load embeds**: they need `frame-src https://www.youtube-nocookie.com` in the CSP, and CLAUDE.md allows only Turnstile as a third party. Proposal: open YouTube in a new tab (a link card) and never embed. Decide before Phase 2's Markdown renderer.
-- **Cron triggers**: the adapter-generated Worker has no `scheduled` handler. The 3 crons in the spec need either a small second Worker or GitHub Actions schedules. Proposal: GitHub Actions, which already handles ingest and digests.
-- **Counts format**: I picked Indian grouping (1,00,000) everywhere, as the microcopy rules allow.
-- **FTS**: the spec says "an FTS5 table"; I built 4 external-content tables (posts, builds, users, news) so each search tab uses its own index. I also added a `post_revisions` table for build version history.
+- **Counts format**: Indian grouping (1,00,000) everywhere, as the microcopy rules allow.
+- **FTS**: 4 external-content FTS5 tables (posts, builds, users, news) instead of one, so each search tab uses its own index. A `post_revisions` table holds build version history.
 - **To test on the first deploy**: the Cache API on workers.dev, and a Zero Trust Access app on the `/admin` path only.
-- **Avatar menu button**: its accessible name is "Account menu" while the visible text is the initials. Lighthouse flags this in a non-scoring audit. I kept it because "Account menu" says what the button does.
-- **Karma values** are due in Phase 2 and **Craft rank thresholds** in Phase 3, for your approval.
+- **Avatar menu button**: accessible name "Account menu" while the visible text is the initials; Lighthouse flags this in a non-scoring audit.
+- **Craft rank thresholds** are due in Phase 3.
 - Still open from kickoff: official launch communities (5–6); domain/TLD (blocks Resend and the cookie-less media subdomain); the teen consent verification method (Rule 10).

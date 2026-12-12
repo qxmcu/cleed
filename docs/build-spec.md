@@ -16,7 +16,7 @@ Build one screen or flow at a time. Paste its section, plus the tokens, componen
 6. Mobile first: design at 360 px, then 768 px, then 1200 px.
 7. Every page has a `<title>`, meta description, canonical URL and OG image.
 
-**Decisions from the kickoff review (12 Dec 2026)** are folded into the sections below. In short: 8 flairs; no home-feed For you tab until v1.1 (the News For you tab stays); profile tabs Builds · Posts · Career · Skills · Feedback · Marks; Markdown rendered and sanitised at write time; Top and Discussions sorted by precomputed, indexed columns; D1 counters instead of any analytics script; Turnstile is the only third-party script; 3 cron triggers; 16 illustrations.
+**Decisions from the kickoff review (12 Dec 2026)** are folded into the sections below. In short: 8 flairs; no home-feed For you tab until v1.1 (the News For you tab stays); profile tabs Builds · Posts · Career · Skills · Feedback · Marks; Markdown rendered and sanitised at write time; Top and Discussions sorted by precomputed, indexed columns; D1 counters instead of any analytics script; Turnstile is the only third-party script; 3 scheduled jobs (in GitHub Actions); 16 illustrations.
 
 **Hosting until the domain is bought:** the Worker is named `cleed` and served at `https://cleed.qxmcu.workers.dev`. Canonical URLs, OG URLs and the sitemap use a single `PUBLIC_ORIGIN` setting so switching to the custom domain is one config change.
 
@@ -176,7 +176,7 @@ Accents get darker shades in Paper to keep AA contrast; check each with a contra
 | News card | Tier A, Tier B | Unread, read, "Why you see this" open |
 | Community card, person card | — | Joined / not joined, followed / not followed |
 | Feedback form | Quick (ratings only), full review | Empty, partially filled, too short (counter), submitting, submitted, already reviewed (edit) |
-| Markdown renderer | Rendered and sanitised once when the post or comment is saved (raw HTML off, allowlist sanitiser that needs no DOM); pages serve the stored HTML | Headings, lists, quotes, tables, code (syntax highlight + copy button), images, embeds (GitHub repo, YouTube as click-to-load), masked words |
+| Markdown renderer | Rendered and sanitised once when the post or comment is saved (raw HTML off, allowlist sanitiser that needs no DOM); pages serve the stored HTML | Headings, lists, quotes, tables, code (syntax highlight + copy button), images, embeds (GitHub repo; YouTube links shown as a link card that opens YouTube in a new tab, never embedded), masked words |
 | Image | Inline, cover, gallery | Blur placeholder, loaded, failed (retry), lightbox open |
 | Mature overlay | — | Hidden for adults who haven't turned on "Show Mature posts" (the default); blurred with "Mature: tap to show" for adults who have; hidden entirely for under-18s and signed-out visitors |
 | Masked word | — | Masked (`f***`); tap to reveal only for adults with masking off |
@@ -186,7 +186,7 @@ Accents get darker shades in Paper to keep AA contrast; check each with a contra
 | Skeleton | Card, list row, profile header | Shimmer off when reduced motion is on |
 | Empty state | Illustration + title + one sentence + one action | — |
 | Load more | Button, keyset-paginated | Idle, loading, no more ("You're all caught up") |
-| Report dialog | Post, comment, user, community | Pick reason → optional note → sent |
+| Report dialog | Post, comment, user, community | Pick reason → optional note → sent. Reasons: Spam or scam · Attacks a person · Harassment or threats · Sexual content · Self-harm · Personal info (doxxing) · Malware or phishing · Impersonation · Fake role or impersonation (career entries only) · Breaks community rule (pick the rule) · Something else |
 | Share sheet | Copy link, X, LinkedIn, Bluesky, WhatsApp, native share on phones | Copied (toast) |
 | Mark (stamp) | 8 Marks | Earned (colour), locked (outline + how to earn) |
 | Countdown chip | Self-promo cooldown, cool-off timer | Counting, done |
@@ -535,7 +535,7 @@ With email down to a handful a day, one free provider is plenty: Resend (100/day
 2. `/sw.js` does only two things: shows the notification on `push` (title, short body, icon, `tag` for grouping, URL in `data`) and opens or focuses that URL on `notificationclick`. No offline caching, so Cleed stays a normal website.
 3. Ask permission only after a user action that makes it useful: the first post ("Want to know when someone gives feedback?") or the button in Settings. Never on first visit.
 4. On permission, subscribe with `userVisibleOnly: true` and the VAPID public key, then `POST /api/push/subscribe`. Store one row per device.
-5. Sending: an outbox table in D1. A cron every 5 minutes (one of Cleed's 3 cron triggers: daily counter reset, ban-list sync, notification outbox) (or `waitUntil` for urgent ones) bundles each member's pending items into at most 1 push per 10 minutes ("3 new replies on Weather CLI"). Quiet hours hold pushes until the morning.
+5. Sending: an outbox table in D1. A scheduled GitHub Actions job (Cleed's 3 scheduled jobs all run in Actions: daily counter reset, ban-list sync, notification outbox; each calls an HMAC-signed Worker endpoint) (or `waitUntil` for urgent ones) bundles each member's pending items into at most 1 push per 10 minutes ("3 new replies on Weather CLI"). Quiet hours hold pushes until the morning.
 6. Encrypt with `aes128gcm` and sign the VAPID JWT (ES256) using WebCrypto in the Worker, via a Web Push library that runs on Workers. The Node `web-push` package is fine inside GitHub Actions for the weekly digest.
 7. A `404` or `410` from the push service → delete that subscription. `429` → retry later. Set TTL to 24 h.
 8. iPhone: push only works after Add to Home Screen (iOS 16.4+). On iPhones, the prompt opens a sheet showing those steps.
@@ -706,7 +706,7 @@ All endpoints live under `/api` except the Auth row, return JSON, and use the se
 | News | `GET /news?tab=&topic=&cursor=`, `GET /news/:id`, `POST /news/:id/less-like-this`, `POST /ingest` (Actions only, HMAC) |
 | Search | `GET /search?q=&type=&cursor=`, `GET /search/suggest?q=` |
 | Notifications | `GET /notifications?tab=&cursor=`, `POST /notifications/read`, `GET/PUT /me/notify-settings`, `POST /push/subscribe`, `DELETE /push/subscribe`, `POST /push/test`, `POST /telegram/webhook` (Telegram only), `POST /me/connections/telegram`, `PUT /me/connections/discord` |
-| Media | `POST /upload` (auth, ≤ 200 KB, magic bytes, returns key + ThumbHash) |
+| Media | `POST /upload` (auth, ≤ 200 KB, magic bytes, returns key + ThumbHash). Behind the `UPLOADS_ENABLED` flag: while it is `false` the endpoint answers 503 `uploads_disabled` and every upload control is hidden. |
 | Reports and appeals | `POST /reports`, `POST /appeals`, `GET /appeals/:id` |
 | Moderation (admin) | `GET /admin/queue`, `GET /admin/items/:id`, `POST /admin/actions`, `GET/PATCH /admin/users/:id`, `GET/PATCH /admin/controls`, `GET/POST /admin/news-sources`, `GET/PATCH /admin/grievances/:id`, `GET /admin/metrics` |
 | Public | `GET /modlog?cursor=`, `GET /ship-friday/:week`, `GET /stack/:tag` |
