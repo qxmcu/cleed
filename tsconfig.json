@@ -1,0 +1,16 @@
+{
+	"extends": "$app/tsconfig",
+	"compilerOptions": {
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"types": ["$app/types", "@cloudflare/workers-types"]
+	},
+	"include": [
+		"src",
+		"tests",
+		"scripts",
+		"vite.config.ts",
+		"playwright.config.ts",
+		"worker-configuration.d.ts"
+	]
+}

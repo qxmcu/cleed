@@ -39,3 +39,6 @@ pnpm-debug.log*
 
 # local claude settings (keep the shared .claude/settings.json)
 .claude/settings.local.json
+
+.cloudflare/
+vite.config.ts.timestamp-*

@@ -1,0 +1,35 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Served at https://cleed.qxmcu.workers.dev until the custom domain exists.
+	"name": "cleed",
+	"account_id": "6589515d021b1082a7305ec9f7ff963b",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	"assets": { "binding": "ASSETS" },
+	"observability": { "enabled": true },
+	"vars": {
+		"PUBLIC_ORIGIN": "https://cleed.qxmcu.workers.dev",
+		// dev_outbox until the domain is bought and Resend is connected
+		"EMAIL_MODE": "dev_outbox",
+		"APP_ENV": "production"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "cleed-db",
+			"database_id": "5beb3dbe-5565-4a6a-b9ad-33398ba3f201",
+			"migrations_dir": "migrations"
+		}
+	],
+	// KV is for the ban list only, written by admin actions.
+	"kv_namespaces": [{ "binding": "BANS", "id": "ad48555cd5d041c883e3c8d12dff3e06" }],
+	// R2 (MEDIA) is added once R2 is enabled on the account.
+	"ai": { "binding": "AI" },
+	"ratelimits": [
+		{ "name": "RL_WRITE", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+		{ "name": "RL_AUTH", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+		{ "name": "RL_UPLOAD", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } },
+		{ "name": "RL_READ_IP", "namespace_id": "1004", "simple": { "limit": 300, "period": 60 } }
+	]
+}
