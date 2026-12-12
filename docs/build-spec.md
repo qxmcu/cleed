@@ -1,0 +1,857 @@
+# Cleed build spec
+
+Everything an AI coding tool or a designer needs to build Cleed without missing a screen, state or option. The Blueprint tab says *why*; this tab says *exactly what*.
+
+## Read this first
+
+Build one screen or flow at a time. Paste its section, plus the tokens, components and permissions sections, into your AI tool as the spec. A screen isn't finished until it passes the definition of done below.
+
+**Rules for AI tools and designers**
+
+1. Never invent a feature, option or screen that isn't here. If something seems missing, add it to this spec first, then build it.
+2. Every screen must handle all 6 states: **loading, empty, partial, error, no permission, and signed out**. A screen with only the happy path isn't done.
+3. Every action that changes data needs: a disabled-while-saving button, a success toast or inline confirmation, an error message with a retry, and a server-side permission check.
+4. Every destructive action (delete, ban, leave, unlink) needs a confirm dialog naming exactly what will happen. Account and community deletion require typing the name.
+5. Use only the design tokens. No raw hex values, no shadows, no #FFFFFF.
+6. Mobile first: design at 360 px, then 768 px, then 1200 px.
+7. Every page has a `<title>`, meta description, canonical URL and OG image.
+
+**Definition of done (every screen)**
+
+- [ ] All 6 states designed and built
+- [ ] Works at 360 / 768 / 1200 px, in both Dark and Paper themes
+- [ ] Keyboard-only usable; visible focus; screen-reader labels; contrast AA
+- [ ] Under-18, signed-out, Member, Builder, mod and admin views checked
+- [ ] Server enforces every permission the UI hides
+- [ ] Analytics event named and fired (see QA checklist)
+- [ ] Copy follows the microcopy rules
+- [ ] Tested on a low-end Android phone with throttled 3G
+
+## Sitemap
+
+These are all of Cleed's routes. Visibility: **Public** = anyone, including signed-out visitors and search engines; **Member** = signed in; **Builder**, **Mod** and **Admin** as in the permissions matrix. Every Public page is server-rendered.
+
+| Route | Screen | Visibility |
+| --- | --- | --- |
+| `/` | Landing (signed out) or Home feed (signed in) | Public |
+| `/latest`, `/top`, `/following`, /discussions | Feed tabs | Public (Following: Member) |
+| `/ship-friday` | This week's launch board + past winners | Public |
+| `/p/:id/:slug` | Post page | Public (Mature: 18+ only) |
+| `/b/:id/:slug` | Build page | Public |
+| `/b/:id/feedback` | All feedback on a build | Public, unless the author made it private |
+| `/hub/:slug` | Project hub | Public |
+| `/@:handle` | Portfolio profile | Public (teens: hidden from search engines) |
+| `/@:handle/builds`, `/@:handle/posts`, `/@:handle/feedback` | Profile tabs | Public |
+| `/c` | Communities directory | Public |
+| `/c/:slug` | Community feed | Public |
+| `/c/:slug/about` | Rules, mods, modlog link | Public |
+| `/c/:slug/modlog` | Community modlog | Public |
+| `/c/:slug/mod` | Community mod queue + settings | Mod of that community |
+| `/c/new` | Create community | Builder, 100+ karma, 30+ days |
+| `/news`, `/news/for-you` | News list | Public (For you: Member) |
+| `/news/:id/:slug` | News item: reader (Tier A) or brief (Tier B) + discussions | Public |
+| `/stack/:tag` | Builds using a tool | Public |
+| `/search?q=` | Search posts, builds, people, communities, news | Public |
+| `/new` | Editor (post, discussion, build, devlog) | Member (builds: Builder) |
+| `/edit/:id` | Edit post | Author |
+| `/notifications` | Notification centre | Member |
+| `/bookmarks` | Saved items + folders | Member |
+| `/settings/*` | 9 settings pages (see Settings) | Member |
+| `/signin` | Sign-in options | Public |
+| `/onboarding/*` | 5 onboarding steps | New member |
+| `/consent/:token` | Parent consent page | Parent with the link |
+| `/verify-builder` | Builder verification options | Member |
+| `/appeal/:caseId` | Appeal a moderation action | The affected member |
+| `/modlog` | Site-wide modlog | Public |
+| `/admin/*` | Admin console (8 pages, see Moderation) | Admin, behind Zero Trust |
+| `/promises`, `/about`, `/status`, `/changelog` | Trust pages | Public |
+| `/legal/terms`, `/legal/privacy`, `/legal/guidelines`, `/legal/moderation`, `/legal/teens`, `/legal/copyright`, `/legal/grievance`, `/legal/moderators`, `/legal/brand`, `/legal/cookies`, /legal/ai-content, /legal/requests, /legal/retention, /legal/security, /legal/disclaimer, /legal/accessibility, /transparency | Legal pages | Public |
+| `/export/:token` | Data export download | The account owner |
+| `/rss/*.xml`, `/sitemap.xml`, `/robots.txt`, `/manifest.webmanifest`, `/sw.js` | Machine files | Public |
+| `/api/*` | JSON API (see API) | Varies |
+
+## Layout and navigation
+
+The same shell wraps every page: a slim top bar, a centre column, and on wide screens a left nav and a right rail. On phones the left nav becomes a bottom bar.
+
+| Breakpoint | Layout |
+| --- | --- |
+| < 768 px (phone) | Top bar + single column (max 640 px) + bottom bar |
+| 768–1199 px (tablet) | Top bar + collapsible icon-only left nav + centre column |
+| ≥ 1200 px (desktop) | Top bar + left nav (240 px) + centre column (640 px) + right rail (300 px) |
+
+**Top bar (all sizes)**
+
+- Left: `cleed.` wordmark (desktop) or `c.` icon (phone), linking to `/`.
+- Centre (desktop): search field with `/` shortcut. Phone: search icon that opens a full-screen search.
+- Right, signed out: **Sign in** button.
+- Right, signed in: **New** button (opens a menu: Post, Discussion, Build, Devlog), the notification bell with an unread count (shows 9+ above 9), and the avatar menu.
+- Avatar menu: Profile, Bookmarks, Settings, Theme (Dark / Paper / System), Keyboard shortcuts, Help and legal, Sign out. Admins also see Admin; community mods see Mod queues.
+
+**Left nav (desktop) / bottom bar (phone)**
+
+| Item | Desktop | Phone bottom bar |
+| --- | --- | --- |
+| Home | ✓ | ✓ |
+| News | ✓ | ✓ |
+| New (+) | In the top bar | ✓ (centre, terracotta) |
+| Communities | ✓, plus your joined communities listed below | ✓ |
+| Ship Friday | ✓ | Inside Home tabs |
+| Notifications | In the top bar | ✓ (bell with count) |
+| Bookmarks | ✓ | In the avatar menu |
+
+The bottom bar hides while scrolling down and reappears on scroll up. It never covers the editor's Post button.
+
+**Right rail (desktop only)**
+
+- Signed out: a "What is Cleed?" card with a Sign in button, then this week's Ship Friday top 3.
+- Signed in: Ship Friday top 3, "Needs feedback" (3 builds waiting for reviews), and trending news for your interests.
+- Footer links at the bottom of the rail: About, Promises, Status, Legal, Grievance, GitHub repo.
+
+**Footer (phones and signed-out pages)**
+
+About · Promises · Status · Changelog · Terms · Privacy · Guidelines · Grievance · GitHub, plus a theme toggle.
+
+**Global banners (top of the centre column, one at a time, most important first)**
+
+1. Account restricted (read-only, cool-off timer, appeal link).
+2. Teen account awaiting parent (with a Resend link button).
+3. Viral mode or maintenance ("Cleed is very busy; posting may be slow").
+4. Terms updated (with a link to the summary of changes, dismissible).
+5. Turn on notifications (shown once, after your first post; dismissible).
+
+## Design tokens and components
+
+Build these components once, with every state, before any screen. Screens only combine them. Colours come from the Blueprint's Design system; the tokens below add the Paper theme, spacing, type and sizes.
+
+**Paper theme (light), same token names**
+
+| Token | Dark | Paper |
+| --- | --- | --- |
+| `--ink` (background) | #161513 | #EDE6D6 |
+| `--surface` | #1F1D1A | #E4DCC9 |
+| `--raised` | #2A2723 | #D9CFB8 |
+| `--rule` | #3A362F | #C4B99F |
+| `--paper` (text) | #EDE6D6 | #1F1D1A |
+| `--muted` | #A89F8D | #5E574B |
+| `--terracotta` | #C1663F | #A6522F |
+
+Accents get darker shades in Paper to keep AA contrast; check each with a contrast tool.
+
+**Scales**
+
+| Scale | Values |
+| --- | --- |
+| Spacing (px) | 4, 8, 12, 16, 24, 32, 48, 64 |
+| Type | Fraunces 600: 40 / 32 / 24 / 20 (page title, section, card title, small heading). Inter: 16 body, 14 secondary, 12 captions. Line height 1.5 body, 1.2 headings. |
+| Radius | 4 px inputs, 6 px cards and buttons, 999 px chips and avatars |
+| Borders | 1 px `--rule` for dividers between content only. Buttons, chips, tabs and inputs have no borders. |
+| Interaction (Dark) | `--hover` #34302B, `--pressed` #3D3832, `--selected` cream #EDE6D6 at 12%, `--focus-ring` cream at 60% |
+| Interaction (Paper) | `--hover` #DCD2BC, `--pressed` #D1C6AD, `--selected` ink #1F1D1A at 8%, `--focus-ring` ink at 50% |
+| Icons | Lucide, 1.5 px stroke, 20 px (16 px inline) |
+| Tap targets | At least 44 × 44 px |
+| Max widths | Text 640 px, settings forms 560 px, admin tables full width |
+
+**Interaction style: tonal, never coloured outlines.** Hover, pressed and selected states change the fill to a slightly lighter (Dark) or darker (Paper) neutral tone, with selected items also getting semibold text and, for chips, a small check icon. Colour is used only for the one primary action on a screen (a solid terracotta fill, pressed state a darker terracotta) and for meaning (badges, warnings). Keyboard users see a soft 2 px focus ring in `--focus-ring` via `:focus-visible` only; it never appears on mouse clicks or taps. This ring is required for accessibility, so don't remove it.
+
+**Components (each needs every state listed)**
+
+| Component | Variants | States |
+| --- | --- | --- |
+| Button | Primary (solid terracotta, one per screen), Secondary (tonal fill, no border), Ghost (text only), Danger (clay text on a tonal fill) | Default, hover, pressed, focus, disabled, loading (spinner, label kept) |
+| Text input / textarea | Single line, multi-line with counter, search | Empty, filled, focus, error with message, disabled, read-only |
+| Select, checkbox, radio, toggle | — | Default, checked, focus, disabled, error |
+| Tag input | Stack tags, interests | Empty, suggestions open, max reached (10), invalid tag |
+| Tabs | Page tabs, segmented control | Active, inactive, focus, with count badge |
+| Avatar | 24, 32, 48, 96 px; paper-cut frame on profiles | Image, loading (blur), fallback initials on a palette colour |
+| Badges | Builder, Mod, Admin, OP, New here, Mature, AI-assisted, Collaborator | Plain; tooltip explaining each |
+| Flair chip | 9 flairs, each a palette colour | Default, selected, disabled |
+| Vote control | Up + down, upvote-only | Neutral, upvoted, downvoted, downvote disabled (weekly limit, with tooltip), own post (disabled), signed out (prompts sign-in) |
+| Post card | Micro-post, devlog, news share, community post | Normal, Mature blurred, held (author only), removed ("Removed by mods" stub), deleted ("Deleted by author" stub), pinned |
+| Build card | Large (featured), compact (lists) | With cover, without cover (illustrated placeholder), WIP / Launched / Idea status |
+| News card | Tier A, Tier B | Unread, read, "Why you see this" open |
+| Community card, person card | — | Joined / not joined, followed / not followed |
+| Feedback form | Quick (ratings only), full review | Empty, partially filled, too short (counter), submitting, submitted, already reviewed (edit) |
+| Markdown renderer | — | Headings, lists, quotes, tables, code (syntax highlight + copy button), images, embeds (GitHub repo, YouTube as click-to-load), masked words |
+| Image | Inline, cover, gallery | Blur placeholder, loaded, failed (retry), lightbox open |
+| Mature overlay | — | Blurred with "Mature: tap to show"; hidden entirely for under-18s and signed-out visitors |
+| Masked word | — | Masked (`f***`); tap to reveal only for adults with masking off |
+| Dialog / bottom sheet | Info, confirm, danger confirm, form | Open, submitting, error |
+| Toast | Success, error, info, undo | Auto-hide after 4 s; undo toasts stay 8 s |
+| Menu / dropdown, tooltip | — | Open, keyboard-navigated |
+| Skeleton | Card, list row, profile header | Shimmer off when reduced motion is on |
+| Empty state | Illustration + title + one sentence + one action | — |
+| Load more | Button, keyset-paginated | Idle, loading, no more ("You're all caught up") |
+| Report dialog | Post, comment, user, community | Pick reason → optional note → sent |
+| Share sheet | Copy link, X, LinkedIn, Bluesky, WhatsApp, native share on phones | Copied (toast) |
+| Mark (stamp) | 8 Marks | Earned (colour), locked (outline + how to earn) |
+| Countdown chip | Self-promo cooldown, cool-off timer | Counting, done |
+| Progress bar | Onboarding steps | Step n of 5 |
+| Banner | The 5 global banners | Dismissible or not, per banner |
+
+## Screens: landing, sign-in, onboarding, teen consent
+
+### Landing (`/`, signed out)
+
+**Goal:** in 5 seconds a visitor knows Cleed is where builders launch projects and get real feedback.
+
+1. **Hero:** headline "Launch what you build. Get real feedback.", one line underneath ("A portfolio and community for builders. Kind by design, AI-moderated in the open."), a **Sign in to start** button, and a large paper-cut spot illustration.
+2. **Live proof:** this week's Ship Friday top 3 as build cards, with a "See all launches" link.
+3. **How it works:** 3 steps with small illustrations: "Import your GitHub" → "Post your build" → "Get structured feedback".
+4. **Portfolio preview:** a sample profile screenshot (from a real seeded member who agreed).
+5. **Glass-box moderation:** 3 short points (AI labels with reasons, humans decide, public modlog), linking to `/modlog`.
+6. **Promises:** never sell your data, never train AI on your work, export anytime, open source.
+7. **Latest from the community:** 5 recent posts.
+8. Footer.
+
+States: if Ship Friday has no entries yet, show "First Ship Friday is coming. Be on it." with a sign-in button.
+
+### Sign in (`/signin`)
+
+- 5 provider buttons in this order: GitHub, Google, Discord, GitLab, Microsoft. Each has its logo and "Continue with X".
+- Under them: "New here? Signing in creates your account." plus links to Terms and Privacy.
+- Turnstile runs invisibly; if it needs a challenge, show it inline above the buttons.
+- `?next=` keeps where the visitor was; only relative paths are allowed.
+- **Errors:** provider cancelled ("Sign-in cancelled. Try again?"); unverified email at Google or Discord ("Verify your email with X first"); banned ("This account can't sign in. Appeal here"); under 14 (refused, nothing stored); rate-limited.
+- **Already signed in with another provider whose email matches:** never merge automatically. Show "Sign in with GitHub, then link Google in Settings."
+
+### Onboarding (`/onboarding/*`, 5 steps, progress bar, skippable except step 1)
+
+| Step | Screen | Details |
+| --- | --- | --- |
+| 1 | About you | Date of birth (only the birth month and year are stored, to work out the age band: 14–17 or 18+), handle (prefilled from the provider, checked for availability live, 3–20 characters, letters, numbers and underscore), display name, Terms + Privacy checkbox with versions. Under 14 → "Cleed is for ages 14+", nothing saved. 14–17 → parent email field and the teen path. |
+| 2 | Preferences | Pick 3+ interests (chips); swear masking Yes/No (adults only); theme (Dark, Paper, System). |
+| 3 | Your builds | GitHub/GitLab users see their public non-fork repos with checkboxes to import as builds (name, description, link and stack prefilled, editable). Others see "Add your first build" or "Verify as a Builder" options. |
+| 4 | Follow people | 9 suggested builders by shared interests and city, plus 3 official communities to join. "Follow all" button. |
+| 5 | First post | Launch template prefilled from an imported build, or a "Say hi" post for the welcome thread. Ends on the post page with a prompt to turn on notifications. |
+
+Onboarding state is saved per step, so closing the tab and returning resumes at the same step.
+
+### Teen path and consent
+
+- **Teen after step 1:** a screen saying "We've emailed your parent or guardian. Until they approve, you can read everything but can't post." Buttons: **Resend email** (max 3 a day), **Change email**, **Continue reading**. A global banner stays until approved.
+- **Parent page (`/consent/:token`, valid 7 days):** what Cleed is, what data is kept, what's different for teens, then the verification step (the chosen Rule 10 method), then **Approve** or **Decline**. Afterwards: "Thanks, you can withdraw anytime at `/legal/teens`."
+- **Declined or expired:** the teen account and its data are deleted, and the teen sees "Your account wasn't approved" on the next visit.
+- Edge cases: the parent's email equals the teen's own email → refused; a parent approving several teens is allowed; the token is used once.
+
+## Screens: feeds, post page, editor
+
+### Home feed (`/`, signed in)
+
+- **Tabs:** For you (interests + follows, default once you follow 5 people), Following (strict newest first), Latest (everything, newest first), Top (Today / Week / Month / All), Discussions (Discussion posts only, sorted by most active in the last 48 h), Ship Friday.
+- **Filter row** under the tabs: flair chips (multi-select) and a "Hide Mature" toggle (adults only).
+- **Composer prompt** at the top: avatar + "What did you ship today?". Tapping it opens `/new`.
+- **Card actions:** vote, comment count, Feedback (builds and self-promo only), bookmark, share, and an overflow menu (Copy link, Mute author, Hide this post, Report; plus Edit, Delete and Pin to profile on your own posts).
+- 25 cards per page, then **Load more**. New posts since loading show as a "3 new posts" pill at the top; tapping it scrolls up and inserts them.
+- **Empty states:** For you / Following with no follows → suggested people and communities; filters with no results → "Nothing with these filters. Clear filters".
+
+### Post page (`/p/:id/:slug`)
+
+1. Breadcrumb: community (if any) › flair.
+2. Author row: avatar, name, handle, badges, time ("3h", exact time on hover), edited marker, "Follow" button.
+3. Title (devlogs) and body (rendered Markdown), images, attached build card or news card.
+4. Labels: flair, Mature, AI-assisted, feedback mode (Roast My Build, Feedback Welcome, Just Sharing).
+5. Action bar: vote, **Comment**, **Feedback** (builds and self-promo posts only), bookmark, share, overflow menu.
+6. **Feedback summary** (builds): average of each rating, count, and "See all feedback".
+7. **Comments:** sort Best / Newest / Oldest. Nested 3 levels, then "Continue thread →". Each comment: author, OP badge, time, body, vote, Reply, overflow (Copy link, Report, Edit/Delete own, Hide this user's comments on my posts for the post author). Collapse a thread by tapping its line.
+8. Comment box: Markdown, masked swears, the AI tone nudge appears before posting if needed ("This reads as personal, post anyway?" with **Edit** and **Post anyway**).
+
+States: post deleted (stub, comments stay readable), removed by mods (stub with the modlog reason), held (author sees "Held for review", others get a 404), locked ("Comments are locked"), Mature (blurred or hidden), author banned (posts stay; name shows as "\[suspended\]").
+
+**Discussion posts** get their own layout: a "Discussion" label above the title, comments open by default and sorted by Best, a "Join the discussion" box at the top of the comments, and no Feedback button. The author can lock or close the discussion and pin one comment as "Top answer". A link to your own build inside a discussion counts toward the self-promo cooldown.
+
+### Editor (`/new`, `/edit/:id`)
+
+- **Type switcher:** Post (500 characters) · Discussion (title required + Markdown body; a question or topic for the community) · Devlog (Markdown, title required) · Build (form + description).
+- **Fields:** title (devlog/build), body with a Write/Preview toggle on phones and side by side on desktop, image upload (max 4, drag-drop or paste, compressed in the browser to WebP ≤ 200 KB, alt text required), link (unfurl preview), flair (required), community picker ("Main feed only" or one community, plus "Also share to main feed"), tags (AI-assisted, feedback mode), Mature toggle, project hub picker.
+- **Build form:** name, one-liner (80 characters), cover image, status (Idea, WIP, Launched), links (live, repo, store; up to 4), stack tags (up to 10), collaborators (search by handle; they get a confirm request).
+- **Helpers:** character counter, autosave to localStorage every 3 s ("Draft saved"), restore prompt ("You have a draft from 2h ago. Restore / Discard"), Markdown cheat sheet, Ctrl/Cmd+Enter to post.
+- **Checks before posting:** flair chosen; alt text present; self-promo cooldown ("Next Show & Tell in 19h 42m"); a link in the first 24 h of a new account is blocked; duplicate of your last 10 posts → "Looks like a repeat"; the AI suggests Mature if needed.
+- **After posting:** go to the post page with a toast; the first-ever post triggers the notifications prompt.
+- **Editing:** allowed anytime; posts edited after 10 minutes show "edited" with the time. Builds keep a version history visible to the author.
+
+## Screens: build page, feedback, portfolio, project hub
+
+### Build page (`/b/:id/:slug`)
+
+1. Cover image (or an illustrated placeholder), name, one-liner, status chip, builder + collaborators.
+2. Link buttons: Live, Repo, Store (only those set), each opening in a new tab with `rel="noopener nofollow ugc"`.
+3. Stack tags (link to `/stack/:tag`), build score, upvote button (upvote-only).
+4. **Feedback panel:** average of the 4 ratings as small bars, "Would use it" split, count, and a big **Give feedback** button. If the author made feedback private, others see only the count.
+5. Description (Markdown), then devlogs from the same project hub as a timeline.
+6. Discussion: posts that link this build + comments.
+7. Owner-only bar: Edit, Change status, Pin to profile, Request feedback (adds to the queue if eligible), Make feedback private, Delete.
+
+### Feedback form (opens as a dialog; bottom sheet on phones)
+
+- **Quick feedback:** four 1–5 ratings (Idea, Design, Execution, Usefulness) + Would you use it? (Yes / Maybe / No). One tap each; Submit.
+- **Full review:** the same, plus "What works" and "What I'd change" (each 40+ characters, with a live counter) and an optional screenshot.
+- Only full reviews count toward Helpful karma and the feature queue; the form explains this in one line.
+- You can't review your own build or one you collaborate on. One review per person per build; editing allowed within 7 days.
+- **After submitting:** "Thanks! The builder will see it now." The author is notified.
+- **Author view of each review:** Mark helpful, Reply (one public reply), Report. Marking helpful can't be undone after 24 h.
+- **All feedback page (`/b/:id/feedback`):** sort by Most helpful / Newest / Lowest rating; filter by rating.
+
+### Portfolio profile (`/@:handle`)
+
+- **Header:** cover pattern (cut-out motif in the member's accent colour), avatar in a paper-cut frame, name, handle, badges, Craft rank, one-liner, city, links (website, GitHub, X, LinkedIn, Behance, Dribbble, itch.io, YouTube), "Open to: collabs / work", join date, follower and following counts.
+- **Header actions:** Follow / Following, Share, overflow (Copy link, Mute, Block, Report). Own profile: Edit profile, Customise, Download PDF.
+- **Featured builds:** up to 6 large buttons (cover + name + one-liner). Own profile in edit mode: drag to reorder, pin and unpin.
+- **Tabs:** Builds (sorted by build score, toggle to Newest) · Posts · Feedback given (only reviews the authors made public) · Marks.
+- **Side blocks:** Shipping record (launches by month as a row of small stamps), Feedback record ("Gave 42, 31 helpful"), Stack (top 8 tools), joined communities.
+- **Customise sheet:** accent colour (5 options), cut-out motif (6 options), pick featured builds, show or hide each side block.
+- **Download PDF:** a print-styled single page with the header, featured builds, stack and links; generated by the browser's print dialog.
+- **States:** new member with no builds (empty state: "Import from GitHub" / "Post your first build"); blocked by the viewer ("You blocked this person. Unblock"); suspended member ("This account is suspended" and content hidden); teen profile (no age shown; `noindex`).
+
+### Project hub (`/hub/:slug`)
+
+- Name, description, owner and collaborators, stack, the latest build card, and a timeline of every devlog and build in the hub, newest first.
+- Owner: Edit, Add existing post, Archive hub. Anyone: Follow hub (get notified of new devlogs).
+
+### Career profile: experience, education and more
+
+Every member can build a LinkedIn-style career profile by hand: work experience, education, certifications, volunteering, awards, languages and skills. Importing from LinkedIn is an optional shortcut, not a requirement. All sections are optional and each entry has its own visibility (Public, Members only, Only me).
+
+**Sections and their fields**
+
+| Section | Fields (\* = required) |
+| --- | --- |
+| Experience | Title\*, employment type (Full-time, Part-time, Internship, Freelance, Self-employed, Contract, Apprenticeship), organisation\* (free text with suggestions from other members' entries), location, location type (On-site, Hybrid, Remote), start month/year\*, end month/year or "I currently work here", description (up to 2,000 characters, Markdown lite), skills used (tags), linked builds (pick from your builds), media links (up to 3) |
+| Multiple roles at one place | Entries with the same organisation are grouped under it with a vertical line, newest role on top ("Zoho · 2 yrs 3 mos") |
+| Education | School\* (free text with suggestions), degree (e.g. B.Tech, Class XII), field of study, start and end year (or "Currently studying"), grade (optional, e.g. CGPA 8.4), activities and clubs, description, linked builds |
+| Licences and certifications | Name\*, issuing organisation\*, issue date, expiry date or "Doesn't expire", credential ID, credential URL |
+| Volunteering | Role\*, organisation\*, cause (chips: Education, Environment, Health, Tech for good, Other), dates, description |
+| Honours and awards | Title\*, issuer, date, associated with (an experience or education entry), description (e.g. "Winner, HACK'TVM 2026") |
+| Languages | Language\*, proficiency (Elementary, Limited working, Professional working, Full professional, Native or bilingual) |
+| Skills | Up to 5 skills, each with an optional level (Learning, Comfortable, Advanced, Expert), shown on the profile's own Skills tab and as chips under the header. Adding a sixth is blocked with "You can add up to 5 skills". Each skill shows how many of the member's builds use it, counted automatically from build stack tags. No endorsement buttons, because they're easy to farm. |
+| Courses (optional) | Course name\*, number, associated with an education entry |
+
+**Editing (Settings › Profile › Career, or the pencil icons on your own profile)**
+
+- Each section has **+ Add** and a list of entries with drag handles to reorder, Edit and Delete. Delete asks for confirmation and offers Undo for 8 seconds.
+- Forms open as a full-screen sheet on phones and a dialog on desktop. Dates use month + year pickers. Validation: end can't be before start; "current" entries have no end date; URLs must be https.
+- Drafts autosave locally, like the post editor.
+- **Header choices:** "Show in my profile header" lets the member pick one current experience ("Frontend intern at Zoho") and/or one current education entry ("B.Tech CSE at CET Trivandrum"). Students will usually show their school.
+- **Master toggles:** "Show my career section" (off hides every section from others) and per-section show/hide.
+- **Onboarding shortcut:** step 3 also offers "Add your school or current job" with a 2-field quick form (organisation + title or degree).
+
+**How it shows on the profile**
+
+- A **Career** tab (mobile) or a set of side blocks (desktop) in this order: Experience, Education, Licences and certifications, Skills, Honours and awards, Volunteering, Languages, Courses. Empty sections don't appear.
+- Each section is an editorial vertical timeline with a thin cream line and small dots, newest first, descriptions collapsed to 2 lines with "More". Durations are calculated ("Jun 2026 – Present · 7 mos").
+- Linked builds appear as small build chips inside the entry, so a job or course connects to real work.
+- Every entry shows a muted "Self-reported" note. A current job can earn a **"Verified at company.com"** badge: the member enters a work email at that company's domain (free email domains refused), receives a 6-digit code, and Cleed stores only the domain, date and a hash of the email. It expires after 12 months unless re-verified. A credential URL on a certification is shown as "View credential" but isn't verified.
+- Teen accounts default every entry to Members only; their profiles are hidden from search engines anyway.
+- The portfolio PDF includes all Public career sections.
+
+**Optional: import from LinkedIn**
+
+LinkedIn's sign-in shares only name, email and photo, so the import uses the member's own LinkedIn data download, read entirely in their browser and never uploaded. Scraping LinkedIn is against its terms and never used.
+
+1. A guided sheet with screenshots: LinkedIn → Me → Settings & Privacy → Data privacy → Download your data → choose the archive that includes Positions and Education (request the larger archive if they're missing) → wait for LinkedIn's email.
+2. Drop the ZIP (or the CSVs) into Cleed. The browser reads `Positions.csv`, `Education.csv`, `Certifications.csv`, `Languages.csv`, `Skills.csv`, `Honors.csv` and `Volunteering.csv` if present, and ignores everything else. Consent line: "Cleed reads this file on your device and saves only the entries you choose."
+3. Review screen grouped by section; every entry ticked by default with Edit and a visibility picker; unreadable rows say "Couldn't read this row — add it by hand".
+4. Save selected. Re-importing shows only new or changed entries and never overwrites manual edits.
+
+**Data and API**
+
+- Table `career_entries`: id, user\_id, kind (`experience`, `education`, `certification`, `volunteering`, `award`, `language`, `skill`, `course`), title, organisation, details (JSON for kind-specific fields like employment type, degree, grade, proficiency, credential ID), start\_month, end\_month, is\_current, description, visibility, show\_in\_header, source (`manual`, `linkedin_import`), verified\_domain, verified\_at, email\_hash, sort\_order. Table `career_entry_builds` links entries to builds.
+- Endpoints: `GET /users/:handle/career` (filtered by viewer), `GET/POST /me/career`, `PATCH/DELETE /me/career/:id`, `PUT /me/career/order`, `PUT /me/career/settings` (master and per-section toggles, header picks), `POST /me/career/import` (parsed JSON from the browser, max 300 entries), `POST /me/career/:id/verify`, `POST /me/career/:id/verify/confirm`, `GET /suggest/organisations?q=`.
+- Consent type `career_import` is recorded when a LinkedIn import is saved. The Privacy Notice lists career details as optional data.
+
+**Edge cases:** overlapping jobs are allowed; a job with no organisation ("Self-employed") is allowed; non-Latin names display correctly; very long descriptions collapse; deleting a build removes its chip from career entries; reports get a "Fake role or impersonation" reason, and mods can remove an entry or a verified badge.
+
+## Screens: communities, news, search, notifications
+
+### Communities directory (`/c`)
+
+Search box, sort (Most active, Newest, A–Z), category chips, and community cards (banner, name, one-liner, member count, posts this week, Join button). A "Create a community" button shows for eligible members; others see why they can't yet ("Needs 100 karma and 30 days").
+
+### Community page (`/c/:slug`)
+
+- **Header:** banner, icon, name, one-liner, member count, Join / Joined (menu: Leave, Mute), Share, notification level (All posts, Highlights, Off).
+- **Tabs:** Posts (Hot, New, Top) · About (description, rules numbered, mods list, created date, modlog link).
+- **Composer** pre-set to this community; shows the community's rules in a collapsible box before posting.
+- **Pinned posts:** up to 3 at the top.
+- **States:** archived ("Read-only since…"), banned from this community ("You can read but not post. Appeal to the mods"), Mature-enabled community behind a one-time 18+ notice, empty community ("Be the first to post").
+
+### Create community (`/c/new`)
+
+Name (unique, 3–21 characters) and slug, one-liner, description, category, banner (generated pattern; pick colour and motif), rules (add up to 10, drag to reorder, each a title + explanation), allowed flairs and post types, Mature allowed (yes/no), then accept the Moderator Agreement. Preview before Create.
+
+### News (`/news`, `/news/for-you`)
+
+- **Tabs:** For you (members) · Latest · Most discussed. **Filter chips:** All, India, AI, Security, Web, Open source.
+- **News card:** source logo + name, time, headline, the feed excerpt or a "AI summary" labelled brief, topic chips, discussion count, buttons for **Read** (Tier A) or **Read at source** (Tier B), **Discuss**, bookmark, and "Why you see this" (shows the matching interest + "Less like this").
+- **News item page:** Tier A shows the full text in Cleed's reader with the source and licence credited at the top. Tier B shows headline, excerpt, AI brief and a big Read at source button. Both list Cleed discussions about the item and a Discuss button.
+- **States:** source temporarily failing (items keep their last version); no items for the chosen filters.
+
+### Search (`/search`)
+
+- One box; results grouped into tabs: Top · Posts · Builds · People · Communities · News. Filters: flair, date range, community, stack tag.
+- Typing shows suggestions after 2 characters (people and communities first). Recent searches are kept on the device only.
+- Mature results are hidden for teens and signed-out visitors. Empty state: "No results for 'x'. Check spelling or try a broader word."
+
+### Notifications (`/notifications` and the bell dropdown)
+
+- **Bell dropdown:** latest 10, "Mark all as read", "See all".
+- **Full page tabs:** All · Feedback · Replies · Mentions · Mod.
+- **Grouping:** "Asha and 4 others upvoted your build"; replies grouped per post.
+- Each item: icon, text, time, unread dot, link. Swipe left on phones (or an overflow menu) to mark read or turn off that type.
+- Kept for 30 days. Empty: "Nothing yet. Post a build to get feedback."
+
+## Screens: settings
+
+Settings has 9 pages. Phones show them as a list that opens each page; desktop shows a left list with the page beside it. Every page saves per field with an inline "Saved" tick, except destructive actions, which use a confirm dialog.
+
+| Page | Route | Everything on it |
+| --- | --- | --- |
+| Profile | `/settings/profile` | Avatar upload (crop to square), display name, handle (change allowed once per 30 days; old handle redirects for 30 days), one-liner, bio, city, links (up to 8), Open to (collabs / work), career sections (experience, education, certifications, volunteering, awards, languages, skills, courses; add by hand or import from LinkedIn; per-entry visibility, header picks, show/hide toggles), accent colour, cut-out motif, side blocks to show |
+| Preferences | `/settings/preferences` | Theme (Dark / Paper / System), swear masking (adults only), show Mature posts (adults only), interests (edit chips), default feed tab, "Learn from what I read" (adults only), reduce motion |
+| Notifications | `/settings/notifications` | A grid of event × channel (Bell, Push, Telegram, Discord) with toggles; quiet hours (default 22:00–08:00 IST); "Bundle pushes" (max 1 per 10 minutes); list of push-enabled devices with Remove; Send test notification |
+| Connections | `/settings/connections` | Telegram (Connect → opens the bot with a one-time code; Disconnect), Discord webhook URL (paste, test, remove), GitHub/GitLab repo sync (re-import, auto-draft devlogs from releases on/off) |
+| Sign-in methods | `/settings/sign-in` | Linked providers with Link / Unlink (can't unlink the last one), a tip to link 2 so you're never locked out, Builder status and how it was verified, Verify as Builder |
+| Privacy and safety | `/settings/privacy` | Blocked users, muted users, muted words (up to 50), people hidden from your posts' comments, who can @mention you (Everyone / People I follow), allow search engines to show my profile (adults only; teens always off) |
+| Sessions | `/settings/sessions` | Active sessions (device, browser, city from IP, last active) with Sign out each and Sign out everywhere else |
+| Your data | `/settings/data` | Request export (JSON + Markdown + images, ready in minutes, link valid 7 days, shown here and sent to the bell), consent records (teens and parents), Terms and Privacy versions you accepted |
+| Delete account | `/settings/delete` | What gets deleted vs kept (comments become "\[deleted\]"), option to export first, type your handle to confirm, 14-day grace period with Cancel deletion, then a permanent wipe |
+
+**Edge cases**
+
+- Changing handle: block reserved words (admin, mod, cleed, support, official) and recently freed handles for 30 days.
+- Unlinking a provider used for Builder verification keeps Builder status (it's already proven).
+- Teen accounts: Preferences hides adult-only options; Privacy shows "Your profile is hidden from search engines while you're under 18."
+
+## Screens: moderation, admin, community mod tools
+
+The admin console sits behind Cloudflare Zero Trust and a server-side role check. Every action asks for a reason, writes to `moderation_actions`, and appears in the public modlog with usernames hidden.
+
+### Admin console (`/admin/*`, 8 pages)
+
+| Page | What's on it |
+| --- | --- |
+| Dashboard | Today vs limits as bars: Worker requests, D1 rows read and written, KV writes, Workers AI Neurons, emails sent, push failures. Queue sizes, sign-ups, first posts, day-7 returns. Red when any limit passes 70%. |
+| Queue | One list of everything needing a human: held posts, reports, AI flags, appeals, community escalations. Filters by type and age; oldest first; overdue items (legal timers) in red. |
+| Queue item view | The content (with edits history), AI labels + reasons + confidence, reports with reporter notes and report-trust, the author's history (strikes, past actions, account age), and the action bar below |
+| Users | Search by handle; profile, linked providers, sessions (revoke), roles, Builder (grant/revoke), strikes with expiry, karma history, consent records |
+| Communities | List with health stats; transfer ownership, add/remove mods, archive, remove community |
+| News sources | Allowlist: name, feed URL, tier (A/B), licence note, topic, enabled, last fetch result; Test fetch button |
+| Grievances and legal | Grievance inbox with timers (24 h acknowledge, 7 days resolve; 36 h, 3 h and 2 h removal types), with an Emergency hide button that works on phones, government or court orders, CERT-In incident log with the 6-hour timer |
+| Controls | Viral mode on/off, pause sign-ups, AI thresholds per label, rubric prompt versions (with rollback), swear and slur word lists, announcement banner text, feature flags |
+
+**Action bar (queue item)**
+
+| Action | Effect | Notifies the member |
+| --- | --- | --- |
+| Approve | Clears holds and flags | If it was held: "Your post is live" |
+| Fix flair / Mark Mature | Edits labels only | Yes, friendly note |
+| Nudge | No strike | Yes, private note |
+| Remove | Hides content, stub shown | Yes, with reason + appeal link |
+| Warn | Strike 1 or 2 (expires in 60 days) | Yes |
+| Cool-off 24 h / 7 d | Read-only for that long | Yes, with timer |
+| Lock thread | No new comments | Post author only |
+| Ban (Track A or B) | Sessions deleted, KV ban flag, fingerprints stored | Yes, with appeal link (email too) |
+| Escalate | Moves to legal or CERT-In flow | No |
+
+### Public modlog (`/modlog`, `/c/:slug/modlog`)
+
+A list of actions: date, action, rule broken, whether the AI flagged it first, and whether it was appealed and the outcome. Usernames and content are hidden by default; links go to the stub. Filter by action and month. A monthly summary card at the top: totals, AI flags overturned %, median time to act.
+
+### Appeal page (`/appeal/:caseId`)
+
+Shows what happened and why, a text box ("Explain the context", 1,000 characters), and an optional link. After sending: "A human will review this within 7 days." One appeal per action; the outcome arrives in the bell (and email for bans).
+
+### Community mod tools (`/c/:slug/mod`)
+
+Tabs: **Queue** (reports and AI rule flags for this community only) · **Rules** (edit, reorder; changes logged) · **Mods** (invite by handle, remove; owner only) · **Bans** (community bans with reason and optional expiry) · **Settings** (description, banner, allowed flairs, Mature, archive) · **Modlog**. Mod actions are limited to this community: remove from community, pin, lock, community ban. "Escalate to Cleed" sends an item to the admin queue.
+
+## System pages and global states
+
+Each system page uses the shell, a spot illustration, one plain sentence, and one way forward. Never show raw errors or stack traces.
+
+| State | When | What the person sees | Way forward |
+| --- | --- | --- | --- |
+| 404 Not found | Bad link, deleted or held content | "This page wandered off." | Home, Search |
+| 403 No access | Mod/admin pages, private feedback, Mature for teens | "You don't have access to this." (teens: "This post isn't available on your account.") | Back |
+| 401 Signed out | Member-only page | "Sign in to see this." | Sign in (returns here) |
+| 429 Slow down | Rate limit hit | "You're going a bit fast. Try again in 30 seconds." with a countdown | Auto-retry when the countdown ends |
+| 500 / 1102 Error | Unexpected failure or CPU limit | "Something broke on our side. It's been logged." + error ID | Retry, Status page |
+| Daily limit reached | D1, Worker or AI free-tier limit hit | "Cleed has hit today's free limits. Reading still works; posting resumes at 05:30 IST." | Read-only mode |
+| Viral mode | Admin switch or 70% of limits | Banner: "Cleed is very busy." Visitors see cached pages; sign-ups go to a queue with a position number. | Keep reading |
+| Maintenance | Planned work | Full page with the expected end time | Status page |
+| Read-only (cool-off) | Member in a 24 h / 7 d cool-off | Banner with timer; post/comment/vote buttons show a lock with a tooltip | Appeal link |
+| Suspended / banned | Banned account signs in | Full page: reason category, date, appeal button, export-your-data link | Appeal, Export |
+| Teen awaiting parent | Teen before consent | Banner + locked composer | Resend consent email |
+| Offline | No connection | A slim bar: "You're offline. Your draft is saved." Buttons that need the network are disabled. | Reconnects automatically |
+| Push permission denied | Member blocked notifications in the browser | In Settings: "Notifications are blocked in your browser" + steps for Chrome, Safari, Firefox | Use Telegram/Discord instead |
+| Old browser | No support for features Cleed uses | A one-line banner: "Some features may not work in this browser." | Continue anyway |
+
+**Loading rules**
+
+- Server-rendered pages show content immediately; only actions show spinners.
+- Client-loaded parts (bell, "new posts" pill, suggestions) use skeletons, never a full-page spinner.
+- Any action taking more than 10 seconds shows "Still working…", and after 30 seconds an error with Retry.
+
+## Notifications
+
+Activity reaches members through 4 free channels: the in-site bell, Web Push, Telegram and Discord. Email is only for account, security and legal messages. Cleed has no passwords (sign-in is OAuth only), so there are no password-reset emails; a member locked out of one provider signs in with another linked one.
+
+**Event × channel defaults (members change them in Settings › Notifications)**
+
+| Event | Bell | Push | Telegram / Discord | Email |
+| --- | --- | --- | --- | --- |
+| Feedback on your build | ✓ | ✓ | ✓ if connected | — |
+| Reply to your post or comment | ✓ | ✓ (bundled) | ✓ if connected | — |
+| @mention | ✓ | ✓ | ✓ if connected | — |
+| Your feedback marked Helpful | ✓ | — | — | — |
+| Upvotes, new followers | ✓ (grouped) | — | — | — |
+| Ship Friday result for your build | ✓ | ✓ | ✓ if connected | — |
+| New devlog in a hub you follow | ✓ | — | — | — |
+| Community: new post (if set to All) | ✓ | — | — | — |
+| Mod action on your content, appeal result | ✓ | ✓ | — | Bans and suspensions only |
+| Weekly "Best of Cleed" | ✓ | ✓ (Sunday 10:00 IST) | ✓ if connected | — |
+| New sign-in from a new device | — | — | — | ✓ |
+| Provider linked or unlinked | ✓ | — | — | ✓ |
+| Parent consent request / outcome | — | — | — | ✓ (to the parent) |
+| Data export ready | ✓ | — | — | ✓ |
+| Account deletion scheduled / done | — | — | — | ✓ |
+| Terms or Privacy changed | Banner | — | — | ✓ (rules reminder every 3 months too) |
+
+With email down to a handful a day, one free provider is plenty: Resend (100/day) with Brevo as the fallback.
+
+**Web Push: how to build it**
+
+1. Generate a VAPID key pair once; keep the private key as a Worker secret.
+2. `/sw.js` does only two things: shows the notification on `push` (title, short body, icon, `tag` for grouping, URL in `data`) and opens or focuses that URL on `notificationclick`. No offline caching, so Cleed stays a normal website.
+3. Ask permission only after a user action that makes it useful: the first post ("Want to know when someone gives feedback?") or the button in Settings. Never on first visit.
+4. On permission, subscribe with `userVisibleOnly: true` and the VAPID public key, then `POST /api/push/subscribe`. Store one row per device.
+5. Sending: an outbox table in D1. A cron every 5 minutes (or `waitUntil` for urgent ones) bundles each member's pending items into at most 1 push per 10 minutes ("3 new replies on Weather CLI"). Quiet hours hold pushes until the morning.
+6. Encrypt with `aes128gcm` and sign the VAPID JWT (ES256) using WebCrypto in the Worker, via a Web Push library that runs on Workers. The Node `web-push` package is fine inside GitHub Actions for the weekly digest.
+7. A `404` or `410` from the push service → delete that subscription. `429` → retry later. Set TTL to 24 h.
+8. iPhone: push only works after Add to Home Screen (iOS 16.4+). On iPhones, the prompt opens a sheet showing those steps.
+9. Payloads carry no private content: "Asha replied to your post", not the reply text.
+
+**Telegram (free, reliable)**
+
+1. Create the bot with BotFather; store the token as a Worker secret.
+2. Settings › Connections › Connect opens `t.me/<bot>?start=<one-time code>`.
+3. The bot's webhook (`/api/telegram/webhook`, checked with Telegram's secret-token header) links the chat ID to the member.
+4. Send with the Bot API `sendMessage`, same bundling and quiet hours as push. If the member blocks the bot, mark the connection inactive.
+
+**Discord (simple version)**
+
+The member pastes a webhook URL from their own server channel. Accept only `https://discord.com/api/webhooks/...`, send a test message, and store it encrypted. Remove it automatically after 3 failed sends.
+
+## Key user flows
+
+These 12 flows cross several screens. Test each one end to end before calling a phase done.
+
+**1. Adult sign-up**
+
+1. `/signin` → provider → OAuth (state + PKCE) → callback.
+2. New provider ID → create user (status `onboarding`) → session cookie → `/onboarding/1`.
+3. DOB 18+ → steps 2–5 → status `active` → first post page → notifications prompt.
+
+**2. Teen sign-up**
+
+1. Same as above until DOB shows 14–17 → parent email → status `awaiting_parent` (read-only).
+2. Email to the parent with a single-use 7-day link → verification → Approve → status `active` + teen restrictions on; or Decline/expire → delete account and data.
+
+**3. Link a second provider**
+
+Settings › Sign-in methods › Link → OAuth → if that provider ID already belongs to another Cleed account, refuse with "That account is already a separate Cleed account" → otherwise add it, show it in the list, and email a security notice.
+
+**4. Becoming a Builder**
+
+- GitHub/GitLab: checks run automatically at sign-up and from `/verify-builder` (repo not a fork, not empty, pushed in the last 12 months).
+- Behance, Dribbble, itch.io: Cleed shows a code like `cleed-7Q2K`; the member adds it to their bio and taps Check; Actions fetches the profile page; on success, remind them to remove the code.
+- Personal site: add `<meta name="cleed-verify" content="…">`; the SSRF-safe fetcher checks it.
+- Manual: submit 1 build to the queue; an admin approves or explains what's missing.
+
+**5. Posting a build**
+
+Editor › Build → checks (cooldown, flair, alt text) → saved and live → swear masking stored → `waitUntil` AI check → label rules applied (most posts: nothing happens) → if the author has given 2 helpful reviews, it enters the feedback queue → followers' bells.
+
+**6. Feedback loop**
+
+Reviewer opens Feedback → quick or full → submitted → author notified → author marks Helpful → reviewer gets karma + progress toward their own queue slot and Marks → build score recalculated.
+
+**7. Ship Friday (weekly, IST)**
+
+Friday 00:00 entries open (Builders who gave 2 helpful reviews that week, 1 build each) → Sunday 23:59 closes → Actions computes build scores, removing votes from accounts under 7 days old → Monday 10:00 results page, top 5 get a Mark, homepage feature, push and social posts.
+
+**8. Report → action → appeal**
+
+Report dialog → reason + note → weighted by reporter trust → queue (auto-hold only for malware, CSAM, doxxing or 3+ trusted spam reports) → human action with a reason → member notified with an appeal link → appeal reviewed by a different mod where possible → outcome logged.
+
+**9. Create a community**
+
+Eligibility check → `/c/new` form → preview → accept Moderator Agreement → created with the creator as owner → its rules added to the AI rubric for its posts.
+
+**10. Turn on push**
+
+Trigger (first post or Settings) → Cleed's own explainer sheet → browser prompt → subscribe → test notification → "You're all set". If denied → offer Telegram.
+
+**11. Export data**
+
+Settings › Your data → Request → Actions builds a ZIP in R2 (profile, posts, builds, feedback given and received, comments, settings, images) → bell + email with a link valid 7 days.
+
+**12. Delete account**
+
+Settings › Delete → offer export → type handle → status `deleting`, signed out everywhere, email confirmation → 14-day grace (signing in offers Cancel deletion) → wipe: posts and builds deleted, comments shown as "\[deleted\]", image references dropped, provider IDs fingerprinted only if banned.
+
+## Permissions
+
+The server checks every row of this table on every request; the UI only hides what the server already refuses. A member in cool-off or awaiting a parent is treated as Signed out for writes.
+
+| Action | Signed out | Teen (approved) | Member | Builder | Community mod | Admin |
+| --- | --- | --- | --- | --- | --- | --- |
+| Read public posts, builds, news | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| See Mature posts | — | — | ✓ if enabled | ✓ if enabled | ✓ if enabled | ✓ |
+| Turn off swear masking | — | — | ✓ | ✓ | ✓ | ✓ |
+| Post, comment | — | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Post links (first 24 h) | — | — | after 24 h | after 24 h | ✓ | ✓ |
+| Post builds (Show & Tell, Build) | — | Builder teens only | 1 to manual queue | ✓ | ✓ | ✓ |
+| Upvote | — | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Downvote (not on builds) | — | 50+ karma | 50+ karma | 50+ karma | ✓ | ✓ |
+| Give feedback | — | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Enter Ship Friday | — | Builder teens | — | ✓ with 2 helpful reviews that week | ✓ same rule | ✓ same rule |
+| Join communities, follow, bookmark | — | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Create a community | — | — | — | 100+ karma, 30+ days, max 3 | same | ✓ |
+| Remove posts, pin, lock, ban in a community | — | — | — | — | That community only | ✓ everywhere |
+| See AI labels on a post | — | Own posts | Own posts | Own posts | Their community | ✓ |
+| Site-wide actions (remove, warn, cool-off, ban) | — | — | — | — | — | ✓ |
+| Grant Builder, change roles, edit controls | — | — | — | — | — | ✓ |
+| Access `/admin` | — | — | — | — | — | ✓ + Zero Trust |
+
+**Ownership rules:** only the author edits or deletes their content; collaborators can add devlogs to a shared hub but can't edit the build; admins can remove but never edit someone's words.
+
+## Data model
+
+One D1 database holds everything below; IDs are ULIDs (sortable by time) and every table has `created_at`. Columns marked *enc* are encrypted with a Worker secret. Add the listed indexes in the first migration.
+
+| Table | Key columns | Indexes / notes |
+| --- | --- | --- |
+| `users` | id, handle, display\_name, avatar\_key, bio, city, links (JSON), age\_band (`14-17`/`18+`), status (`onboarding`, `awaiting_parent`, `active`, `cooloff`, `banned`, `deleting`), role, is\_builder, builder\_method, karma, craft\_rank, theme, prefs (JSON), terms\_version, privacy\_version | unique(handle); (status) |
+| `identities` | user\_id, provider, provider\_user\_id, email *enc*, email\_verified, linked\_at | unique(provider, provider\_user\_id) |
+| `sessions` | id (hashed), user\_id, device, ip\_city, last\_seen, expires\_at | (user\_id) |
+| `consents` | user\_id, parent\_email *enc*, method, verified\_at, withdrawn\_at, token\_hash, token\_expires | append-only |
+| `posts` | id, author\_id, type (`post`, `discussion, devlog`, `build`), title, body, body\_masked, flair, community\_id, also\_main, hub\_id, is\_mature, ai\_assisted, feedback\_mode, status (`live`, `held`, `removed`, `deleted`), score, comment\_count, edited\_at | (created\_at), (flair, created\_at), (community\_id, created\_at), (author\_id, created\_at), (hub\_id) |
+| `builds` | post\_id, name, one\_liner, cover\_key, build\_status, links (JSON), stack (JSON), build\_score, feedback\_private | (build\_score) |
+| `collaborators` | build\_id, user\_id, confirmed | unique(build\_id, user\_id) |
+| `hubs` | id, slug, owner\_id, name, description, archived | unique(slug) |
+| `comments` | id, post\_id, parent\_id, author\_id, body, body\_masked, depth, status, score | (post\_id, created\_at) |
+| `votes` | user\_id, target\_type, target\_id, target\_author\_id, value (+1/−1), weight | unique(user\_id, target\_type, target\_id); (target\_author\_id, user\_id, created\_at) for the downvote limit |
+| `feedback` | id, build\_id, reviewer\_id, idea, design, execution, usefulness, would\_use, works, change, is\_full, helpful\_at, author\_reply | unique(build\_id, reviewer\_id) |
+| `follows` | follower\_id, followee\_type (user/hub/community), followee\_id | (follower\_id), (followee\_type, followee\_id) |
+| `communities` | id, slug, name, one\_liner, description, banner (JSON), owner\_id, allow\_mature, allowed\_flairs (JSON), archived | unique(slug) |
+| `community_members`, `community_mods`, `community_rules`, `community_bans` | community\_id + user\_id (+ position, title, text / reason, expires\_at) | (community\_id) |
+| `marks` | user\_id, mark, earned\_at | unique(user\_id, mark) |
+| `ship_friday` | week, build\_id, final\_score, rank | (week, rank) |
+| `media` | sha256, r2\_key, ref\_count, width, height, thumbhash | primary(sha256) |
+| `news_sources` | id, name, url, tier, licence, topic, enabled, last\_fetch\_status | — |
+| `news_items` | id, source\_id, url\_hash, title, excerpt, ai\_brief, body (Tier A only), topics (JSON), published\_at, discussion\_count | unique(url\_hash); (published\_at) |
+| `interests` | user\_id, topic, weight | primary(user\_id, topic) |
+| `notifications` | id, user\_id, type, actor\_id, target, grouped\_count, read\_at | (user\_id, created\_at); deleted after 30 days |
+| `notify_outbox` | user\_id, channel, payload, send\_after, attempts | (send\_after) |
+| `push_subscriptions` | user\_id, endpoint, p256dh, auth, ua, last\_ok | unique(endpoint) |
+| `connections` | user\_id, kind (`telegram`, `discord`), chat\_id / webhook *enc*, active | (user\_id) |
+| `reports` | id, reporter\_id, target, reason, note, weight, status | (status, created\_at) |
+| `ai_labels` | target, model, labels (JSON), confidence, reason, overturned | (target) |
+| `moderation_actions` | id, actor\_id, target, action, rule, reason, ai\_flagged, appeal\_status | append-only; (created\_at) |
+| `appeals` | id, action\_id, user\_id, text, status, decided\_by | (status) |
+| `strikes` | user\_id, action\_id, expires\_at | (user\_id, expires\_at) |
+| `ban_fingerprints` | hmac, kind, created\_at | primary(hmac) |
+| `grievances` | id, type, complainant\_email *enc*, received\_at, ack\_at, resolved\_at, deadline | (deadline) |
+| `counters` | key (e.g. `ai_neurons:2027-03-01`), value | daily usage tracking |
+| `bookmarks`, `bookmark_folders`, `blocks`, `mutes`, `muted_words` | user\_id + target / name | (user\_id) |
+
+Full-text search: an FTS5 table over posts (title, body\_masked), builds (name, one\_liner), users (handle, display\_name) and news (title, excerpt).
+
+## API
+
+All endpoints live under `/api`, return JSON, and use the session cookie plus a CSRF token on writes. Errors return `{error: {code, message}}` with the right HTTP status. Every write is rate-limited per user and per IP.
+
+| Area | Endpoints |
+| --- | --- |
+| Auth | `GET /auth/:provider/start`, `GET /auth/:provider/callback`, `POST /auth/signout`, `POST /auth/signout-all` |
+| Onboarding | `POST /onboarding/:step`, `GET /handles/check?h=` |
+| Consent | `POST /consent/request`, `POST /consent/resend`, `GET /consent/:token`, `POST /consent/:token/approve`, `POST /consent/:token/decline` |
+| Me | `GET /me`, `PATCH /me/profile`, `PATCH /me/prefs`, `GET/PUT /me/interests`, `GET/DELETE /me/sessions/:id`, `POST /me/identities/:provider/link`, `DELETE /me/identities/:id`, `POST /me/export`, `POST /me/delete`, `POST /me/delete/cancel` |
+| Builder | `GET /builder/status`, `POST /builder/check/:method`, `POST /builder/manual` |
+| Posts | `GET /feed?tab=&flair=&cursor=`, `POST /posts`, `GET/PATCH/DELETE /posts/:id`, `POST /posts/:id/vote`, `POST /posts/:id/bookmark`, `POST /posts/:id/hide` |
+| Builds and hubs | `POST /builds`, `PATCH /builds/:id`, `POST /builds/:id/collaborators`, `POST /builds/:id/collaborators/confirm`, `POST /hubs`, `PATCH /hubs/:id`, `POST /import/github` |
+| Feedback | `GET /builds/:id/feedback?sort=&cursor=`, `POST /builds/:id/feedback`, `PATCH /feedback/:id`, `POST /feedback/:id/helpful`, `POST /feedback/:id/reply` |
+| Comments | `GET /posts/:id/comments?sort=&cursor=`, `POST /posts/:id/comments`, `PATCH/DELETE /comments/:id`, `POST /comments/:id/vote` |
+| Social | `POST/DELETE /follow`, `POST/DELETE /block/:userId`, `POST/DELETE /mute/:userId`, `PUT /me/muted-words` |
+| Communities | `GET /communities`, `POST /communities`, `GET/PATCH /communities/:slug`, `POST /communities/:slug/join`, `POST /communities/:slug/leave`, `GET/PUT /communities/:slug/rules`, `POST /communities/:slug/mods`, `POST /communities/:slug/bans`, `POST /communities/:slug/actions` |
+| News | `GET /news?tab=&topic=&cursor=`, `GET /news/:id`, `POST /news/:id/less-like-this`, `POST /ingest` (Actions only, HMAC) |
+| Search | `GET /search?q=&type=&cursor=`, `GET /search/suggest?q=` |
+| Notifications | `GET /notifications?tab=&cursor=`, `POST /notifications/read`, `GET/PUT /me/notify-settings`, `POST /push/subscribe`, `DELETE /push/subscribe`, `POST /push/test`, `POST /telegram/webhook` (Telegram only), `POST /me/connections/telegram`, `PUT /me/connections/discord` |
+| Media | `POST /upload` (auth, ≤ 200 KB, magic bytes, returns key + ThumbHash) |
+| Reports and appeals | `POST /reports`, `POST /appeals`, `GET /appeals/:id` |
+| Moderation (admin) | `GET /admin/queue`, `GET /admin/items/:id`, `POST /admin/actions`, `GET/PATCH /admin/users/:id`, `GET/PATCH /admin/controls`, `GET/POST /admin/news-sources`, `GET/PATCH /admin/grievances/:id`, `GET /admin/metrics` |
+| Public | `GET /modlog?cursor=`, `GET /ship-friday/:week`, `GET /stack/:tag` |
+
+**Pagination:** every list uses keyset cursors (`?cursor=` from the last item), 25 items per page, never OFFSET.
+
+## Microcopy and illustrations
+
+**Microcopy rules**
+
+- Talk like a friendly builder: short, plain, warm, a little dry. No corporate words ("leverage", "utilize"), no hype, no exclamation marks except in celebrations.
+- Buttons say what happens: "Post build", "Give feedback", "Delete post", never "Submit" or "OK".
+- Errors say what happened and what to do: "That image is over 200 KB after compression. Try a smaller one."
+- Moderation messages never shame: "Your post was moved to review because it looked like spam. A human will check it within 24 h."
+- Never mention a member's age; say "on your account" instead.
+- Times: relative under 7 days ("3h", "2d"), then dates ("12 Mar"); full date and time on hover. Indian number formatting for counts (1,00,000) is optional; pick one and use it everywhere.
+- Sentence case everywhere, including buttons and headings.
+
+**Illustrations (launch set of 16)**
+
+All flat cut-paper shapes with uneven edges, 2–4 palette colours on warm black, dry-brush ink lines, light risograph grain; each is a visual metaphor, never a literal UI picture.
+
+| # | Where | Scene |
+| --- | --- | --- |
+| 1 | Landing hero | A hand placing a cut-out star onto a growing paper collage |
+| 2 | How it works: import | A string pulling a row of paper boxes out of a drawer |
+| 3 | How it works: post | A paper boat setting off on a blue cut-out wave |
+| 4 | How it works: feedback | Two hands passing a folded note across a table |
+| 5 | Empty feed | A quiet room with an open window and a small sprouting plant |
+| 6 | Empty builds | An empty workbench with scattered paper shapes ready to assemble |
+| 7 | Empty notifications | A sleeping bird on a curved branch |
+| 8 | No search results | A magnifying glass over a blank sheet with one leaf |
+| 9 | 404 | A paper kite drifting off the page |
+| 10 | 500 | A torn collage with a piece of tape ready to fix it |
+| 11 | Rate limited / daily limit | An hourglass made of two paper cones |
+| 12 | Onboarding welcome | A door cut into the page, light spilling out |
+| 13 | Teen awaiting parent | A small figure waiting on a bench beneath a lamp |
+| 14 | Banned / suspended | A closed gate in a paper fence, with a path leading to a small door (the appeal) |
+| 15 | Ship Friday header | A row of rockets made from torn paper, one launching |
+| 16 | Glass-box moderation | A paper house with one transparent wall showing who's inside |
+
+Plus: 8 Mark stamps (one icon each: first boat, five boats, ten boats, star, quill, lantern, tree, seed), 6 cut-out motifs for profiles (leaf, spiral, sun, wave, comb, seed pod), and the community banner pattern generator (random arrangement of those motifs in 2 colours).
+
+## Edge cases and QA checklist
+
+**Edge cases that are easy to miss**
+
+- [ ] Two tabs open: voting or posting in one updates the other on next action without double-counting.
+- [ ] Double-tap on Post or Vote sends one request (idempotency key per action).
+- [ ] A post deleted while someone is writing a comment: show "This post was deleted" and keep their text copyable.
+- [ ] Editing a post after feedback was given: feedback stays, shows "Given on an earlier version".
+- [ ] A collaborator leaves or is banned: the build stays; their name shows as "\[former collaborator\]".
+- [ ] Handle change: mentions in old posts still resolve; old profile URL redirects for 30 days.
+- [ ] Very long words, URLs, emoji-only posts, right-to-left text and Malayalam/Hindi script render without breaking layout.
+- [ ] Markdown with a 5,000-line code block: collapsed after 30 lines with "Show all".
+- [ ] Image upload: HEIC from iPhone, a 12 MB photo, a GIF (first frame only), a fake image file, no network mid-upload.
+- [ ] Time zones: all stored in UTC, shown in the viewer's zone; Ship Friday and quiet hours run on IST.
+- [ ] A teen turns 18: the age band updates on the next sign-in after their birthday (store the birth month and year only), and adult options appear.
+- [ ] Account deleted mid-thread: replies stay under "\[deleted\]".
+- [ ] Community archived with a pending report: still reachable from the admin queue.
+- [ ] AI unavailable for hours: posts stay live; the backlog re-checks oldest first within the daily budget.
+- [ ] Push subscription from a browser that's later uninstalled: removed on the first 410.
+- [ ] The last admin can't remove their own admin role.
+
+**Accessibility**
+
+- [ ] Every image has alt text (required in the editor); decorative illustrations have empty alt.
+- [ ] All controls reachable and usable by keyboard; skip-to-content link; logical focus order; focus returns to the trigger when a dialog closes.
+- [ ] AA contrast in both themes, including chips and disabled states.
+- [ ] Live regions announce toasts and "new posts"; votes announce the new count.
+- [ ] Respects `prefers-reduced-motion`; text resizes to 200% without loss.
+
+**Performance (cheap phones on slow networks)**
+
+- [ ] First load under 150 KB of JS (compressed) on feed and post pages; LCP under 2.5 s on throttled 4G.
+- [ ] Two subset font files, `font-display: swap`; the grain overlay is one tiny tiled image.
+- [ ] Images lazy-loaded with ThumbHash placeholders and explicit width and height (no layout shift).
+- [ ] Every new query logs `rows_read` in dev; anything over 1,000 rows per request gets an index.
+
+**SEO and sharing**
+
+- [ ] Server-rendered titles, descriptions, canonical URLs and OG images on every public page.
+- [ ] `sitemap.xml` (posts, builds, profiles, hubs, communities, news), `robots.txt`, JSON-LD on profiles and builds.
+- [ ] `noindex` on teen profiles, held/removed content, search results and settings.
+
+**Analytics events (counted in D1, no personal tracking; none for under-18s beyond totals)**
+
+`signup_started`, `signup_completed`, `onboarding_step_n`, `first_post`, `build_posted`, `feedback_given`, `feedback_received_first`, `helpful_marked`, `push_enabled`, `telegram_connected`, `community_joined`, `news_discuss_clicked`, `returned_day_7`.
+
+**Security (repeat of the Blueprint checklist, per release)**
+
+- [ ] Run the Blueprint's Security checklist before every deploy that touches auth, uploads, Markdown, SQL or secrets.
+
+## Legal: consent checkpoints, policies and takedowns
+
+Every consent Cleed collects must be a separate, unticked choice the person actively makes, with a plain-language notice next to it. Withdrawing must be as easy as giving it. Never bundle optional uses with the required ones, and never pre-tick a box. Not legal advice: have a lawyer review the final wording.
+
+### Where each checkbox or confirmation appears
+
+| # | Where | What the person sees | Required? | Stored as (`consents.type`) |
+| --- | --- | --- | --- | --- |
+| 1 | Onboarding step 1 | ☐ "I agree to the Terms of Service (v1.0)" with a link and a 5-line plain summary | Required | `terms` + version |
+| 2 | Onboarding step 1 | **Consent notice** box listing each piece of data and why (provider ID, email, handle, avatar, birth month/year, content, votes, interests, optional work and education history, security logs; to run your account, show your posts, keep Cleed safe), how to withdraw, your rights and how to complain to the Data Protection Board. ☐ "I consent to Cleed using this data for these purposes" | Required (only the data needed to run the account) | `privacy_core` + notice version |
+| 3 | Onboarding step 1 | Date of birth with ☐ "This is my real date of birth" | Required | `age_declaration` |
+| 4 | Onboarding step 2 | ☐ "Learn from what I read to tune my News" (adults only) | Optional, off | `personalisation` |
+| 5 | Onboarding step 2 | ☐ "Show Mature posts (blurred, tap to reveal)" (adults only) | Optional, off | `mature_content` |
+| 6 | Parent consent page | ☐ "I am the parent or lawful guardian of @handle" ☐ "I consent to Cleed processing my child's data as described above", then Rule 10 verification | Both required | `parent_consent` + method |
+| 7 | First post (one-time dialog) | "You own what you post. Posting gives Cleed a licence to show it on Cleed. Don't post others' work without permission, private info about anyone, or anything illegal." Button: **I understand** | Required once | `content_ack` |
+| 8 | Image upload (every image) | Line under the uploader: "Only upload images you have the right to share." Toggle: **AI-generated or AI-edited** (shows a prominent "AI-generated" label on the image) | Toggle required to answer if the image shows a real-looking person | stored on `media` |
+| 9 | Builder verification | "Cleed will read your public profile page once to find the code." Button: **Check now** | Required for that method | `builder_fetch` |
+| 10 | Connect Telegram / Discord | "Notifications will pass through Telegram/Discord, which have their own privacy policies." Button: **Connect** | Required for that channel | `connection_telegram` / `connection_discord` |
+| 11 | Web Push | Cleed's explainer sheet, then the browser's own prompt | Browser decides | `push` per device |
+| 12 | Create community / accept a mod invite | ☐ "I accept the Moderator Agreement (v1.0)" | Required | `moderator_agreement` |
+| 13 | Copyright notice form | Owner details, the work, the infringing URL, proof of ownership, why it isn't fair dealing. ☐ "The information is accurate" ☐ "I'm the owner or authorised to act" ☐ "I'll file a suit and send the court order within 21 days" | All required | `grievances` row |
+| 14 | Grievance form | Name, email, category, URL, description. ☐ "This complaint is accurate to the best of my knowledge" | Required | `grievances` row |
+| 15 | Terms or Privacy materially changed | Blocking dialog on next visit: what changed in 3–5 bullets, link to the full diff. **Accept**, or **Export my data** / **Delete account** | Required to keep posting (reading still works) | new `terms` / `privacy_core` version |
+| 16 | Export data / delete account | Re-sign-in with a linked provider, then the confirm step | Required | `moderation`-style audit row |
+
+**Consent records:** one row per consent with `user_id`, `type`, `version`, `given_at`, `withdrawn_at`, `method`, hashed IP and user agent. Settings › Your data lists every consent with a **Withdraw** button next to each optional one. Withdrawing the required consent means deleting the account, and the page says so plainly.
+
+**Always-visible notices (no checkbox):** the editor footer says "Posts are checked by AI for safety; people make the final call. Learn more". The news reader shows the source, the licence and "AI summaries can be wrong; read the original". The footer says "Essential cookies only".
+
+### All policy pages (18)
+
+Each is a versioned Markdown file in the repo (`/legal/*.md`) with a version, effective date and changelog, rendered at `/legal/:page`, with a "What changed" diff page.
+
+| Page | Key contents |
+| --- | --- |
+| Terms of Service | Eligibility (14+, parental consent under 18, true age); account security; members own content and grant a non-exclusive, royalty-free licence to display it on Cleed; members promise they have the rights to what they post; prohibited content (the IT Rules list, including unlawful AI-generated media); Cleed is an intermediary and doesn't edit posts; right to remove content and close accounts; disclaimers ("as is", free service); limitation of liability; members indemnify Cleed for their own content; third-party services (GitHub, Google, Telegram, etc.); Indian law, Thiruvananthapuram courts; notice before changes; contact |
+| Privacy Notice | The itemised data list, purposes, legal basis (consent or legitimate use), who processes it (Cloudflare, Resend, Telegram if connected), retention periods, rights (access, correct, erase, nominate, grievance), how to withdraw, Data Protection Board complaint route, no sale, no ads, no AI training |
+| Community Guidelines | Global rules, speech policy, Mature rules, self-promo rule, examples of fine vs not fine |
+| Moderation and AI Transparency | What the AI checks, which models, that it never bans, labels and their meaning, the strike ladder, appeals, modlog, the monthly transparency report |
+| AI-generated Content | How members must label AI images and video, what's banned (deepfakes of real people without consent, sexual SGI), how Cleed labels and removes |
+| Teen Safety and Parental Consent | Read-without-account, consent flow, what's off for teens, how parents withdraw or request deletion |
+| Copyright and Takedown | How to send a notice (all Rule 75 details), the 36-hour review and 21-day hold, restoring content if no court order arrives, counter-notices, repeat-infringer policy |
+| Grievance Redressal | Grievance Officer's name, email and postal address; deadlines; how to escalate to the Grievance Appellate Committee within 30 days |
+| Government and Law-enforcement Requests | What Cleed needs to act, what it discloses, and that it publishes counts in the transparency report |
+| Data Retention | What's kept and for how long: content until deleted, deleted accounts wiped after 14 days, security logs 180 days, removed-content records 180 days, consent records for as long as the law requires |
+| Security and Vulnerability Disclosure | `/.well-known/security.txt`, how to report bugs, a promise not to take action against good-faith researchers |
+| Moderator Agreement | What community mods may do, conduct rules, no selling access, Cleed's final say, removal of mods |
+| Brand and Open Source | AGPL-3.0 code licence; the cleed. name and logo are not covered, so forks must rebrand |
+| Disclaimer | Builds and links are members' own; news summaries and AI labels may be wrong; no professional advice |
+| Cookies | Essential session and CSRF cookies only; no trackers |
+| Accessibility Statement | WCAG 2.2 AA target, known gaps, how to report a barrier |
+| Promises | Never sell data, never train AI on member content, export anytime, 90-day shutdown notice |
+| Transparency Report (monthly) | Actions taken, AI flags overturned, takedown and government requests received and acted on |
+
+### Takedown deadlines (IT Rules 2021, as amended from 20 Feb 2026)
+
+| Situation | Deadline | Who handles it |
+| --- | --- | --- |
+| Court order or government notice | **3 hours** | Admin on call |
+| Non-consensual intimate images, nudity, impersonation, deepfake nudity | **2 hours** from the complaint | Admin on call |
+| Complaint asking to remove prohibited content | 36 hours | Admin |
+| Copyright notice (Rule 75) | Review within 36 hours; hold 21 days pending a court order | Admin |
+| Any other grievance | Acknowledge in 24 h, resolve within 7 days | Admin |
+| Information request from authorities | 72 hours | Admin + legal advice |
+| Remind members of rules and consequences | At least every 3 months (in-site banner; email for anyone inactive) | Automated |
+
+**Emergency takedown runbook (because 2–3 hours is tight for one person)**
+
+1. Grievance and legal-order categories ping your phone instantly via Telegram and push, with an escalating repeat every 15 minutes until acknowledged.
+2. A one-tap **Emergency hide** button in the mobile admin queue hides content site-wide immediately; the full review happens after.
+3. A second trusted admin with Zero Trust access covers when you can't (exams, travel, sleep). Keep an on-call calendar.
+4. Log every step with timestamps in `grievances` so you can prove you met the deadline.
+5. If Cleed ever becomes a significant social media intermediary (very large user counts), stricter rules apply; get a lawyer well before that.

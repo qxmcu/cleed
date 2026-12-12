@@ -1,0 +1,282 @@
+<!DOCTYPE html><html lang="en" class="paper"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings — Delete account — cleed.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'ochre': '#C9A24B',
+        'on-ochre': '#161513',
+        'olive': '#7C8455',
+        'on-olive': '#161513',
+        'dusty-blue': '#6E8CA0',
+        'on-dusty-blue': '#161513',
+        'clay': '#C48A7A',
+        'on-clay': '#161513',
+        'light-background': '#EDE6D6',
+        'light-on-background': '#1F1D1A',
+        'light-surface': '#E4DCC9',
+        'light-on-surface': '#1F1D1A',
+        'light-surface-raised': '#D9CFB8',
+        'light-on-surface-raised': '#1F1D1A',
+        'light-on-surface-muted': '#5E574B',
+        'light-border': '#C4B99F',
+        'light-terracotta': '#A6522F',
+        'light-on-terracotta': '#F0EADC',
+        'dark-background': '#161513',
+        'dark-on-background': '#EDE6D6',
+        'dark-surface': '#1F1D1A',
+        'dark-on-surface': '#EDE6D6',
+        'dark-surface-raised': '#2A2723',
+        'dark-on-surface-raised': '#EDE6D6',
+        'dark-on-surface-muted': '#A89F8D',
+        'dark-border': '#3A362F',
+        'dark-terracotta': '#C1663F',
+        'dark-on-terracotta': '#161513',
+      },
+      borderRadius: {
+        'input': '4px',
+        'DEFAULT': '6px',
+        'card': '6px',
+        'button': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        '4': '4px',
+        '8': '8px',
+        '12': '12px',
+        '16': '16px',
+        '24': '24px',
+        '32': '32px',
+        '48': '48px',
+        '64': '64px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'wordmark': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '29px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'wordmark': ['24px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '900' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '21px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '18px', fontWeight: '500' }],
+        'code-md': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,900&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    .paper-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      opacity: 0.05;
+      mix-blend-mode: overlay;
+    }
+  
+    html, body { max-width: 100%; overflow-x: hidden; }
+    img, svg { max-width: 100%; }
+    .cleed-resp-grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-resp-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-shell-3col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-shell-2col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-hide-mobile { display: none; }
+    .cleed-hide-tablet { display: none; }
+    @media (min-width: 768px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-resp-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 72px minmax(0, 1fr); }
+      .cleed-shell-2col { grid-template-columns: 220px minmax(0, 1fr); }
+      .cleed-hide-mobile { display: flex; }
+      .cleed-hide-mobile-block { display: block; }
+    }
+    @media (min-width: 1200px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 240px minmax(0, 640px) 300px; justify-content: space-between; }
+      .cleed-hide-tablet { display: flex; }
+    }
+  
+    /* Part 1: No borders/outlines on interactive elements; quiet tonal states */
+    button, input, select, textarea, [role="tab"], [role="switch"], [role="button"], .btn-tonal {
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    html.dark .btn-tonal, html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #2A2723;
+      color: #EDE6D6;
+    }
+    html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #1F1D1A;
+    }
+    html.dark .btn-tonal:hover { background-color: #34302B; }
+    html.dark .btn-tonal:active { background-color: #3D3832; }
+    html.dark .selected-cream, html.dark [aria-selected="true"], html.dark [aria-pressed="true"] {
+      background-color: rgba(237, 230, 214, 0.12) !important;
+      color: #EDE6D6 !important;
+      font-weight: 600 !important;
+    }
+    html.dark [role="switch"] { background-color: #3D3832 !important; }
+    html.dark [role="switch"][aria-checked="true"] { background-color: #EDE6D6 !important; }
+    html.dark [aria-label*="Upvote"] svg { fill: #EDE6D6; }
+
+    html.paper body { background-color: #EDE6D6 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal { background-color: #E4DCC9 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal:hover { background-color: #DCD2BC !important; }
+    html.paper .btn-tonal:active { background-color: #D1C6AD !important; }
+    html.paper input:not([type="checkbox"]):not([type="radio"]), html.paper select, html.paper textarea {
+      background-color: #E4DCC9 !important;
+      color: #1F1D1A !important;
+    }
+    html.paper .selected-ink, html.paper [aria-selected="true"], html.paper [aria-pressed="true"] {
+      background-color: rgba(31, 29, 26, 0.08) !important;
+      color: #1F1D1A !important;
+      font-weight: 600 !important;
+    }
+    html.paper [role="switch"] { background-color: #D1C6AD !important; }
+    html.paper [role="switch"][aria-checked="true"] { background-color: #1F1D1A !important; }
+    html.paper [aria-label*="Upvote"] svg { fill: #1F1D1A; }
+  
+    /* Paper Theme Global Overrides */
+    html.paper, html.paper body { background-color: #EDE6D6 !important; color: #1F1D1A !important; }
+    html.paper .sheet-container { background-color: #EDE6D6 !important; }
+    @media (min-width: 768px) { html.paper .sheet-container { background-color: #E4DCC9 !important; } }
+    html.paper .text-ochre { color: #7A5B14 !important; }
+    html.paper .selected-cream, html.paper .selected-ink, html.paper [aria-selected="true"], html.paper [aria-pressed="true"] {
+      background-color: rgba(31, 29, 26, 0.08) !important;
+      color: #1F1D1A !important;
+      font-weight: 600 !important;
+    }
+    html.paper .bg-light-terracotta { background-color: #A6522F !important; color: #F0EADC !important; }
+    html.paper .timeline-rail { border-left: 1px solid rgba(31, 29, 26, 0.25) !important; }
+  </style>
+<style id="cleed-paper-contrast-fix">
+html.paper .bg-light-terracotta, html.paper .bg-light-terracotta * { color: #F5F0E6 !important; }
+html.paper [class*="4F6E82"] { color: #3D5B6E !important; }
+</style>
+</head>
+<body class="min-h-[884px] bg-light-background text-light-on-background font-body antialiased selection:bg-light-terracotta selection:text-light-on-terracotta" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Subtle 5% risograph paper grain -->
+  <svg class="paper-grain w-full h-full" aria-hidden="true">
+    <filter id="cleed-paper-grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch"></feTurbulence>
+      <feColorMatrix type="saturate" values="0"></feColorMatrix>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#cleed-paper-grain)"></rect>
+  </svg>
+
+  <div class="w-full max-w-[640px] mx-auto min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-40 h-64 bg-light-background border-b border-light-border px-16 flex items-center gap-8">
+      <a href="#settings" aria-label="Back to settings" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] -ml-8 text-light-on-surface">
+        <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg>
+      </a>
+      <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-[#9A5A4A]">Delete account</h1>
+    </header>
+
+    <main class="px-16 py-24 flex flex-col gap-24 pb-32">
+
+      <!-- What Gets Deleted vs Kept -->
+      <div class="flex flex-col gap-12">
+        <section class="bg-light-surface border border-light-border rounded-card p-16 flex flex-col gap-8">
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-[#9A5A4A]">What gets deleted</h2>
+          <ul class="flex flex-col gap-4 pl-16 list-disc text-body-md text-light-on-surface">
+            <li>Your profile, bio, and handle (@asha_builds)</li>
+            <li>Unpublished drafts and saved bookmarks</li>
+            <li>Linked sign-in methods and active sessions</li>
+          </ul>
+        </section>
+
+        <section class="bg-light-surface border border-light-border rounded-card p-16 flex flex-col gap-8">
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">What gets kept</h2>
+          <ul class="flex flex-col gap-4 pl-16 list-disc text-body-md text-light-on-surface-muted">
+            <li>Public replies and feedback, shown as “deleted builder”</li>
+            <li>Moderation and safety audit logs required by law</li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- Export My Data First -->
+      <button type="button" class="w-full min-h-[44px] px-16 py-8 rounded-button bg-light-surface - text-light-on-surface hover:">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Export my data first</span>
+      </button>
+
+      <!-- Confirm Input -->
+      <div class="flex flex-col gap-8">
+        <label for="confirm-handle" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">
+          Type @asha_builds to confirm
+        </label>
+        <input id="confirm-handle" type="text" placeholder="@asha_builds" class="w-full min-h-[44px] px-12 py-8 rounded-input bg-light-surface - text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus: focus:">
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">
+          You have 14 days to change your mind
+        </p>
+      </div>
+
+      <!-- Clay Danger Button -->
+      <button type="button" class="w-full min-h-[48px] px-24 py-12 rounded-button bg-clay text-on-clay hover:opacity-90">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Delete my account</span>
+      </button>
+
+    </main>
+  </div>
+
+  <footer class="cleed-theme-footer w-full border-t border-light-border mt-24 py-16 px-16 md:px-32">
+    <div class="w-full max-w-[1200px] mx-auto flex flex-wrap items-center justify-between gap-12">
+      <div class="flex items-center gap-12">
+        <span data-design-text-token="wordmark" class="font-wordmark text-wordmark text-light-on-background">cleed.</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Build in the open, together</span>
+      </div>
+      <div class="inline-flex items-center gap-4 p-4 rounded-button bg-light-surface" role="group" aria-label="Theme">
+        <button type="button" data-theme-choice="dark" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Dark</button>
+        <button type="button" data-theme-choice="paper" class="selected-ink min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Paper</button>
+        <button type="button" data-theme-choice="system" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">System</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="cleed-avatar-menu" hidden class="fixed top-64 right-16 z-50 w-[220px] rounded-card bg-light-surface-raised p-12 flex flex-col gap-8">
+    <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-muted px-8">Theme</span>
+    <div class="flex items-center gap-4" role="group" aria-label="Avatar menu theme">
+      <button type="button" data-theme-choice="dark" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Dark</button>
+      <button type="button" data-theme-choice="paper" class="selected-ink flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Paper</button>
+      <button type="button" data-theme-choice="system" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">System</button>
+    </div>
+  </div>
+
+
+</body></html>

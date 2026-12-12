@@ -1,0 +1,390 @@
+<!DOCTYPE html><html lang="en" class="paper"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Step 3: Your builds — cleed.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'ochre': '#C9A24B',
+        'on-ochre': '#161513',
+        'olive': '#7C8455',
+        'on-olive': '#161513',
+        'dusty-blue': '#6E8CA0',
+        'on-dusty-blue': '#161513',
+        'clay': '#C48A7A',
+        'on-clay': '#161513',
+        'light-background': '#EDE6D6',
+        'light-on-background': '#1F1D1A',
+        'light-surface': '#E4DCC9',
+        'light-on-surface': '#1F1D1A',
+        'light-surface-raised': '#D9CFB8',
+        'light-on-surface-raised': '#1F1D1A',
+        'light-on-surface-muted': '#5E574B',
+        'light-border': '#C4B99F',
+        'light-terracotta': '#A6522F',
+        'light-on-terracotta': '#F0EADC',
+        'dark-background': '#161513',
+        'dark-on-background': '#EDE6D6',
+        'dark-surface': '#1F1D1A',
+        'dark-on-surface': '#EDE6D6',
+        'dark-surface-raised': '#2A2723',
+        'dark-on-surface-raised': '#EDE6D6',
+        'dark-on-surface-muted': '#A89F8D',
+        'dark-border': '#3A362F',
+        'dark-terracotta': '#C1663F',
+        'dark-on-terracotta': '#161513',
+      },
+      borderRadius: {
+        'input': '4px',
+        'DEFAULT': '6px',
+        'card': '6px',
+        'button': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        '4': '4px',
+        '8': '8px',
+        '12': '12px',
+        '16': '16px',
+        '24': '24px',
+        '32': '32px',
+        '48': '48px',
+        '64': '64px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'wordmark': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '29px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'wordmark': ['24px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '900' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '21px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '18px', fontWeight: '500' }],
+        'code-md': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,900&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    .paper-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      opacity: 0.05;
+      mix-blend-mode: overlay;
+    }
+  
+    html, body { max-width: 100%; overflow-x: hidden; }
+    img, svg { max-width: 100%; }
+    .cleed-resp-grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-resp-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-shell-3col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-shell-2col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-hide-mobile { display: none; }
+    .cleed-hide-tablet { display: none; }
+    @media (min-width: 768px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-resp-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 72px minmax(0, 1fr); }
+      .cleed-shell-2col { grid-template-columns: 220px minmax(0, 1fr); }
+      .cleed-hide-mobile { display: flex; }
+      .cleed-hide-mobile-block { display: block; }
+    }
+    @media (min-width: 1200px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 240px minmax(0, 640px) 300px; justify-content: space-between; }
+      .cleed-hide-tablet { display: flex; }
+    }
+  
+    /* Part 1: No borders/outlines on interactive elements; quiet tonal states */
+    button, input, select, textarea, [role="tab"], [role="switch"], [role="button"], .btn-tonal {
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    html.dark .btn-tonal, html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #2A2723;
+      color: #EDE6D6;
+    }
+    html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #1F1D1A;
+    }
+    html.dark .btn-tonal:hover { background-color: #34302B; }
+    html.dark .btn-tonal:active { background-color: #3D3832; }
+    html.dark .selected-cream, html.dark [aria-selected="true"], html.dark [aria-pressed="true"] {
+      background-color: rgba(237, 230, 214, 0.12) !important;
+      color: #EDE6D6 !important;
+      font-weight: 600 !important;
+    }
+    html.dark [role="switch"] { background-color: #3D3832 !important; }
+    html.dark [role="switch"][aria-checked="true"] { background-color: #EDE6D6 !important; }
+    html.dark [aria-label*="Upvote"] svg { fill: #EDE6D6; }
+
+    html.paper body { background-color: #EDE6D6 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal { background-color: #E4DCC9 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal:hover { background-color: #DCD2BC !important; }
+    html.paper .btn-tonal:active { background-color: #D1C6AD !important; }
+    html.paper input:not([type="checkbox"]):not([type="radio"]), html.paper select, html.paper textarea {
+      background-color: #E4DCC9 !important;
+      color: #1F1D1A !important;
+    }
+    html.paper .selected-ink, html.paper [aria-selected="true"], html.paper [aria-pressed="true"] {
+      background-color: rgba(31, 29, 26, 0.08) !important;
+      color: #1F1D1A !important;
+      font-weight: 600 !important;
+    }
+    html.paper [role="switch"] { background-color: #D1C6AD !important; }
+    html.paper [role="switch"][aria-checked="true"] { background-color: #1F1D1A !important; }
+    html.paper [aria-label*="Upvote"] svg { fill: #1F1D1A; }
+  
+    /* Paper Theme Global Overrides */
+    html.paper, html.paper body { background-color: #EDE6D6 !important; color: #1F1D1A !important; }
+    html.paper .sheet-container { background-color: #EDE6D6 !important; }
+    @media (min-width: 768px) { html.paper .sheet-container { background-color: #E4DCC9 !important; } }
+    html.paper .text-ochre { color: #7A5B14 !important; }
+    html.paper .selected-cream, html.paper .selected-ink, html.paper [aria-selected="true"], html.paper [aria-pressed="true"] {
+      background-color: rgba(31, 29, 26, 0.08) !important;
+      color: #1F1D1A !important;
+      font-weight: 600 !important;
+    }
+    html.paper .bg-light-terracotta { background-color: #A6522F !important; color: #F0EADC !important; }
+    html.paper .timeline-rail { border-left: 1px solid rgba(31, 29, 26, 0.25) !important; }
+  </style>
+<style id="cleed-paper-contrast-fix">
+html.paper .bg-light-terracotta, html.paper .bg-light-terracotta * { color: #F5F0E6 !important; }
+html.paper [class*="4F6E82"] { color: #3D5B6E !important; }
+</style>
+</head>
+<body class="min-h-[884px] bg-light-background text-light-on-background font-body antialiased selection:bg-light-terracotta selection:text-light-on-terracotta" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Subtle 5% risograph paper grain -->
+  <svg class="paper-grain w-full h-full" aria-hidden="true">
+    <filter id="cleed-paper-grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch"></feTurbulence>
+      <feColorMatrix type="saturate" values="0"></feColorMatrix>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#cleed-paper-grain)"></rect>
+  </svg>
+
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Progress Header -->
+    <header class="sticky top-0 z-40 bg-light-background border-b border-light-border">
+      <div class="px-16 h-14 flex items-center justify-between gap-12">
+        <a href="#back" aria-label="Back" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] -ml-12 rounded-button text-light-on-surface hover:bg-light-surface-raised focus-visible: focus-visible: focus-visible: focus-visible:-2">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5M12 19l-7-7 7-7"></path>
+          </svg>
+        </a>
+        <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-muted tabular-nums">Step 3 of 5</span>
+        <span class="w-[44px]" aria-hidden="true"></span>
+      </div>
+      <!-- Thin progress bar (3/5) -->
+      <div class="w-full h-1 bg-light-surface-raised" role="progressbar" aria-valuenow="3" aria-valuemin="1" aria-valuemax="5" aria-label="Step 3 of 5">
+        <div class="w-3/5 h-full bg-light-terracotta"></div>
+      </div>
+    </header>
+
+    <!-- Main Repos Content -->
+    <main class="flex-1 px-16 py-24 pb-32 flex flex-col gap-24">
+      <div class="flex flex-col gap-8">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-background">Your builds</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-muted">We found 6 public repos on GitHub</p>
+      </div>
+
+      <!-- 6 Repo Rows -->
+      <div class="flex flex-col gap-12">
+        <!-- Repo 1 (ticked) -->
+        <div class="repo-row p-16 rounded-card bg-light-surface border border-dark-terracotta flex items-start gap-12">
+          <input type="checkbox" checked class="repo-check mt-1 w-5 h-5 rounded-input bg-light-background - text-light-terracotta focus: focus:-0">
+          <div class="flex-1 min-w-0 flex flex-col gap-8">
+            <div class="flex items-start justify-between gap-8">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">monsoon-alerts-cli</span>
+              <a href="#edit-1" class="edit-link font-label text-label-md text-[#4F6E82] hover:underline shrink-0" data-design-text-token="label-md">Edit details</a>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Rain warnings for Kerala districts in your terminal.</p>
+            <div class="flex items-center gap-8">
+              <span class="px-8 py-4 rounded-full bg-light-surface-raised - font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Rust</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">★ 48</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Repo 2 (ticked) -->
+        <div class="repo-row p-16 rounded-card bg-light-surface border border-dark-terracotta flex items-start gap-12">
+          <input type="checkbox" checked class="repo-check mt-1 w-5 h-5 rounded-input bg-light-background - text-light-terracotta focus: focus:-0">
+          <div class="flex-1 min-w-0 flex flex-col gap-8">
+            <div class="flex items-start justify-between gap-8">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">kochi-gtfs-parser</span>
+              <a href="#edit-2" class="edit-link font-label text-label-md text-[#4F6E82] hover:underline shrink-0" data-design-text-token="label-md">Edit details</a>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Offline route lookup for private buses in Ernakulam.</p>
+            <div class="flex items-center gap-8">
+              <span class="px-8 py-4 rounded-full bg-light-surface-raised - font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Go</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">★ 27</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Repo 3 (ticked) -->
+        <div class="repo-row p-16 rounded-card bg-light-surface border border-dark-terracotta flex items-start gap-12">
+          <input type="checkbox" checked class="repo-check mt-1 w-5 h-5 rounded-input bg-light-background - text-light-terracotta focus: focus:-0">
+          <div class="flex-1 min-w-0 flex flex-col gap-8">
+            <div class="flex items-start justify-between gap-8">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">tide-table-zine</span>
+              <a href="#edit-3" class="edit-link font-label text-label-md text-[#4F6E82] hover:underline shrink-0" data-design-text-token="label-md">Edit details</a>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Printable A5 coastal tide booklets from NOAA data.</p>
+            <div class="flex items-center gap-8">
+              <span class="px-8 py-4 rounded-full bg-light-surface-raised - font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Python</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">★ 19</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Repo 4 (unticked) -->
+        <div class="repo-row p-16 rounded-card bg-light-surface border border-light-border flex items-start gap-12">
+          <input type="checkbox" class="repo-check mt-1 w-5 h-5 rounded-input bg-light-background - text-light-terracotta focus: focus:-0">
+          <div class="flex-1 min-w-0 flex flex-col gap-8">
+            <div class="flex items-start justify-between gap-8">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">malayalam-syllable-fsm</span>
+              <a href="#edit-4" class="edit-link font-label text-label-md text-[#4F6E82] hover:underline shrink-0" data-design-text-token="label-md" hidden>Edit details</a>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Deterministic phonetic state machine for Indic input.</p>
+            <div class="flex items-center gap-8">
+              <span class="px-8 py-4 rounded-full bg-light-surface-raised - font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Rust</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">★ 14</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Repo 5 (unticked) -->
+        <div class="repo-row p-16 rounded-card bg-light-surface border border-light-border flex items-start gap-12">
+          <input type="checkbox" class="repo-check mt-1 w-5 h-5 rounded-input bg-light-background - text-light-terracotta focus: focus:-0">
+          <div class="flex-1 min-w-0 flex flex-col gap-8">
+            <div class="flex items-start justify-between gap-8">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">hostel-mess-split</span>
+              <a href="#edit-5" class="edit-link font-label text-label-md text-[#4F6E82] hover:underline shrink-0" data-design-text-token="label-md" hidden>Edit details</a>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Shared meal ledger and UPI settle-up calculator.</p>
+            <div class="flex items-center gap-8">
+              <span class="px-8 py-4 rounded-full bg-light-surface-raised - font-label text-label-md text-light-on-surface" data-design-text-token="label-md">TypeScript</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">★ 8</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Repo 6 (unticked) -->
+        <div class="repo-row p-16 rounded-card bg-light-surface border border-light-border flex items-start gap-12">
+          <input type="checkbox" class="repo-check mt-1 w-5 h-5 rounded-input bg-light-background - text-light-terracotta focus: focus:-0">
+          <div class="flex-1 min-w-0 flex flex-col gap-8">
+            <div class="flex items-start justify-between gap-8">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">dotfiles-nvim</span>
+              <a href="#edit-6" class="edit-link font-label text-label-md text-[#4F6E82] hover:underline shrink-0" data-design-text-token="label-md" hidden>Edit details</a>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Minimal Lua config for low-RAM student laptops.</p>
+            <div class="flex items-center gap-8">
+              <span class="px-8 py-4 rounded-full bg-light-surface-raised - font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Lua</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">★ 5</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alternative verification link -->
+      <div class="pt-8">
+        <a href="#verify-builder" class="font-body text-body-md text-[#4F6E82] hover:underline" data-design-text-token="body-md">
+          Not a developer? Verify as a Builder another way
+        </a>
+      </div>
+    </main>
+
+    <!-- Pinned Bottom CTA -->
+    <footer class="sticky bottom-0 z-40 px-16 py-12 bg-light-background border-t border-light-border">
+      <button id="import-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center min-h-[44px] px-16 py-8 rounded-button bg-light-terracotta text-light-on-terracotta hover:opacity-90 focus-visible: focus-visible: focus-visible: focus-visible:-2 transition-colors duration-state-change ease-state-change">
+        <span id="import-label" data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums">Import 3 builds</span>
+      </button>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var checks = document.querySelectorAll('.repo-check');
+      var label = document.getElementById('import-label');
+      checks.forEach(function (chk) {
+        chk.addEventListener('change', function () {
+          var row = chk.closest('.repo-row');
+          var edit = row.querySelector('.edit-link');
+          if (chk.checked) {
+            row.classList.remove('border-light-border');
+            row.classList.add('border-dark-terracotta');
+            edit.hidden = false;
+          } else {
+            row.classList.add('border-light-border');
+            row.classList.remove('border-dark-terracotta');
+            edit.hidden = true;
+          }
+          var count = document.querySelectorAll('.repo-check:checked').length;
+          label.textContent = count === 1 ? 'Import 1 build' : 'Import ' + count + ' builds';
+        });
+      });
+    })();
+  </script>
+
+  <footer class="cleed-theme-footer w-full border-t border-light-border mt-24 py-16 px-16 md:px-32">
+    <div class="w-full max-w-[1200px] mx-auto flex flex-wrap items-center justify-between gap-12">
+      <div class="flex items-center gap-12">
+        <span data-design-text-token="wordmark" class="font-wordmark text-wordmark text-light-on-background">cleed.</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Build in the open, together</span>
+      </div>
+      <div class="inline-flex items-center gap-4 p-4 rounded-button bg-light-surface" role="group" aria-label="Theme">
+        <button type="button" data-theme-choice="dark" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Dark</button>
+        <button type="button" data-theme-choice="paper" class="selected-ink min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Paper</button>
+        <button type="button" data-theme-choice="system" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">System</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="cleed-avatar-menu" hidden class="fixed top-64 right-16 z-50 w-[220px] rounded-card bg-light-surface-raised p-12 flex flex-col gap-8">
+    <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-muted px-8">Theme</span>
+    <div class="flex items-center gap-4" role="group" aria-label="Avatar menu theme">
+      <button type="button" data-theme-choice="dark" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Dark</button>
+      <button type="button" data-theme-choice="paper" class="selected-ink flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Paper</button>
+      <button type="button" data-theme-choice="system" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">System</button>
+    </div>
+  </div>
+
+
+</body></html>

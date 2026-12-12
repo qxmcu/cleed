@@ -1,0 +1,564 @@
+<!DOCTYPE html><html lang="en" class="paper"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Discussions — cleed.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'ochre': '#C9A24B',
+        'on-ochre': '#161513',
+        'olive': '#7C8455',
+        'on-olive': '#161513',
+        'dusty-blue': '#6E8CA0',
+        'on-dusty-blue': '#161513',
+        'clay': '#C48A7A',
+        'on-clay': '#161513',
+        'light-background': '#EDE6D6',
+        'light-on-background': '#1F1D1A',
+        'light-surface': '#E4DCC9',
+        'light-on-surface': '#1F1D1A',
+        'light-surface-raised': '#D9CFB8',
+        'light-on-surface-raised': '#1F1D1A',
+        'light-on-surface-muted': '#5E574B',
+        'light-border': '#C4B99F',
+        'light-terracotta': '#A6522F',
+        'light-on-terracotta': '#F0EADC',
+        'dark-background': '#161513',
+        'dark-on-background': '#EDE6D6',
+        'dark-surface': '#1F1D1A',
+        'dark-on-surface': '#EDE6D6',
+        'dark-surface-raised': '#2A2723',
+        'dark-on-surface-raised': '#EDE6D6',
+        'dark-on-surface-muted': '#A89F8D',
+        'dark-border': '#3A362F',
+        'dark-terracotta': '#C1663F',
+        'dark-on-terracotta': '#161513',
+      },
+      borderRadius: {
+        'input': '4px',
+        'DEFAULT': '6px',
+        'card': '6px',
+        'button': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        '4': '4px',
+        '8': '8px',
+        '12': '12px',
+        '16': '16px',
+        '24': '24px',
+        '32': '32px',
+        '48': '48px',
+        '64': '64px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'wordmark': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '29px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'wordmark': ['24px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '900' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '21px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '18px', fontWeight: '500' }],
+        'code-md': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,900&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    .paper-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      opacity: 0.05;
+      mix-blend-mode: overlay;
+    }
+  
+    html, body { max-width: 100%; overflow-x: hidden; }
+    img, svg { max-width: 100%; }
+    .cleed-resp-grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-resp-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-shell-3col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-shell-2col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-hide-mobile { display: none; }
+    .cleed-hide-tablet { display: none; }
+    @media (min-width: 768px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-resp-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 72px minmax(0, 1fr); }
+      .cleed-shell-2col { grid-template-columns: 220px minmax(0, 1fr); }
+      .cleed-hide-mobile { display: flex; }
+      .cleed-hide-mobile-block { display: block; }
+    }
+    @media (min-width: 1200px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 240px minmax(0, 640px) 300px; justify-content: space-between; }
+      .cleed-hide-tablet { display: flex; }
+    }
+  
+    /* Part 1: No borders/outlines on interactive elements; quiet tonal states */
+    button, input, select, textarea, [role="tab"], [role="switch"], [role="button"], .btn-tonal {
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    html.dark .btn-tonal, html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #2A2723;
+      color: #EDE6D6;
+    }
+    html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #1F1D1A;
+    }
+    html.dark .btn-tonal:hover { background-color: #34302B; }
+    html.dark .btn-tonal:active { background-color: #3D3832; }
+    html.dark .selected-cream, html.dark [aria-selected="true"], html.dark [aria-pressed="true"] {
+      background-color: rgba(237, 230, 214, 0.12) !important;
+      color: #EDE6D6 !important;
+      font-weight: 600 !important;
+    }
+    html.dark [role="switch"] { background-color: #3D3832 !important; }
+    html.dark [role="switch"][aria-checked="true"] { background-color: #EDE6D6 !important; }
+    html.dark [aria-label*="Upvote"] svg { fill: #EDE6D6; }
+
+    html.paper body { background-color: #EDE6D6 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal { background-color: #E4DCC9 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal:hover { background-color: #DCD2BC !important; }
+    html.paper .btn-tonal:active { background-color: #D1C6AD !important; }
+    html.paper input:not([type="checkbox"]):not([type="radio"]), html.paper select, html.paper textarea {
+      background-color: #E4DCC9 !important;
+      color: #1F1D1A !important;
+    }
+    html.paper .selected-ink, html.paper [aria-selected="true"], html.paper [aria-pressed="true"] {
+      background-color: rgba(31, 29, 26, 0.08) !important;
+      color: #1F1D1A !important;
+      font-weight: 600 !important;
+    }
+    html.paper [role="switch"] { background-color: #D1C6AD !important; }
+    html.paper [role="switch"][aria-checked="true"] { background-color: #1F1D1A !important; }
+    html.paper [aria-label*="Upvote"] svg { fill: #1F1D1A; }
+  
+    /* Paper Theme Global Overrides */
+    html.paper, html.paper body { background-color: #EDE6D6 !important; color: #1F1D1A !important; }
+    html.paper .sheet-container { background-color: #EDE6D6 !important; }
+    @media (min-width: 768px) { html.paper .sheet-container { background-color: #E4DCC9 !important; } }
+    html.paper .text-ochre { color: #7A5B14 !important; }
+    html.paper .selected-cream, html.paper .selected-ink, html.paper [aria-selected="true"], html.paper [aria-pressed="true"] {
+      background-color: rgba(31, 29, 26, 0.08) !important;
+      color: #1F1D1A !important;
+      font-weight: 600 !important;
+    }
+    html.paper .bg-light-terracotta { background-color: #A6522F !important; color: #F0EADC !important; }
+    html.paper .timeline-rail { border-left: 1px solid rgba(31, 29, 26, 0.25) !important; }
+  </style>
+<style id="cleed-paper-contrast-fix">
+html.paper .bg-light-terracotta, html.paper .bg-light-terracotta * { color: #F5F0E6 !important; }
+html.paper [class*="4F6E82"] { color: #3D5B6E !important; }
+</style>
+</head>
+<body class="min-h-[1024px] bg-light-background text-light-on-background font-body antialiased selection:bg-light-terracotta selection:text-light-on-terracotta" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Subtle 5% risograph paper grain -->
+  <svg class="paper-grain w-full h-full" aria-hidden="true">
+    <filter id="cleed-paper-grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch"></feTurbulence>
+      <feColorMatrix type="saturate" values="0"></feColorMatrix>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#cleed-paper-grain)"></rect>
+  </svg>
+
+  <!-- Top Bar: 64 px tall -->
+  <header class="sticky top-0 z-40 h-64 bg-light-background border-b border-light-border">
+    <div class="max-w-full max-w-[1440px] mx-auto h-full px-32 flex items-center justify-between gap-24">
+      <div class="shrink-0 flex items-center">
+        <a href="#home" class="inline-flex items-center min-h-[44px] focus-visible: focus-visible: focus-visible: focus-visible:-2 rounded-button">
+          <span data-design-text-token="wordmark" class="font-wordmark text-wordmark text-light-on-background tracking-tight">cleed.</span>
+        </a>
+      </div>
+
+      <div class="hidden md:flex flex-1 max-w-[640px]">
+        <label class="relative flex items-center w-full">
+          <span class="sr-only font-label text-label-md" data-design-text-token="label-md">Search builds, devlogs, builders</span>
+          <span aria-hidden="true" class="absolute left-12 text-light-on-surface-muted pointer-events-none">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="M21 21l-4.35-4.35"></path>
+            </svg>
+          </span>
+          <input type="search" placeholder="Search builds, devlogs, builders..." class="w-full min-h-[44px] pl-32 pr-12 py-8 rounded-input bg-light-surface - text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus: focus: focus-visible: focus-visible: focus-visible: focus-visible:-2">
+        </label>
+      </div>
+
+      <div class="shrink-0 flex items-center justify-end gap-12">
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-8 min-h-[44px] px-16 py-8 rounded-button bg-light-terracotta text-light-on-terracotta hover:opacity-90">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">New</span>
+        </button>
+
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications, 3 unread" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button bg-transparent text-light-on-surface hover:bg-light-surface-raised">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span aria-hidden="true" class="absolute top-4 right-4 inline-flex items-center justify-center min-w-[20px] h-5 px-4 rounded-full bg-light-terracotta text-light-on-terracotta tabular-nums">
+            <span data-design-text-token="label-md" class="font-label text-label-md">3</span>
+          </span>
+        </button>
+
+        <a href="#profile" aria-label="Your profile" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCRfbYbi9u38Q_3M3-10ApYFhSNg7bf_7rWt4r7aCk5-TFzhVzp2wcvNc-KIciYGOJw2j00_pSQbmYkR-jGzawJfg43-K1GxUrgJnFH5qLK-bnBN8i-ySc7KyZMMndoKUKU2hv1xDTr_Jg8J1tyVKtLZSXQkLuf5nglgqXFjCgiLMna0YaS-yV9Av6gZrwp72tlZRfZpm77Fqs73FIS13YvKHByqopfI0XRFeC8lo21PSjnotBByBLxBMKz" alt="Signed-in builder avatar" class="w-9 h-9 rounded-full object-cover border border-light-border">
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Editorial Layout -->
+  <div class="max-w-full max-w-[1440px] mx-auto px-32 py-24 cleed-shell-3col gap-24 items-start">
+
+    <!-- Left Navigation Rail -->
+    <aside class="cleed-hide-mobile min-h-[1024px] sticky top-64 pt-8 flex-col gap-24" aria-label="Primary navigation" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <nav class="flex flex-col gap-4">
+        <a href="#home" aria-current="page" class="flex items-center gap-12 min-h-[44px] px-12 py-8 rounded-button bg-light-surface-raised text-light-on-surface -">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+          </svg>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Home</span>
+        </a>
+        <a href="#news" class="flex items-center gap-12 min-h-[44px] px-12 py-8 rounded-button text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface">
+          <svg class="w-5 h-5 shrink-0 text-[#4F6E82]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path>
+          </svg>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">News</span>
+        </a>
+        <a href="#communities" class="flex items-center gap-12 min-h-[44px] px-12 py-8 rounded-button text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+          </svg>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Communities</span>
+        </a>
+        <a href="#ship-friday" class="flex items-center justify-between min-h-[44px] px-12 py-8 rounded-button text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface">
+          <span class="flex items-center gap-12">
+            <svg class="w-5 h-5 shrink-0 text-light-terracotta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path>
+              <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path>
+            </svg>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Ship Friday</span>
+          </span>
+          <span class="w-2 h-2 rounded-full bg-light-terracotta" aria-hidden="true"></span>
+        </a>
+        <a href="#bookmarks" class="flex items-center gap-12 min-h-[44px] px-12 py-8 rounded-button text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path>
+          </svg>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Bookmarks</span>
+        </a>
+      </nav>
+
+      <div class="border-t border-light-border pt-16 flex flex-col gap-8">
+        <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-muted px-12">Your communities</h2>
+        <ul class="flex flex-col gap-4">
+          <li>
+            <a href="#kerala-builders" class="flex items-center justify-between min-h-[44px] px-12 py-8 rounded-button text-light-on-surface hover:bg-light-surface">
+              <span class="flex items-center gap-8">
+                <span class="w-2.5 h-2.5 rounded-full bg-olive" aria-hidden="true"></span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">Kerala Builders</span>
+              </span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">1.4k</span>
+            </a>
+          </li>
+          <li>
+            <a href="#cli-systems" class="flex items-center justify-between min-h-[44px] px-12 py-8 rounded-button text-light-on-surface hover:bg-light-surface">
+              <span class="flex items-center gap-8">
+                <span class="w-2.5 h-2.5 rounded-full bg-light-terracotta" aria-hidden="true"></span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">CLI &amp; Systems</span>
+              </span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">890</span>
+            </a>
+          </li>
+          <li>
+            <a href="#indic-type" class="flex items-center justify-between min-h-[44px] px-12 py-8 rounded-button text-light-on-surface hover:bg-light-surface">
+              <span class="flex items-center gap-8">
+                <span class="w-2.5 h-2.5 rounded-full bg-ochre" aria-hidden="true"></span>
+                <span data-design-text-token="body-md" class="font-body text-body-md">Indic Type &amp; Tools</span>
+              </span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">620</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- Centre Column: Discussions Tab Active -->
+    <main class="flex flex-col gap-16 min-w-0">
+      <!-- Feed Tabs with Discussions active -->
+      <div class="border-b border-light-border flex items-center gap-4 overflow-x-auto" role="tablist" aria-label="Feed views">
+        <button type="button" role="tab" aria-selected="false" class="min-h-[44px] px-12 py-8 -2 text-light-on-surface-muted hover:text-light-on-surface">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">For you</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="min-h-[44px] px-12 py-8 -2 text-light-on-surface-muted hover:text-light-on-surface">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Following</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="min-h-[44px] px-12 py-8 -2 text-light-on-surface-muted hover:text-light-on-surface">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Latest</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="min-h-[44px] px-12 py-8 -2 text-light-on-surface-muted hover:text-light-on-surface">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Top</span>
+        </button>
+        <button type="button" role="tab" aria-selected="true" class="min-h-[44px] px-12 py-8 -2 -terracotta text-light-on-surface">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Discussions</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="min-h-[44px] px-12 py-8 -2 text-light-on-surface-muted hover:text-light-on-surface">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Ship Friday</span>
+        </button>
+      </div>
+
+      <!-- Top Action Bar for Discussions -->
+      <div class="flex items-center justify-between gap-16">
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-background">Open discussions</h1>
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-8 min-h-[44px] px-16 py-8 rounded-button bg-light-terracotta text-light-on-terracotta hover:opacity-90 focus-visible: focus-visible: focus-visible: focus-visible:-2">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Start a discussion</span>
+        </button>
+      </div>
+
+      <!-- Discussion Rows -->
+      <div class="rounded-card bg-light-surface border border-light-border divide-y divide-light-border">
+
+        <!-- Pinned Row with Top answer marker -->
+        <article class="p-16 flex flex-col gap-12 bg-light-surface-raised">
+          <div class="flex items-center justify-between gap-8">
+            <div class="flex items-center gap-8">
+              <span class="px-8 py-4 rounded-full bg-olive text-on-olive font-label text-label-md" data-design-text-token="label-md">Top answer</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Pinned · Nikhil P. · 4h ago</span>
+            </div>
+            <span class="px-12 py-4 rounded-full bg-ochre/20 font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Discussion</span>
+          </div>
+
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">
+            <a href="#disc-1" class="hover:text-[#4F6E82]">How do you get your first 10 users as a student?</a>
+          </h2>
+
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-muted line-clamp-2">
+            I built a mess-menu tracker for our hostel in Trichy. Friends say it is useful, yet nobody opens it twice. Curious how other student builders got past polite feedback.
+          </p>
+
+          <div class="flex items-center justify-between gap-12 pt-4">
+            <div class="flex items-center gap-12">
+              <div class="flex -space-x-2" aria-label="Recent repliers">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCCLeSEb74UfclN6_aHZVjyhVhspAhU6XyVesh633OJmfpuqn_AzrxrElL861HdYzC-ink8tcVw6ACxorhLqQN1wWZ7ejixxeWN7dopGvAbv835OZQ4FRA7I0zrflNMx5cDJVVjphWA_SRrPf8lRmNU4g5CiUcS3PZNPrRSO45Ab2AprYvB-hGJYAPFRyURtr-erNbMH1i3DDqaPxC_1HOmU3D2ky5aeVwVU3tHfuxy6PYKNz31" alt="Asha R." class="w-6 h-6 rounded-full object-cover border border-dark-surface">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBnfEaq1t5m56GnGqBhUFrq_0FPX66JCbHlrYiItuMcTRdmpP_yJf6QoC4DJKHU74Rtv3py5J1D3eU1st3HzkAGGAYjcf6DbmOc8dBaRc2Iu0VhhQzzN-Pu6mgTxICVV4iUMR0RUtqvJV8oIUwiZMh-WvVN1KTlqJnJJOmvKvjzpo3xHV1LVKEzPQ8KrFa4oDz_n6pb2m8rUfUm2WAGj53e1ZX0wNi5EA6-xNN01Z0YQEjsiPnR4ciq" alt="Nikhil P." class="w-6 h-6 rounded-full object-cover border border-dark-surface">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCRfbYbi9u38Q_3M3-10ApYFhSNg7bf_7rWt4r7aCk5-TFzhVzp2wcvNc-KIciYGOJw2j00_pSQbmYkR-jGzawJfg43-K1GxUrgJnFH5qLK-bnBN8i-ySc7KyZMMndoKUKU2hv1xDTr_Jg8J1tyVKtLZSXQkLuf5nglgqXFjCgiLMna0YaS-yV9Av6gZrwp72tlZRfZpm77Fqs73FIS13YvKHByqopfI0XRFeC8lo21PSjnotBByBLxBMKz" alt="Arjun V." class="w-6 h-6 rounded-full object-cover border border-dark-surface">
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">31 comments</span>
+            </div>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Last reply 12m ago</span>
+          </div>
+        </article>
+
+        <!-- Row 2 -->
+        <article class="p-16 flex flex-col gap-12 hover:bg-light-surface-raised transition-colors duration-state-change ease-state-change">
+          <div class="flex items-center justify-between gap-8">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Asha R. · 7h ago</span>
+            <span class="px-12 py-4 rounded-full bg-ochre/20 font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Discussion</span>
+          </div>
+
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">
+            <a href="#disc-2" class="hover:text-[#4F6E82]">SQLite in production for small campus apps: where does it break?</a>
+          </h2>
+
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-muted line-clamp-2">
+            Running WAL mode on a single ₹400/month VPS for our department timetable. At what concurrent write rate did you actually need Postgres?
+          </p>
+
+          <div class="flex items-center justify-between gap-12 pt-4">
+            <div class="flex items-center gap-12">
+              <div class="flex -space-x-2">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCRfbYbi9u38Q_3M3-10ApYFhSNg7bf_7rWt4r7aCk5-TFzhVzp2wcvNc-KIciYGOJw2j00_pSQbmYkR-jGzawJfg43-K1GxUrgJnFH5qLK-bnBN8i-ySc7KyZMMndoKUKU2hv1xDTr_Jg8J1tyVKtLZSXQkLuf5nglgqXFjCgiLMna0YaS-yV9Av6gZrwp72tlZRfZpm77Fqs73FIS13YvKHByqopfI0XRFeC8lo21PSjnotBByBLxBMKz" alt="Builder" class="w-6 h-6 rounded-full object-cover border border-dark-surface">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCCLeSEb74UfclN6_aHZVjyhVhspAhU6XyVesh633OJmfpuqn_AzrxrElL861HdYzC-ink8tcVw6ACxorhLqQN1wWZ7ejixxeWN7dopGvAbv835OZQ4FRA7I0zrflNMx5cDJVVjphWA_SRrPf8lRmNU4g5CiUcS3PZNPrRSO45Ab2AprYvB-hGJYAPFRyURtr-erNbMH1i3DDqaPxC_1HOmU3D2ky5aeVwVU3tHfuxy6PYKNz31" alt="Asha R." class="w-6 h-6 rounded-full object-cover border border-dark-surface">
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">19 comments</span>
+            </div>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Last reply 38m ago</span>
+          </div>
+        </article>
+
+        <!-- Row 3 -->
+        <article class="p-16 flex flex-col gap-12 hover:bg-light-surface-raised transition-colors duration-state-change ease-state-change">
+          <div class="flex items-center justify-between gap-8">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Meera K. · 1d ago</span>
+            <span class="px-12 py-4 rounded-full bg-ochre/20 font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Discussion</span>
+          </div>
+
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">
+            <a href="#disc-3" class="hover:text-[#4F6E82]">Licensing student side projects: MIT vs AGPLv3?</a>
+          </h2>
+
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-muted line-clamp-2">
+            Two local startups asked to embed our Indic font shaper. Trying to decide whether permissive MIT or copyleft AGPL makes more sense for a student team.
+          </p>
+
+          <div class="flex items-center justify-between gap-12 pt-4">
+            <div class="flex items-center gap-12">
+              <div class="flex -space-x-2">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBnfEaq1t5m56GnGqBhUFrq_0FPX66JCbHlrYiItuMcTRdmpP_yJf6QoC4DJKHU74Rtv3py5J1D3eU1st3HzkAGGAYjcf6DbmOc8dBaRc2Iu0VhhQzzN-Pu6mgTxICVV4iUMR0RUtqvJV8oIUwiZMh-WvVN1KTlqJnJJOmvKvjzpo3xHV1LVKEzPQ8KrFa4oDz_n6pb2m8rUfUm2WAGj53e1ZX0wNi5EA6-xNN01Z0YQEjsiPnR4ciq" alt="Nikhil P." class="w-6 h-6 rounded-full object-cover border border-dark-surface">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCCLeSEb74UfclN6_aHZVjyhVhspAhU6XyVesh633OJmfpuqn_AzrxrElL861HdYzC-ink8tcVw6ACxorhLqQN1wWZ7ejixxeWN7dopGvAbv835OZQ4FRA7I0zrflNMx5cDJVVjphWA_SRrPf8lRmNU4g5CiUcS3PZNPrRSO45Ab2AprYvB-hGJYAPFRyURtr-erNbMH1i3DDqaPxC_1HOmU3D2ky5aeVwVU3tHfuxy6PYKNz31" alt="Asha R." class="w-6 h-6 rounded-full object-cover border border-dark-surface">
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">24 comments</span>
+            </div>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Last reply 2h ago</span>
+          </div>
+        </article>
+
+        <!-- Row 4 -->
+        <article class="p-16 flex flex-col gap-12 hover:bg-light-surface-raised transition-colors duration-state-change ease-state-change">
+          <div class="flex items-center justify-between gap-8">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Rohan M. · 2d ago</span>
+            <span class="px-12 py-4 rounded-full bg-ochre/20 font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Discussion</span>
+          </div>
+
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">
+            <a href="#disc-4" class="hover:text-[#4F6E82]">Best way to document hardware builds without a studio camera?</a>
+          </h2>
+
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-muted line-clamp-2">
+            My ESP32 solar telemetry board looks messy on a hostel bedsheet. Looking for simple lighting or diagram habits that make hardware devlogs readable.
+          </p>
+
+          <div class="flex items-center justify-between gap-12 pt-4">
+            <div class="flex items-center gap-12">
+              <div class="flex -space-x-2">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCRfbYbi9u38Q_3M3-10ApYFhSNg7bf_7rWt4r7aCk5-TFzhVzp2wcvNc-KIciYGOJw2j00_pSQbmYkR-jGzawJfg43-K1GxUrgJnFH5qLK-bnBN8i-ySc7KyZMMndoKUKU2hv1xDTr_Jg8J1tyVKtLZSXQkLuf5nglgqXFjCgiLMna0YaS-yV9Av6gZrwp72tlZRfZpm77Fqs73FIS13YvKHByqopfI0XRFeC8lo21PSjnotBByBLxBMKz" alt="Builder" class="w-6 h-6 rounded-full object-cover border border-dark-surface">
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted tabular-nums">11 comments</span>
+            </div>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Last reply 5h ago</span>
+          </div>
+        </article>
+
+      </div>
+    </main>
+
+    <!-- Right Rail (300 px) -->
+    <aside class="pt-8 flex flex-col gap-24" aria-label="Community highlights">
+      <section class="p-16 rounded-card bg-light-surface border border-light-border flex flex-col gap-12">
+        <div class="flex items-center justify-between border-b border-light-border pb-8">
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Ship Friday this week</h2>
+          <span class="w-2.5 h-2.5 rounded-full bg-light-terracotta" aria-hidden="true"></span>
+        </div>
+        <ol class="flex flex-col gap-12">
+          <li class="flex items-start justify-between gap-8">
+            <div class="min-w-0">
+              <a href="#build-sf-1" class="font-label text-label-lg text-light-on-surface hover:text-[#4F6E82] block">1. Monsoon Alerts CLI</a>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Asha R. · Rust</span>
+            </div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-ochre tabular-nums shrink-0">42 ▲</span>
+          </li>
+          <li class="flex items-start justify-between gap-8 pt-8 border-t border-light-border">
+            <div class="min-w-0">
+              <a href="#build-sf-2" class="font-label text-label-lg text-light-on-surface hover:text-[#4F6E82] block">2. Kochi Bus GTFS</a>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Devika N. · Go</span>
+            </div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-muted tabular-nums shrink-0">35 ▲</span>
+          </li>
+          <li class="flex items-start justify-between gap-8 pt-8 border-t border-light-border">
+            <div class="min-w-0">
+              <a href="#build-sf-3" class="font-label text-label-lg text-light-on-surface hover:text-[#4F6E82] block">3. Lab Notebook Diff</a>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Arjun V. · TypeScript</span>
+            </div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-muted tabular-nums shrink-0">28 ▲</span>
+          </li>
+        </ol>
+      </section>
+
+      <section class="flex flex-col gap-12">
+        <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Needs feedback</h2>
+        <div class="flex flex-col gap-8">
+          <a href="#feedback-1" class="block p-12 rounded-card bg-light-surface border border-light-border hover:bg-light-surface-raised">
+            <div class="flex items-center justify-between gap-8 mb-4">
+              <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Campus Mess Ledger</h3>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-ochre tabular-nums">1 request</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Split-bill ledger for hostel wings.</p>
+          </a>
+          <a href="#feedback-2" class="block p-12 rounded-card bg-light-surface border border-light-border hover:bg-light-surface-raised">
+            <div class="flex items-center justify-between gap-8 mb-4">
+              <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Sanskrit Sandhi Tutor</h3>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-ochre tabular-nums">2 requests</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Interactive compound word parser.</p>
+          </a>
+        </div>
+      </section>
+
+      <footer class="px-4 flex flex-wrap items-center gap-x-12 gap-y-4">
+        <a href="#about" class="font-body text-body-sm text-light-on-surface-muted hover:text-light-on-surface">About</a>
+        <a href="#guidelines" class="font-body text-body-sm text-light-on-surface-muted hover:text-light-on-surface">Guidelines</a>
+        <a href="#marks" class="font-body text-body-sm text-light-on-surface-muted hover:text-light-on-surface">Marks</a>
+        <a href="#privacy" class="font-body text-body-sm text-light-on-surface-muted hover:text-light-on-surface">Privacy</a>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">© cleed.</span>
+      </footer>
+    </aside>
+
+  </div>
+
+
+  <footer class="cleed-theme-footer w-full border-t border-light-border mt-24 py-16 px-16 md:px-32">
+    <div class="w-full max-w-[1200px] mx-auto flex flex-wrap items-center justify-between gap-12">
+      <div class="flex items-center gap-12">
+        <span data-design-text-token="wordmark" class="font-wordmark text-wordmark text-light-on-background">cleed.</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Build in the open, together</span>
+      </div>
+      <div class="inline-flex items-center gap-4 p-4 rounded-button bg-light-surface" role="group" aria-label="Theme">
+        <button type="button" data-theme-choice="dark" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Dark</button>
+        <button type="button" data-theme-choice="paper" class="selected-ink min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Paper</button>
+        <button type="button" data-theme-choice="system" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">System</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="cleed-avatar-menu" hidden class="fixed top-64 right-16 z-50 w-[220px] rounded-card bg-light-surface-raised p-12 flex flex-col gap-8">
+    <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-muted px-8">Theme</span>
+    <div class="flex items-center gap-4" role="group" aria-label="Avatar menu theme">
+      <button type="button" data-theme-choice="dark" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Dark</button>
+      <button type="button" data-theme-choice="paper" class="selected-ink flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Paper</button>
+      <button type="button" data-theme-choice="system" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">System</button>
+    </div>
+  </div>
+
+
+</body></html>

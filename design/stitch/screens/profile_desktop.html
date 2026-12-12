@@ -1,0 +1,678 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Asha R. (@asha_builds) — cleed.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'ochre': '#C9A24B',
+        'on-ochre': '#161513',
+        'olive': '#7C8455',
+        'on-olive': '#161513',
+        'dusty-blue': '#6E8CA0',
+        'on-dusty-blue': '#161513',
+        'clay': '#C48A7A',
+        'on-clay': '#161513',
+        'light-background': '#EDE6D6',
+        'light-on-background': '#1F1D1A',
+        'light-surface': '#E4DCC9',
+        'light-on-surface': '#1F1D1A',
+        'light-surface-raised': '#D9CFB8',
+        'light-on-surface-raised': '#1F1D1A',
+        'light-on-surface-muted': '#5E574B',
+        'light-border': '#C4B99F',
+        'light-terracotta': '#A6522F',
+        'light-on-terracotta': '#F0EADC',
+        'dark-background': '#161513',
+        'dark-on-background': '#EDE6D6',
+        'dark-surface': '#1F1D1A',
+        'dark-on-surface': '#EDE6D6',
+        'dark-surface-raised': '#2A2723',
+        'dark-on-surface-raised': '#EDE6D6',
+        'dark-on-surface-muted': '#A89F8D',
+        'dark-border': '#3A362F',
+        'dark-terracotta': '#C1663F',
+        'dark-on-terracotta': '#161513',
+      },
+      borderRadius: {
+        'input': '4px',
+        'DEFAULT': '6px',
+        'card': '6px',
+        'button': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        '4': '4px',
+        '8': '8px',
+        '12': '12px',
+        '16': '16px',
+        '24': '24px',
+        '32': '32px',
+        '48': '48px',
+        '64': '64px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'wordmark': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '29px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'wordmark': ['24px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '900' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '21px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '18px', fontWeight: '500' }],
+        'code-md': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,900&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    .paper-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      opacity: 0.05;
+      mix-blend-mode: overlay;
+    }
+    .btn-tonal { background-color: #2A2723; color: #EDE6D6; }
+    .btn-tonal:hover { background-color: #34302B; }
+    .selected-cream { background-color: rgba(237, 230, 214, 0.12); color: #EDE6D6; font-weight: 600; }
+    .cleed-featured-grid { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
+    .cleed-featured-grid > a { width: 260px; flex-shrink: 0; }
+    .cleed-profile-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+    .cleed-builds-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    @media (min-width: 768px) {
+      .cleed-featured-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-x: visible; }
+      .cleed-featured-grid > a { width: auto; }
+      .cleed-builds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1200px) {
+      .cleed-featured-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .cleed-profile-cols { grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; }
+    }
+  
+    html, body { max-width: 100%; overflow-x: hidden; }
+    img, svg { max-width: 100%; }
+    .cleed-resp-grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-resp-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .cleed-shell-3col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-shell-2col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; max-width: 1440px; margin: 0 auto; }
+    .cleed-hide-mobile { display: none; }
+    .cleed-hide-tablet { display: none; }
+    @media (min-width: 768px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-resp-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 72px minmax(0, 1fr); }
+      .cleed-shell-2col { grid-template-columns: 220px minmax(0, 1fr); }
+      .cleed-hide-mobile { display: flex; }
+      .cleed-hide-mobile-block { display: block; }
+    }
+    @media (min-width: 1200px) {
+      .cleed-resp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .cleed-shell-3col { grid-template-columns: 240px minmax(0, 640px) 300px; justify-content: space-between; }
+      .cleed-hide-tablet { display: flex; }
+    }
+  
+    /* Part 1: No borders/outlines on interactive elements; quiet tonal states */
+    button, input, select, textarea, [role="tab"], [role="switch"], [role="button"], .btn-tonal {
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    html.dark .btn-tonal, html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #2A2723;
+      color: #EDE6D6;
+    }
+    html.dark input:not([type="checkbox"]):not([type="radio"]), html.dark select, html.dark textarea {
+      background-color: #1F1D1A;
+    }
+    html.dark .btn-tonal:hover { background-color: #34302B; }
+    html.dark .btn-tonal:active { background-color: #3D3832; }
+    html.dark .selected-cream, html.dark [aria-selected="true"], html.dark [aria-pressed="true"] {
+      background-color: rgba(237, 230, 214, 0.12) !important;
+      color: #EDE6D6 !important;
+      font-weight: 600 !important;
+    }
+    html.dark [role="switch"] { background-color: #3D3832 !important; }
+    html.dark [role="switch"][aria-checked="true"] { background-color: #EDE6D6 !important; }
+    html.dark [aria-label*="Upvote"] svg { fill: #EDE6D6; }
+
+    html.paper body { background-color: #EDE6D6 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal { background-color: #E4DCC9 !important; color: #1F1D1A !important; }
+    html.paper .btn-tonal:hover { background-color: #DCD2BC !important; }
+    html.paper .btn-tonal:active { background-color: #D1C6AD !important; }
+    html.paper input:not([type="checkbox"]):not([type="radio"]), html.paper select, html.paper textarea {
+      background-color: #E4DCC9 !important;
+      color: #1F1D1A !important;
+    }
+    html.paper .selected-ink, html.paper [aria-selected="true"], html.paper [aria-pressed="true"] {
+      background-color: rgba(31, 29, 26, 0.08) !important;
+      color: #1F1D1A !important;
+      font-weight: 600 !important;
+    }
+    html.paper [role="switch"] { background-color: #D1C6AD !important; }
+    html.paper [role="switch"][aria-checked="true"] { background-color: #1F1D1A !important; }
+    html.paper [aria-label*="Upvote"] svg { fill: #1F1D1A; }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-dark-background text-dark-on-background font-body antialiased selection:bg-dark-terracotta selection:text-dark-on-terracotta" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Subtle 5% risograph paper grain -->
+  <svg class="paper-grain w-full h-full" aria-hidden="true">
+    <filter id="cleed-paper-grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch"></feTurbulence>
+      <feColorMatrix type="saturate" values="0"></feColorMatrix>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#cleed-paper-grain)"></rect>
+  </svg>
+
+  <!-- Top Bar: 64 px tall -->
+  <header class="sticky top-0 z-40 h-64 bg-dark-background border-b border-dark-border">
+    <div class="w-full max-w-full max-w-[1440px] mx-auto h-full px-16 md:px-32 flex items-center justify-between gap-16">
+      <div class="shrink-0 flex items-center">
+        <a href="#home" class="inline-flex items-center min-h-[44px] focus-visible: focus-visible: focus-visible: focus-visible:-2 rounded-button">
+          <span data-design-text-token="wordmark" class="font-wordmark text-wordmark text-dark-on-background tracking-tight md:hidden">c.</span>
+          <span data-design-text-token="wordmark" class="font-wordmark text-wordmark text-dark-on-background tracking-tight hidden md:inline">cleed.</span>
+        </a>
+      </div>
+
+      <div class="hidden md:flex flex-1 max-w-[560px]">
+        <label class="relative flex items-center w-full">
+          <span class="sr-only font-label text-label-md" data-design-text-token="label-md">Search builds, devlogs, builders</span>
+          <span aria-hidden="true" class="absolute left-12 text-dark-on-surface-muted pointer-events-none">
+            <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="M21 21l-4.35-4.35"></path>
+            </svg>
+          </span>
+          <input type="search" placeholder="Search builds, devlogs, builders..." class="w-full min-h-[44px] pl-32 pr-12 py-8 rounded-input bg-dark-surface - text-body-md text-dark-on-surface placeholder:text-dark-on-surface-muted focus: focus: focus-visible: focus-visible: focus-visible: focus-visible:-2">
+        </label>
+      </div>
+
+      <div class="shrink-0 flex items-center justify-end gap-8 md:gap-12">
+        <button type="button" class="hidden md:inline-flex items-center justify-center gap-8 min-h-[44px] px-16 py-8 rounded-button bg-dark-terracotta text-dark-on-terracotta hover:opacity-90">
+          <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">New</span>
+        </button>
+        <button type="button" aria-label="Notifications, 3 unread" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button text-dark-on-surface hover:bg-dark-surface-raised">
+          <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span aria-hidden="true" class="absolute top-4 right-4 inline-flex items-center justify-center min-w-[20px] h-[20px] px-4 rounded-full bg-dark-terracotta text-dark-on-terracotta tabular-nums">
+            <span data-design-text-token="label-md" class="font-label text-label-md">3</span>
+          </span>
+        </button>
+        <a href="#profile" aria-label="Your profile" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCCLeSEb74UfclN6_aHZVjyhVhspAhU6XyVesh633OJmfpuqn_AzrxrElL861HdYzC-ink8tcVw6ACxorhLqQN1wWZ7ejixxeWN7dopGvAbv835OZQ4FRA7I0zrflNMx5cDJVVjphWA_SRrPf8lRmNU4g5CiUcS3PZNPrRSO45Ab2AprYvB-hGJYAPFRyURtr-erNbMH1i3DDqaPxC_1HOmU3D2ky5aeVwVU3tHfuxy6PYKNz31" alt="Asha R. avatar" class="w-[36px] h-[36px] rounded-full object-cover border border-dark-border">
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Full-Width Portfolio Container (No Left Nav) -->
+  <main class="w-full max-w-[1200px] mx-auto px-16 md:px-32 py-24 pb-64 md:pb-32 flex flex-col gap-32">
+
+    <!-- Cut-Paper Cover Band + Identity Header -->
+    <section class="flex flex-col">
+      <!-- Matisse-inspired Cut-Paper Leaf & Spiral Cover Band -->
+      <div class="w-full h-[200px] rounded-card border border-dark-border bg-dark-surface overflow-hidden relative">
+        <svg viewBox="0 0 1136 200" preserveAspectRatio="xMidYMid slice" class="w-full h-full" aria-hidden="true">
+          <rect width="1136" height="200" fill="#1F1D1A"></rect>
+          <!-- Terracotta & Olive Cut-Paper Leaf Shapes -->
+          <path d="M60 185 C40 120, 85 55, 165 40 C150 115, 115 165, 60 185 Z" fill="#C1663F"></path>
+          <path d="M195 190 C210 110, 275 75, 340 95 C300 150, 250 185, 195 190 Z" fill="#7C8455"></path>
+          <path d="M90 190 C130 140, 185 130, 235 160 C185 188, 130 195, 90 190 Z" fill="#C9A24B" opacity="0.85"></path>
+          <!-- Cut-Paper Spiral & Organic Motifs -->
+          <path d="M510 105 C510 62, 555 36, 595 52 C632 67, 640 118, 605 144 C575 166, 535 150, 538 115 C540 88, 572 78, 590 95" fill="none" stroke="#C1663F" stroke-width="14" stroke-linecap="round"></path>
+          <path d="M740 28 C795 22, 845 64, 832 128 C780 142, 725 102, 740 28 Z" fill="#7C8455"></path>
+          <path d="M875 182 C850 110, 905 42, 995 38 C980 112, 945 164, 875 182 Z" fill="#C1663F"></path>
+          <path d="M1005 170 C1025 108, 1082 80, 1124 102 C1102 152, 1052 178, 1005 170 Z" fill="#7C8455"></path>
+          <circle cx="430" cy="60" r="18" fill="#C9A24B" opacity="0.7"></circle>
+          <circle cx="685" cy="148" r="14" fill="#C48A7A" opacity="0.75"></circle>
+        </svg>
+      </div>
+
+      <!-- Profile Identity Row -->
+      <div class="px-24 -mt-48 flex flex-wrap items-end justify-between gap-24">
+        <div class="flex flex-wrap items-end gap-24">
+          <!-- Avatar in Irregular Paper-Cut Frame -->
+          <div class="relative w-[112px] h-[112px] shrink-0">
+            <svg viewBox="0 0 112 112" class="w-full h-full">
+              <defs>
+                <clipPath id="paper-cut-avatar-desktop">
+                  <path d="M14 22 L54 6 L98 18 L106 62 L92 100 L44 106 L10 82 Z"></path>
+                </clipPath>
+              </defs>
+              <path d="M10 20 L54 2 L102 15 L110 62 L95 104 L43 110 L6 84 Z" fill="#C1663F"></path>
+              <path d="M14 22 L54 6 L98 18 L106 62 L92 100 L44 106 L10 82 Z" fill="#161513"></path>
+              <image href="../../images/avatar_asha.jpg" width="112" height="112" preserveAspectRatio="xMidYMid slice" clip-path="url(#paper-cut-avatar-desktop)"></image>
+            </svg>
+          </div>
+
+          <!-- Name, Handle, Badges, One-liner, Meta -->
+          <div class="flex flex-col gap-8 pt-48">
+            <div class="flex flex-wrap items-center gap-12">
+              <h1 data-design-text-token="display-lg" class="font-display text-display-lg text-dark-on-background">Asha R.</h1>
+              <span data-design-text-token="body-lg" class="font-body text-body-lg text-dark-on-surface-muted">@asha_builds</span>
+              <span class="px-12 py-4 rounded-full bg-olive text-on-olive">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Builder</span>
+              </span>
+              <span class="px-12 py-4 rounded-full bg-dark-surface text-ochre">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Maker</span>
+              </span>
+            </div>
+
+            <p data-design-text-token="body-lg" class="font-body text-body-lg text-dark-on-surface">
+              I build small tools for big monsoons
+            </p>
+
+            <div class="flex flex-wrap items-center gap-16 text-dark-on-surface-muted">
+              <span class="inline-flex items-center gap-4">
+                <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle>
+                </svg>
+                <span data-design-text-token="body-md" class="font-body text-body-md">Thiruvananthapuram</span>
+              </span>
+
+              <span class="px-12 py-4 rounded-full bg-dark-surface - text-dark-on-surface">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Open to: collabs</span>
+              </span>
+
+              <!-- Link Icons: Website, GitHub, X, LinkedIn -->
+              <div class="flex items-center gap-8" aria-label="External links">
+                <a href="#website" aria-label="Website" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button bg-dark-surface - text-dark-on-surface hover:">
+                  <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+                </a>
+                <a href="#github" aria-label="GitHub" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button bg-dark-surface - text-dark-on-surface hover:">
+                  <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+                </a>
+                <a href="#x" aria-label="X" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button bg-dark-surface - text-dark-on-surface hover:">
+                  <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l11.733 16h4.267l-11.733-16zM4 20l6.768-6.768m2.46-2.46L20 4"></path></svg>
+                </a>
+                <a href="#linkedin" aria-label="LinkedIn" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button bg-dark-surface - text-dark-on-surface hover:">
+                  <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle></svg>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Buttons: Follow, Share, Overflow -->
+        <div class="flex items-center gap-8 pt-16">
+          <button type="button" class="min-h-[44px] px-24 py-8 rounded-button bg-dark-terracotta text-dark-on-terracotta hover:opacity-90">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Follow</span>
+          </button>
+          <button type="button" class="min-h-[44px] px-16 py-8 rounded-button bg-dark-surface - text-dark-on-surface hover:bg-dark-surface-raised">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Share</span>
+          </button>
+          <button type="button" aria-label="More profile actions" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-button bg-dark-surface - text-dark-on-surface hover:bg-dark-surface-raised">
+            <svg class="w-[20px] h-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Featured Builds: 3 Large Button-Cards -->
+    <section class="flex flex-col gap-16">
+      <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-background">Featured builds</h2>
+      <div class="cleed-resp-grid-3 gap-16">
+        <a href="#build-monsoon" class="group bg-dark-surface border border-dark-border rounded-card overflow-hidden hover:border-ochre flex flex-col">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAQb8vkSMl6R0w17PAmfharNDBHag1-Om_sB6hl0aMQ3MxgkCOmqAgHoZa5HDsTpovU89JKt8A2TAcm6OkMgPsr_XTjiKM4kdPndL9aLTryECPmE_EV-FBcXIzVRF2i9ZNk5dNuPquIV1FgFnhIAQrZtVZ8xPtVqp5KYQLXy5U3LIL_1zEF5peYg_Ga8amBvKdw8zkNHU7-74jze16a-h7kZNO-TMpOfIBgFO52XtXBprdTjTDhpQsqRoUCt74u6A" alt="Monsoon Alerts CLI cover" class="w-full h-[148px] object-cover border-b border-dark-border">
+          <div class="p-16 flex flex-col gap-4">
+            <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Monsoon Alerts CLI</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">Rain warnings for Kerala districts</span>
+          </div>
+        </a>
+
+        <a href="#build-kochi-bus" class="group bg-dark-surface border border-dark-border rounded-card overflow-hidden hover:border-ochre flex flex-col">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAzn-IxrMxHGrLUFmbgubAoJ2RWuAPkggXnAkFuLIie_bPzRCfUFP-GpQy4Zde_w_8XOGk7pW_IVgZHjH4V3ti53BNZYN2F4xjx-9TYp2XByDjY5-DzNqOfRpJtWp_aS0FX9JgRbAs48-T6AT6EeazJmgwLJjKEapERdKZ2NCAn_RxoA8M-5yTo0B9woTVthgG4qQI__PwSrwx7TdcMOgQQxhN92FeSSyyWgaBVSn6vexA6J7laLZteimk" alt="Kochi Bus Offline cover" class="w-full h-[148px] object-cover border-b border-dark-border">
+          <div class="p-16 flex flex-col gap-4">
+            <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Kochi Bus Offline</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">Low-bandwidth KSRTC route finder</span>
+          </div>
+        </a>
+
+        <a href="#build-lab-notebook" class="group bg-dark-surface border border-dark-border rounded-card overflow-hidden hover:border-ochre flex flex-col">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBwEoDAaC9bhvWSVjxvaaoGsaWLY2Uen66hfvb5Cy5f3Ws31LSlo_7IdzK0FF4s0TKTIKLBKR9i1U6r5Jy9AN4-KwyIrcQZw2UoCiovdkI2QW8_DlyTpbYlTbtRUQGjG3EPib9k_kGck0zrvXWMZtsS3WWVUp_KgEbhgoUAHzVN_BNTJN6juAHEz09j2QCHkjddHUpxPc2b_QKXtcwgNR4m6cKDk7bfjUs26cxO4ryiG65G2H9j4tNORZpPiyU" alt="Lab Notebook Sync cover" class="w-full h-[148px] object-cover border-b border-dark-border">
+          <div class="p-16 flex flex-col gap-4">
+            <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Lab Notebook Sync</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">Markdown notes with LaTeX &amp; git</span>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- Tabs + Main 2-Column Content -->
+    <div class="cleed-profile-cols items-start">
+
+      <!-- Left Column: Tabs + 6 Build Cards Grid -->
+      <div class="flex flex-col gap-24 min-w-0">
+        <div class="flex flex-wrap items-center justify-between border-b border-dark-border pb-12 gap-16">
+          <nav aria-label="Profile sections" class="flex items-center gap-8 overflow-x-auto">
+            <button type="button" data-tab="builds" class="profile-tab selected-cream shrink-0 min-h-[44px] px-16 py-8 rounded-button">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Builds</span>
+            </button>
+            <button type="button" data-tab="posts" class="profile-tab shrink-0 min-h-[44px] px-16 py-8 rounded-button text-dark-on-surface-muted hover:text-dark-on-surface">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Posts</span>
+            </button>
+            <button type="button" data-tab="career" class="profile-tab shrink-0 min-h-[44px] px-16 py-8 rounded-button text-dark-on-surface-muted hover:text-dark-on-surface">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Career</span>
+            </button>
+            <button type="button" data-tab="skills" class="profile-tab shrink-0 min-h-[44px] px-16 py-8 rounded-button text-dark-on-surface-muted hover:text-dark-on-surface">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Skills</span>
+            </button>
+            <button type="button" data-tab="marks" class="profile-tab shrink-0 min-h-[44px] px-16 py-8 rounded-button text-dark-on-surface-muted hover:text-dark-on-surface">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Marks</span>
+            </button>
+          </nav>
+
+          <!-- Sort Toggle -->
+          <div class="inline-flex items-center p-4 rounded-button bg-dark-surface border border-dark-border gap-4">
+            <button type="button" aria-pressed="true" class="px-12 py-4 rounded-input bg-dark-surface-raised text-dark-on-surface">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Best</span>
+            </button>
+            <button type="button" aria-pressed="false" class="px-12 py-4 rounded-input text-dark-on-surface-muted hover:text-dark-on-surface">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Newest</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 6 Build Cards Grid -->
+        <div class="cleed-resp-grid-2 gap-16">
+          <article class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+            <div class="flex items-center justify-between gap-8">
+              <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Monsoon Alerts CLI</h3>
+              <span class="px-8 py-4 rounded-full bg-olive text-on-olive"><span data-design-text-token="label-md" class="font-label text-label-md">Launched</span></span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">Rain warnings for Kerala districts from IMD data.</p>
+            <div class="flex items-center justify-between pt-8 border-t border-dark-border text-dark-on-surface-muted">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Rust · 142 upvotes</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ochre">4.2 ★</span>
+            </div>
+          </article>
+
+          <article class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+            <div class="flex items-center justify-between gap-8">
+              <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Kochi Bus Offline</h3>
+              <span class="px-8 py-4 rounded-full bg-olive text-on-olive"><span data-design-text-token="label-md" class="font-label text-label-md">Launched</span></span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">Low-bandwidth KSRTC &amp; private bus route lookup.</p>
+            <div class="flex items-center justify-between pt-8 border-t border-dark-border text-dark-on-surface-muted">
+              <span data-design-text-token="label-md" class="font-label text-label-md">TypeScript · 98 upvotes</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ochre">4.5 ★</span>
+            </div>
+          </article>
+
+          <article class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+            <div class="flex items-center justify-between gap-8">
+              <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Lab Notebook Sync</h3>
+              <span class="px-8 py-4 rounded-full bg-dark-background text-ochre"><span data-design-text-token="label-md" class="font-label text-label-md">WIP</span></span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">Plain-text lab logs with local SQLite search.</p>
+            <div class="flex items-center justify-between pt-8 border-t border-dark-border text-dark-on-surface-muted">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Python · 64 upvotes</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ochre">4.1 ★</span>
+            </div>
+          </article>
+
+          <article class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+            <div class="flex items-center justify-between gap-8">
+              <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Malayalam Keymap</h3>
+              <span class="px-8 py-4 rounded-full bg-olive text-on-olive"><span data-design-text-token="label-md" class="font-label text-label-md">Launched</span></span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">Phonetic Linux XKB engine for fast typing.</p>
+            <div class="flex items-center justify-between pt-8 border-t border-dark-border text-dark-on-surface-muted">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Rust · 81 upvotes</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ochre">4.4 ★</span>
+            </div>
+          </article>
+
+          <article class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+            <div class="flex items-center justify-between gap-8">
+              <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Study Dial</h3>
+              <span class="px-8 py-4 rounded-full bg-olive text-on-olive"><span data-design-text-token="label-md" class="font-label text-label-md">Launched</span></span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">Tactile rotary timer for quiet study blocks.</p>
+            <div class="flex items-center justify-between pt-8 border-t border-dark-border text-dark-on-surface-muted">
+              <span data-design-text-token="label-md" class="font-label text-label-md">TypeScript · 53 upvotes</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ochre">4.0 ★</span>
+            </div>
+          </article>
+
+          <article class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+            <div class="flex items-center justify-between gap-8">
+              <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Tide Chart PDF</h3>
+              <span class="px-8 py-4 rounded-full bg-dark-background - text-dark-on-surface-muted"><span data-design-text-token="label-md" class="font-label text-label-md">Idea</span></span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">Printable coastal tide booklets for Kovalam.</p>
+            <div class="flex items-center justify-between pt-8 border-t border-dark-border text-dark-on-surface-muted">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Python · 27 upvotes</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ochre">3.9 ★</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- Skills Panel (toggled via Skills tab) -->
+        <div id="panel-skills" hidden class="flex flex-col gap-16">
+          <div class="flex items-center justify-between gap-12">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-background">Skills</h2>
+            <button type="button" class="btn-tonal min-h-[44px] px-16 py-8 rounded-button"><span data-design-text-token="label-lg" class="font-label text-label-lg">Edit skills</span></button>
+          </div>
+          <div class="cleed-builds-grid">
+            <article class="bg-dark-surface rounded-card p-16 flex flex-col gap-8">
+              <div class="flex items-center justify-between gap-8"><h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Rust</h3><span class="px-12 py-4 rounded-full bg-dark-surface-raised text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Advanced</span></span></div>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">used in 3 builds</span>
+            </article>
+            <article class="bg-dark-surface rounded-card p-16 flex flex-col gap-8">
+              <div class="flex items-center justify-between gap-8"><h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">SvelteKit</h3><span class="px-12 py-4 rounded-full bg-dark-surface-raised text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Comfortable</span></span></div>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">used in 2 builds</span>
+            </article>
+            <article class="bg-dark-surface rounded-card p-16 flex flex-col gap-8">
+              <div class="flex items-center justify-between gap-8"><h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Figma</h3><span class="px-12 py-4 rounded-full bg-dark-surface-raised text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Comfortable</span></span></div>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">used in 1 build</span>
+            </article>
+            <article class="bg-dark-surface rounded-card p-16 flex flex-col gap-8">
+              <div class="flex items-center justify-between gap-8"><h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Python</h3><span class="px-12 py-4 rounded-full bg-dark-surface-raised text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Advanced</span></span></div>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">used in 4 builds</span>
+            </article>
+            <article class="bg-dark-surface rounded-card p-16 flex flex-col gap-8">
+              <div class="flex items-center justify-between gap-8"><h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Malayalam NLP</h3><span class="px-12 py-4 rounded-full bg-dark-surface-raised text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Learning</span></span></div>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-muted">used in 1 build</span>
+            </article>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Shipping Record, Feedback Record, Stack, Joined Communities -->
+      <aside class="flex flex-col gap-16" aria-label="Builder records and stack">
+
+        <!-- Shipping Record: Monthly Stamps for 2026 -->
+        <section class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+          <div class="flex items-center justify-between">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Shipping record</h2>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-ochre">2026</span>
+          </div>
+          <div class="grid grid-cols-6 gap-8">
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-dark-terracotta -terracotta" title="Jan: Shipped"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">J</span>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-dark-terracotta -terracotta" title="Feb: Shipped"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">F</span>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-olive " title="Mar: Shipped"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">M</span>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-dark-background -" title="Apr"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">A</span>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-dark-terracotta -terracotta" title="May: Shipped"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">M</span>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-ochre " title="Jun: Shipped"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">J</span>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-dark-terracotta -terracotta" title="Jul: Shipped"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">J</span>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-olive " title="Aug: Shipped"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">A</span>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-dark-terracotta -terracotta" title="Sep: Shipped"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">S</span>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-dark-terracotta -terracotta" title="Oct: Shipped"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">O</span>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-ochre " title="Nov: Shipped"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">N</span>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+              <span class="w-24 h-24 rounded-full bg-dark-terracotta -terracotta" title="Dec: Shipped"></span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">D</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Feedback Record -->
+        <section class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-8">
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Feedback record</h2>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface">
+            Gave 42, <span class="text-ochre font-medium">31 helpful</span>
+          </p>
+        </section>
+
+        <!-- Stack (8 Tool Chips) -->
+        <section class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Stack</h2>
+          <div class="flex flex-wrap gap-8">
+            <span class="px-12 py-4 rounded-full bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Rust</span></span>
+            <span class="px-12 py-4 rounded-full bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">TypeScript</span></span>
+            <span class="px-12 py-4 rounded-full bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Python</span></span>
+            <span class="px-12 py-4 rounded-full bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">SQLite</span></span>
+            <span class="px-12 py-4 rounded-full bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Tailwind</span></span>
+            <span class="px-12 py-4 rounded-full bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Linux</span></span>
+            <span class="px-12 py-4 rounded-full bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Figma</span></span>
+            <span class="px-12 py-4 rounded-full bg-dark-background - text-dark-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Bash</span></span>
+          </div>
+        </section>
+
+        <!-- Joined Communities -->
+        <section class="bg-dark-surface border border-dark-border rounded-card p-16 flex flex-col gap-12">
+          <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-dark-on-surface">Joined communities</h2>
+          <div class="flex flex-col gap-8">
+            <a href="#c-kerala" class="flex items-center justify-between py-4 text-dusty-blue hover:underline">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">c/kerala-builders</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">1.4k</span>
+            </a>
+            <a href="#c-student" class="flex items-center justify-between py-4 text-dusty-blue hover:underline">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">c/student-projects</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">4.2k</span>
+            </a>
+            <a href="#c-cli" class="flex items-center justify-between py-4 text-dusty-blue hover:underline">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">c/cli-craft</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">890</span>
+            </a>
+            <a href="#c-ai" class="flex items-center justify-between py-4 text-dusty-blue hover:underline">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">c/ai-tools</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">3.1k</span>
+            </a>
+          </div>
+        </section>
+
+      </aside>
+    </div>
+
+  </main>
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('.profile-tab');
+      var buildsPanel = document.getElementById('panel-builds');
+      var skillsPanel = document.getElementById('panel-skills');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          tabs.forEach(function (t) {
+            t.classList.remove('selected-cream');
+            t.classList.add('text-dark-on-surface-muted');
+          });
+          tab.classList.add('selected-cream');
+          tab.classList.remove('text-dark-on-surface-muted');
+          var isSkills = tab.getAttribute('data-tab') === 'skills';
+          buildsPanel.hidden = isSkills;
+          skillsPanel.hidden = !isSkills;
+        });
+      });
+    })();
+  </script>
+
+  <footer class="cleed-theme-footer w-full border-t border-dark-border mt-24 py-16 px-16 md:px-32">
+    <div class="w-full max-w-[1200px] mx-auto flex flex-wrap items-center justify-between gap-12">
+      <div class="flex items-center gap-12">
+        <span data-design-text-token="wordmark" class="font-wordmark text-wordmark text-dark-on-background">cleed.</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-muted">Build in the open, together</span>
+      </div>
+      <div class="inline-flex items-center gap-4 p-4 rounded-button bg-dark-surface" role="group" aria-label="Theme">
+        <button type="button" data-theme-choice="dark" class="selected-cream min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Dark</button>
+        <button type="button" data-theme-choice="paper" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">Paper</button>
+        <button type="button" data-theme-choice="system" class="btn-tonal min-h-[44px] px-12 py-4 rounded-input text-label-md font-label">System</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="cleed-avatar-menu" hidden class="fixed top-64 right-16 z-50 w-[220px] rounded-card bg-dark-surface-raised p-12 flex flex-col gap-8">
+    <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-muted px-8">Theme</span>
+    <div class="flex items-center gap-4" role="group" aria-label="Avatar menu theme">
+      <button type="button" data-theme-choice="dark" class="selected-cream flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Dark</button>
+      <button type="button" data-theme-choice="paper" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">Paper</button>
+      <button type="button" data-theme-choice="system" class="btn-tonal flex-1 min-h-[44px] px-8 py-4 rounded-input text-label-md font-label">System</button>
+    </div>
+  </div>
+
+
+</body></html>
