@@ -16,6 +16,8 @@ Build one screen or flow at a time. Paste its section, plus the tokens, componen
 6. Mobile first: design at 360 px, then 768 px, then 1200 px.
 7. Every page has a `<title>`, meta description, canonical URL and OG image.
 
+**Hosting until the domain is bought:** the Worker is named `cleed` and served at `https://cleed.qxmcu.workers.dev`. Canonical URLs, OG URLs and the sitemap use a single `PUBLIC_ORIGIN` setting so switching to the custom domain is one config change.
+
 **Definition of done (every screen)**
 
 - [ ] All 6 states designed and built
@@ -208,7 +210,7 @@ States: if Ship Friday has no entries yet, show "First Ship Friday is coming. Be
 
 ### Sign in (`/signin`)
 
-- 5 provider buttons in this order: GitHub, Google, Discord, GitLab, Microsoft. Each has its logo and "Continue with X".
+- 4 provider buttons in this order: GitHub, Google, Discord, GitLab. Each has its logo and "Continue with X".
 - Under them: "New here? Signing in creates your account." plus links to Terms and Privacy.
 - Turnstile runs invisibly; if it needs a challenge, show it inline above the buttons.
 - `?next=` keeps where the visitor was; only relative paths are allowed.
@@ -519,6 +521,8 @@ Activity reaches members through 4 free channels: the in-site bell, Web Push, Te
 
 With email down to a handful a day, one free provider is plenty: Resend (100/day) with Brevo as the fallback.
 
+**Until the domain is bought: dev outbox, no provider.** One function, `sendEmail(to, template, data)`, is the only way any code sends email. For now it writes a row to `email_outbox` (recipient encrypted) and logs the template and recipient's domain to the Worker log; it never calls an outside service. Locally (`wrangler dev`) it also prints the full message to the console. Once the domain is verified with Resend, the same function sends through Resend (Brevo as fallback) and records the result in the same row.
+
 **Web Push: how to build it**
 
 1. Generate a VAPID key pair once; keep the private key as a Worker secret.
@@ -633,7 +637,7 @@ One D1 database holds everything below; IDs are ULIDs (sortable by time) and eve
 | Table | Key columns | Indexes / notes |
 | --- | --- | --- |
 | `users` | id, handle, display\_name, avatar\_key, bio, city, links (JSON), age\_band (`14-17`/`18+`), status (`onboarding`, `awaiting_parent`, `active`, `cooloff`, `banned`, `deleting`), role, is\_builder, builder\_method, karma, craft\_rank, theme, prefs (JSON), terms\_version, privacy\_version | unique(handle); (status) |
-| `identities` | user\_id, provider, provider\_user\_id, email *enc*, email\_verified, linked\_at | unique(provider, provider\_user\_id) |
+| `identities` | user\_id, provider (`github`, `google`, `discord`, `gitlab`), provider\_user\_id, email *enc*, email\_verified, linked\_at | unique(provider, provider\_user\_id) |
 | `sessions` | id (hashed), user\_id, device, ip\_city, last\_seen, expires\_at | (user\_id) |
 | `consents` | user\_id, parent\_email *enc*, method, verified\_at, withdrawn\_at, token\_hash, token\_expires | append-only |
 | `posts` | id, author\_id, type (`post`, `discussion, devlog`, `build`), title, body, body\_masked, flair, community\_id, also\_main, hub\_id, is\_mature, ai\_assisted, feedback\_mode, status (`live`, `held`, `removed`, `deleted`), score, comment\_count, edited\_at | (created\_at), (flair, created\_at), (community\_id, created\_at), (author\_id, created\_at), (hub\_id) |
@@ -654,6 +658,7 @@ One D1 database holds everything below; IDs are ULIDs (sortable by time) and eve
 | `interests` | user\_id, topic, weight | primary(user\_id, topic) |
 | `notifications` | id, user\_id, type, actor\_id, target, grouped\_count, read\_at | (user\_id, created\_at); deleted after 30 days |
 | `notify_outbox` | user\_id, channel, payload, send\_after, attempts | (send\_after) |
+| `email_outbox` | id, user\_id (nullable), to\_email *enc*, template, subject, body, provider (`dev_outbox` until Resend is connected, then `resend`/`brevo`), status, sent\_at | (created\_at); account, security and legal emails only |
 | `push_subscriptions` | user\_id, endpoint, p256dh, auth, ua, last\_ok | unique(endpoint) |
 | `connections` | user\_id, kind (`telegram`, `discord`), chat\_id / webhook *enc*, active | (user\_id) |
 | `reports` | id, reporter\_id, target, reason, note, weight, status | (status, created\_at) |
@@ -670,11 +675,11 @@ Full-text search: an FTS5 table over posts (title, body\_masked), builds (name, 
 
 ## API
 
-All endpoints live under `/api`, return JSON, and use the session cookie plus a CSRF token on writes. Errors return `{error: {code, message}}` with the right HTTP status. Every write is rate-limited per user and per IP.
+All endpoints live under `/api` except the Auth row, return JSON, and use the session cookie plus a CSRF token on writes. Errors return `{error: {code, message}}` with the right HTTP status. Every write is rate-limited per user and per IP.
 
 | Area | Endpoints |
 | --- | --- |
-| Auth | `GET /auth/:provider/start`, `GET /auth/:provider/callback`, `POST /auth/signout`, `POST /auth/signout-all` |
+| Auth (at the site root, not under `/api`) | `GET /auth/:provider/start`, `GET /auth/:provider/callback`, `POST /auth/signout`, `POST /auth/signout-all`. `:provider` is one of `github`, `google`, `discord`, `gitlab`. The callback URLs registered with each provider are `https://cleed.qxmcu.workers.dev/auth/<provider>/callback` until the custom domain is live. |
 | Onboarding | `POST /onboarding/:step`, `GET /handles/check?h=` |
 | Consent | `POST /consent/request`, `POST /consent/resend`, `GET /consent/:token`, `POST /consent/:token/approve`, `POST /consent/:token/decline` |
 | Me | `GET /me`, `PATCH /me/profile`, `PATCH /me/prefs`, `GET/PUT /me/interests`, `GET/DELETE /me/sessions/:id`, `POST /me/identities/:provider/link`, `DELETE /me/identities/:id`, `POST /me/export`, `POST /me/delete`, `POST /me/delete/cancel` |
@@ -818,7 +823,7 @@ Each is a versioned Markdown file in the repo (`/legal/*.md`) with a version, ef
 | Page | Key contents |
 | --- | --- |
 | Terms of Service | Eligibility (14+, parental consent under 18, true age); account security; members own content and grant a non-exclusive, royalty-free licence to display it on Cleed; members promise they have the rights to what they post; prohibited content (the IT Rules list, including unlawful AI-generated media); Cleed is an intermediary and doesn't edit posts; right to remove content and close accounts; disclaimers ("as is", free service); limitation of liability; members indemnify Cleed for their own content; third-party services (GitHub, Google, Telegram, etc.); Indian law, Thiruvananthapuram courts; notice before changes; contact |
-| Privacy Notice | The itemised data list, purposes, legal basis (consent or legitimate use), who processes it (Cloudflare, Resend, Telegram if connected), retention periods, rights (access, correct, erase, nominate, grievance), how to withdraw, Data Protection Board complaint route, no sale, no ads, no AI training |
+| Privacy Notice | The itemised data list, purposes, legal basis (consent or legitimate use), who processes it (Cloudflare, the email provider once one is connected (Resend), Telegram if connected), retention periods, rights (access, correct, erase, nominate, grievance), how to withdraw, Data Protection Board complaint route, no sale, no ads, no AI training |
 | Community Guidelines | Global rules, speech policy, Mature rules, self-promo rule, examples of fine vs not fine |
 | Moderation and AI Transparency | What the AI checks, which models, that it never bans, labels and their meaning, the strike ladder, appeals, modlog, the monthly transparency report |
 | AI-generated Content | How members must label AI images and video, what's banned (deepfakes of real people without consent, sexual SGI), how Cleed labels and removes |

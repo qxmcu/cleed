@@ -4,12 +4,12 @@ Dec 11, 2026 · @john
 
 ## Summary
 
-Cleed v2 is a server-rendered website for builders, open to anyone 14+ who signs in with GitHub, Google, Discord, GitLab or Microsoft. Its selling point is **glass-box AI moderation**: AI checks every post, every decision is shown with its reason, and a human always has the final say. A News page brings in official and respected sources so members can discuss real updates. Everything runs at ₹0/month apart from the domain, and every limit below was checked against the provider's docs on 11 Dec 2026.
+Cleed v2 is a server-rendered website for builders, open to anyone 14+ who signs in with GitHub, Google, Discord or GitLab. Its selling point is **glass-box AI moderation**: AI checks every post, every decision is shown with its reason, and a human always has the final say. A News page brings in official and respected sources so members can discuss real updates. Everything runs at ₹0/month apart from the domain, and every limit below was checked against the provider's docs on 11 Dec 2026.
 
 | Area | v1 blueprint | v2 blueprint |
 | --- | --- | --- |
 | Platform | PWA with Web Push | Mobile-first responsive website with a home-screen manifest and Web Push; no app store, no offline mode |
-| Sign-in | Invites + AI pitch review + waitlist | GitHub, Google, Discord, GitLab, Microsoft. Members can join in; Builders (verified work) can post builds. |
+| Sign-in | Invites + AI pitch review + waitlist | GitHub, Google, Discord, GitLab. Members can join in; Builders (verified work) can post builds. |
 | Age | Not covered | 14+. Teens can read without an account; posting needs parental consent. |
 | AI's job | Screening applications | Moderating content: lenient on opinions, enforces each community's rules, shows reasons publicly |
 | Profiles | Basic profile | A portfolio site: pinned best builds, builds ranked by the community, letterpress Marks |
@@ -28,6 +28,8 @@ Every screen, state, flow, table and endpoint is listed in the build spec: Build
 ## Architecture
 
 Cleed is one Cloudflare Worker serving pages and the API, plus a GitHub Actions workflow for scheduled and CPU-heavy jobs.
+
+The Worker is named `cleed`. Until Cleed has its own domain it is served at `https://cleed.qxmcu.workers.dev`, and the OAuth apps' callback URLs are registered there as `/auth/<provider>/callback` (`github`, `google`, `discord`, `gitlab`). Moving to the custom domain later means adding the new callback URLs at each provider first.
 
 &#91;embedded content: Cleed v2 architecture · Cloudflare edge + GitHub Actions\]
 
@@ -57,7 +59,7 @@ One catch with Actions: GitHub can disable scheduled workflows in public repos a
 
 ## Sign-in and membership
 
-Anyone can sign in with GitHub, Google, Discord, GitLab or Microsoft, all of which have free OAuth. Signing in makes you a **Member**. Posting builds needs a **Builder** badge, which proves there's real work behind the account. This opens the door to designers and creators while keeping the build feed high-signal.
+Anyone can sign in with GitHub, Google, Discord or GitLab, all of which have free OAuth. Signing in makes you a **Member**. Posting builds needs a **Builder** badge, which proves there's real work behind the account. This opens the door to designers and creators while keeping the build feed high-signal.
 
 | Provider | Why include it | Notes |
 | --- | --- | --- |
@@ -65,9 +67,8 @@ Anyone can sign in with GitHub, Google, Discord, GitLab or Microsoft, all of whi
 | Google | Everyone has one, including designers and students | Trust the account only if `email_verified` is true |
 | Discord | Where student and game-dev communities already live | Scope `identify email`; check the `verified` flag |
 | GitLab | Developers who don't use GitHub | Same repo check as GitHub |
-| Microsoft | School and college accounts | Email isn't always verified; never use it for account linking |
 
-Apple sign-in is left out because it needs a paid Apple developer account ($99/year).
+Apple sign-in is left out because it needs a paid Apple developer account ($99/year). Microsoft sign-in was dropped (decision, 12 Dec 2026).
 
 | Tier | How you get it | What you can do |
 | --- | --- | --- |
@@ -315,13 +316,15 @@ Members can fill in a full career profile themselves, like LinkedIn: work experi
 
 Members hear about activity through 4 free, unlimited channels: the in-site bell, Web Push, a Telegram bot and a Discord webhook. Email is used only for account, security and legal messages, a handful a day, so Resend's free plan (100/day) covers it with Brevo as a fallback.
 
+**Until the domain is bought, no email provider is connected.** Every account, security and legal email is written to a dev outbox instead of being sent: a row in the `email_outbox` table (recipient encrypted) and a line in the Worker log. Resend, with Brevo as fallback, is connected after the domain is bought and verified for sending; the same table then becomes the send log.
+
 | Channel | Used for | Cost |
 | --- | --- | --- |
 | In-site bell | Everything, grouped and kept 30 days | ₹0 |
 | Web Push | Feedback, replies, mentions, Ship Friday results, mod actions, the weekly "Best of Cleed"; bundled to at most 1 per 10 minutes, with quiet hours | ₹0, unlimited |
 | Telegram bot | The same as push, for people who prefer it or are on iPhone without home-screen install | ₹0 |
 | Discord webhook | The same, into the member's own server channel | ₹0 |
-| Email | New-device sign-in, provider linked/unlinked, parent consent, data export ready, account deletion, bans and suspensions, Terms or Privacy changes | ₹0 (well under 100/day) |
+| Email | New-device sign-in, provider linked/unlinked, parent consent, data export ready, account deletion, bans and suspensions, Terms or Privacy changes | ₹0 (well under 100/day). Dev outbox only until the domain is bought. |
 
 Cleed has no passwords because sign-in is OAuth only, so there are no password-reset emails. A member who loses access to one provider signs in with another linked provider; onboarding nudges everyone to link 2.
 
@@ -538,8 +541,8 @@ With AI pair-programming, the full scope reaches public launch in about 15 weeks
 
 | Phase | What "done" means |
 | --- | --- |
-| Setup + design system | Domain live, Worker deploys from GitHub, D1/R2/KV bound, Zero Trust on /admin, CSP + headers, billing alert. Design tokens, Fraunces + Inter, grain overlay, first 12 illustrations, Stylelint bans in place. |
-| Core, sign-ins, email | 5 OAuth providers with account linking, Member/Builder tiers, posts, flairs, Latest/Following, comments, votes, WebP uploads, notification bell, Web Push, Telegram bot, security emails |
+| Setup + design system | Worker `cleed` live at `https://cleed.qxmcu.workers.dev` (custom domain later), Worker deploys from GitHub, D1/R2/KV bound, Zero Trust on /admin, CSP + headers, billing alert. Design tokens, Fraunces + Inter, grain overlay, first 12 illustrations, Stylelint bans in place. |
+| Core, sign-ins, email | 4 OAuth providers (GitHub, Google, Discord, GitLab) with account linking, Member/Builder tiers, posts, flairs, Latest/Following, comments, votes, WebP uploads, notification bell, Web Push, Telegram bot, security emails (to the dev outbox until the domain and Resend are set up) |
 | Portfolios + feedback | Portfolio profile with pinned builds, build score sorting, Marks, Craft rank, Feedback button and the review-to-feature loop, PDF export |
 | AI moderation + filters | Llama Guard + rubric labels, swear masking, Mature labels, speech-policy nudges, held queue, public /modlog, appeals |
 | Legal + teen consent | All 18 legal pages, every consent checkbox with records, grievance inbox, consent records, teen read-only flow, parent verification method chosen |
@@ -575,7 +578,7 @@ The biggest risk is still too few active posters, not technology. Each risk belo
 
 **Open questions for you**
 
-- [ ] Domain: which TLD (`.dev`, `.so`, `.in`)?
+- [ ] Domain: which TLD (`.dev`, `.so`, `.in`)? Until then: `https://cleed.qxmcu.workers.dev`. Buying it unblocks Resend.
 - [ ] Who legally operates Cleed (must be 18+ to sign the provider contracts)?
 - [ ] Which 5–6 official communities to launch with?
 - [ ] Which news interests matter most to your first users?
