@@ -7,6 +7,7 @@
 	import type { Snippet } from 'svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 	import Spinner from './Spinner.svelte';
+	import { network } from './network.svelte.ts';
 
 	type Props = HTMLButtonAttributes & {
 		variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -14,6 +15,8 @@
 		loading?: boolean;
 		href?: string;
 		full?: boolean;
+		/** Disabled while offline (spec: Offline). */
+		needsNetwork?: boolean;
 		children: Snippet;
 		icon?: Snippet;
 	};
@@ -24,6 +27,7 @@
 		disabled = false,
 		href,
 		full = false,
+		needsNetwork = false,
 		type = 'button',
 		children,
 		icon,
@@ -42,7 +46,8 @@
 		class="btn {variant} {size}"
 		class:full
 		class:loading
-		disabled={disabled || loading}
+		disabled={disabled || loading || (needsNetwork && !network.online)}
+		title={needsNetwork && !network.online ? 'You’re offline' : undefined}
 		aria-busy={loading || undefined}
 		{...rest}
 	>

@@ -4,6 +4,10 @@ declare global {
 		interface Error {
 			code: string;
 			errorId?: string;
+			/** 429: seconds until a retry is allowed. */
+			retryAfter?: number;
+			/** Maintenance: expected end (epoch ms). */
+			until?: number;
 		}
 		interface Locals {
 			requestId: string;

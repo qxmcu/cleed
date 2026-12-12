@@ -16,6 +16,8 @@
 	import RightRail from './RightRail.svelte';
 	import Footer from './Footer.svelte';
 	import Toaster from '../Toaster.svelte';
+	import OfflineBar from '../OfflineBar.svelte';
+	import OldBrowserBanner from '../OldBrowserBanner.svelte';
 
 	type Props = {
 		user: ShellUser | null;
@@ -40,7 +42,9 @@
 </script>
 
 <a class="skip" href="#main">Skip to content</a>
+<OldBrowserBanner />
 <TopBar {user} {path} {csrfToken} bind:theme />
+<OfflineBar />
 
 <div class="body" class:signed-out={!user}>
 	<div class="nav-col"><LeftNav {user} {path} /></div>

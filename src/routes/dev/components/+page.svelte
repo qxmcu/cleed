@@ -38,6 +38,7 @@
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import Banner from '#lib/components/Banner.svelte';
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
+	import SuspendedPage from '#lib/components/SuspendedPage.svelte';
 	import Illustration, { type IllustrationName } from '#lib/components/Illustration.svelte';
 	import { BADGES, FLAIRS, MARKS, type BadgeKind } from '#lib/shared/catalog.ts';
 	import type { PostCardData } from '#lib/shared/view-types.ts';
@@ -830,6 +831,29 @@
 				{#snippet actions()}<Button size="sm">Turn on notifications</Button>{/snippet}
 			</Banner>
 		</div>
+	</section>
+
+	<section aria-labelledby="h-system">
+		<h2 id="h-system">System pages</h2>
+		<p class="label">
+			Each runs through the real error path: <a href="/dev/error/404">404</a> ·
+			<a href="/dev/error/401">401</a> · <a href="/dev/error/403">403</a> ·
+			<a href="/dev/error/429">429</a> · <a href="/dev/error/crash">500</a> ·
+			<a href="/dev/error/daily_limit">daily limit</a> ·
+			<a href="/dev/error/maintenance">maintenance</a>. The offline bar shows when the browser goes
+			offline (DevTools → Network → Offline).
+		</p>
+		<div class="panel">
+			<SuspendedPage
+				kind="suspended"
+				reason="Spam"
+				since="12 Dec 2026"
+				until="19 Dec 2026"
+				appealHref="/appeal/demo"
+				exportHref="/settings/data"
+			/>
+		</div>
+		<div class="row"><Button needsNetwork>Post build (needs network)</Button></div>
 	</section>
 
 	<section aria-labelledby="h-ill">

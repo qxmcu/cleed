@@ -10,7 +10,9 @@
 	let { children, data }: LayoutProps = $props();
 	let theme = $state(untrack(() => data.theme));
 	// The dev component gallery renders without the shell so it can use the full width.
-	const bare = $derived(page.route.id?.startsWith('/dev/') ?? false);
+	const bare = $derived(
+		(page.route.id?.startsWith('/dev/') && !page.route.id.startsWith('/dev/error')) ?? false
+	);
 </script>
 
 <svelte:head>
