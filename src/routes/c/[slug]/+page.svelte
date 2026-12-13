@@ -1,0 +1,498 @@
+<!--
+  Community page (build-spec › Community page). Header: banner, name, one-liner, members,
+  Join / Joined (menu: Leave, Mute), Share, notification level. Tabs: Posts (Hot, New, Top) and
+  About (description, numbered rules, mods, created date, modlog). Composer pre-set to this
+  community. States: archived (read-only), banned from this community, Mature-enabled community
+  behind a one-time 18+ notice, empty ("Be the first to post"), error, signed out.
+-->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { ChevronDown, Share2 } from '@lucide/svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Menu from '#lib/components/Menu.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import ShareSheet from '#lib/components/ShareSheet.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import LoadMore from '#lib/components/LoadMore.svelte';
+	import PostList from '#lib/components/post/PostList.svelte';
+	import { toast } from '#lib/components/toast.svelte.ts';
+	import { api } from '#lib/client/api.ts';
+	import { formatCount } from '#lib/shared/format.ts';
+	import { NOTIFY_LEVELS } from '#lib/shared/communities.ts';
+	import type { PostCardData } from '#lib/shared/view-types.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+	const c = $derived(data.community);
+
+	let items = $state<PostCardData[]>([]);
+	let pinned = $state<PostCardData[]>([]);
+	let cursor = $state<string | null>(null);
+	let joined = $state(false);
+	let muted = $state(false);
+	let level = $state('highlights');
+	let members = $state(0);
+	let busy = $state(false);
+	let loading = $state(false);
+	let moreError = $state<string | null>(null);
+	let shareOpen = $state(false);
+	let rulesOpen = $state(false);
+	let matureOk = $state(true);
+	let savedLevel = '';
+	$effect.pre(() => {
+		items = data.feed?.items ?? [];
+		pinned = data.feed?.pinned ?? [];
+		cursor = data.feed?.nextCursor ?? null;
+		joined = !!data.membership;
+		muted = data.membership?.muted ?? false;
+		level = data.membership?.notifyLevel ?? 'highlights';
+		savedLevel = level;
+		members = data.community.memberCount;
+	});
+	const MATURE_KEY = 'cleed.mature-community-ok';
+	onMount(() => {
+		if (c.allowMature && data.adult) {
+			const ok = JSON.parse(localStorage.getItem(MATURE_KEY) ?? '[]') as string[];
+			matureOk = ok.includes(c.slug);
+		}
+	});
+	function acceptMature() {
+		const ok = JSON.parse(localStorage.getItem(MATURE_KEY) ?? '[]') as string[];
+		localStorage.setItem(MATURE_KEY, JSON.stringify([...ok, c.slug]));
+		matureOk = true;
+	}
+
+	const base = $derived(`/c/${c.slug}`);
+	const tabs = $derived([
+		{ id: 'posts', label: 'Posts', href: base },
+		{ id: 'about', label: 'About', href: `${base}?tab=about` }
+	]);
+	const sorts = $derived([
+		{ id: 'hot', label: 'Hot', href: base },
+		{ id: 'new', label: 'New', href: `${base}?sort=new` },
+		{ id: 'top', label: 'Top', href: `${base}?sort=top` }
+	]);
+	const composeHref = $derived(
+		data.signedIn
+			? `/new?community=${c.id}`
+			: `/signin?next=${encodeURIComponent(`/new?community=${c.id}`)}`
+	);
+	const canPost = $derived(!c.archived && !data.banned);
+
+	async function join() {
+		busy = true;
+		const res = await api(`/communities/${c.slug}/join`, { method: 'POST' });
+		busy = false;
+		if (!res.ok) return void toast('error', res.message);
+		joined = true;
+		members += 1;
+		toast('success', `Joined ${c.name}`);
+	}
+	async function menu(id: string) {
+		if (id === 'leave') {
+			const res = await api(`/communities/${c.slug}/leave`, { method: 'POST' });
+			if (!res.ok) return void toast('error', res.message);
+			joined = false;
+			members = Math.max(0, members - 1);
+			toast('success', `Left ${c.name}`);
+		} else if (id === 'mute' || id === 'unmute') {
+			const on = id === 'mute';
+			const res = await api(`/communities/${c.slug}/membership`, {
+				method: 'PATCH',
+				body: { muted: on }
+			});
+			if (!res.ok) return void toast('error', res.message);
+			muted = on;
+			toast('success', on ? 'Muted' : 'Unmuted');
+		}
+	}
+	$effect(() => {
+		if (!joined || level === savedLevel) return;
+		const next = level;
+		savedLevel = next;
+		void api(`/communities/${c.slug}/membership`, {
+			method: 'PATCH',
+			body: { notifyLevel: next }
+		}).then((res) => (res.ok ? toast('success', 'Saved') : toast('error', res.message)));
+	});
+
+	async function more() {
+		if (!cursor) return;
+		loading = true;
+		const res = await api<{ items: PostCardData[]; nextCursor: string | null }>(
+			`/communities/${c.slug}/posts?sort=${data.sort}&cursor=${encodeURIComponent(cursor)}`
+		);
+		loading = false;
+		if (!res.ok) return void (moreError = res.message);
+		moreError = null;
+		items = [...items, ...res.data.items];
+		cursor = res.data.nextCursor;
+	}
+	const date = (at: number) =>
+		new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+</script>
+
+<svelte:head>
+	<title>{c.name} · Communities · cleed.</title>
+	<meta name="description" content={c.oneLiner || c.description.slice(0, 160)} />
+	<link rel="canonical" href={base} />
+</svelte:head>
+
+<section class="community" aria-labelledby="c-h">
+	<header class="head">
+		<div class="banner tone-{c.banner.color}" aria-hidden="true">
+			<span class="m1"></span><span class="m2"></span><span class="m3"></span>
+		</div>
+		<div class="title">
+			<h1 id="c-h">{c.name}</h1>
+			<p class="slug muted">c/{c.slug}{c.official ? ' · Official' : ''}</p>
+			{#if c.oneLiner}<p class="one">{c.oneLiner}</p>{/if}
+			<p class="muted">
+				{formatCount(members)} members · {formatCount(c.postsThisWeek)} posts this week
+			</p>
+		</div>
+		<div class="actions">
+			{#if !data.signedIn}
+				<Button href="/signin?next={encodeURIComponent(base)}">Join</Button>
+			{:else if !joined}
+				<Button loading={busy} onclick={join} disabled={c.archived}>Join</Button>
+			{:else}
+				<Menu
+					label="Joined"
+					items={[
+						{ id: muted ? 'unmute' : 'mute', label: muted ? 'Unmute' : 'Mute' },
+						{ id: 'leave', label: 'Leave', danger: true }
+					]}
+					onselect={menu}
+					triggerClass="joined"
+				>
+					{#snippet trigger()}Joined <ChevronDown
+							size={16}
+							strokeWidth={1.5}
+							aria-hidden="true"
+						/>{/snippet}
+				</Menu>
+			{/if}
+			<Button variant="ghost" onclick={() => (shareOpen = true)}>
+				{#snippet icon()}<Share2 size={16} strokeWidth={1.5} aria-hidden="true" />{/snippet}
+				Share
+			</Button>
+			{#if data.canModerate}<Button variant="ghost" href="{base}/mod">Mod tools</Button>{/if}
+		</div>
+		{#if joined}
+			<div class="level">
+				<Select
+					label="Notifications"
+					options={NOTIFY_LEVELS.map((l) => ({ value: l.id, label: l.label }))}
+					bind:value={level}
+				/>
+			</div>
+		{/if}
+	</header>
+
+	{#if c.archived}
+		<p class="notice" role="status">
+			Read-only since {c.archivedAt ? date(c.archivedAt) : 'it was archived'}.
+		</p>
+	{:else if data.banned}
+		<p class="notice" role="status">
+			You can read but not post. <a href="{base}?tab=about">Appeal to the mods</a>.
+		</p>
+	{/if}
+
+	<Tabs {tabs} active={data.tab} label="Community sections" />
+
+	{#if data.tab === 'about'}
+		<div class="about">
+			{#if c.description}<p>{c.description}</p>{/if}
+			<h2>Rules</h2>
+			{#if data.rules.length}
+				<ol class="rules">
+					{#each data.rules as r (r.id)}<li>
+							<strong>{r.title}</strong><span>{r.text}</span>
+						</li>{/each}
+				</ol>
+			{:else}
+				<p class="muted">Cleed’s Community Guidelines apply.</p>
+			{/if}
+			<h2>Mods</h2>
+			{#if data.mods.length}
+				<ul class="mods">
+					{#each data.mods as m (m.handle)}
+						<li><a href="/@{m.handle}">{m.name}</a>{m.owner ? ' · Owner' : ''}</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="muted">Moderated by Cleed’s admins.</p>
+			{/if}
+			<p class="muted">
+				Created {date(c.createdAt)} · <a href="{base}/modlog">Modlog</a> · Legal complaints go to
+				<a href="/legal/grievance">Cleed’s grievance officer</a>.
+			</p>
+		</div>
+	{:else if c.allowMature && data.adult && !matureOk}
+		<div class="mature">
+			<h2>This community allows Mature posts</h2>
+			<p>Mature posts stay blurred until you tap them. You must be 18 or over.</p>
+			<Button variant="primary" onclick={acceptMature}>I’m 18+, continue</Button>
+		</div>
+	{:else}
+		{#if canPost}
+			<div class="compose">
+				<Button variant="primary" href={composeHref}>Post in {c.name}</Button>
+				{#if data.rules.length}
+					<button
+						type="button"
+						class="rules-toggle"
+						aria-expanded={rulesOpen}
+						aria-controls="rules-box"
+						onclick={() => (rulesOpen = !rulesOpen)}
+					>
+						Rules ({data.rules.length})
+						<ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
+					</button>
+				{/if}
+			</div>
+			{#if rulesOpen}
+				<ol class="rules" id="rules-box">
+					{#each data.rules as r (r.id)}<li>
+							<strong>{r.title}</strong><span>{r.text}</span>
+						</li>{/each}
+				</ol>
+			{/if}
+		{/if}
+		<Tabs variant="segmented" tabs={sorts} active={data.sort} label="Sort posts" />
+		{#if data.failed}
+			<EmptyState
+				illustration="server-error"
+				title="Posts aren’t loading"
+				text="Something broke on our side. It's been logged."
+			>
+				{#snippet action()}<Button onclick={() => location.reload()}>Try again</Button>{/snippet}
+			</EmptyState>
+		{:else if !items.length && !pinned.length}
+			<EmptyState illustration="empty-feed" title="Be the first to post" text="Nothing here yet." />
+		{:else}
+			{#if pinned.length}
+				<h2 class="visually-hidden">Pinned</h2>
+				<PostList
+					bind:items={pinned}
+					canSeeMature={data.canSeeMature}
+					canDownvote={data.canDownvote}
+					label="Pinned posts"
+				/>
+			{/if}
+			<PostList
+				bind:items
+				canSeeMature={data.canSeeMature}
+				canDownvote={data.canDownvote}
+				label="Posts"
+			/>
+			<LoadMore hasMore={!!cursor} {loading} error={moreError} onmore={more} />
+		{/if}
+	{/if}
+</section>
+
+<ShareSheet bind:open={shareOpen} url="{data.origin}{base}" title={c.name} />
+
+<style>
+	.community {
+		display: grid;
+		gap: var(--space-4);
+		min-width: 0;
+	}
+
+	.head {
+		display: grid;
+		gap: var(--space-3);
+		overflow: hidden;
+		border-radius: var(--radius-card);
+		background: var(--surface);
+		padding-bottom: var(--space-4);
+	}
+
+	.head > :not(.banner) {
+		padding: 0 var(--space-4);
+	}
+
+	.banner {
+		position: relative;
+		height: 88px;
+		overflow: hidden;
+		background: var(--raised);
+	}
+
+	.banner span {
+		position: absolute;
+		display: block;
+		border-radius: var(--radius-full);
+		opacity: 0.85;
+	}
+
+	.m1 {
+		top: -20px;
+		left: 8%;
+		width: 90px;
+		height: 90px;
+	}
+
+	.m2 {
+		top: 30px;
+		left: 45%;
+		width: 50px;
+		height: 50px;
+	}
+
+	.m3 {
+		top: -10px;
+		right: 6%;
+		width: 70px;
+		height: 70px;
+	}
+
+	.tone-terracotta span {
+		background: var(--terracotta);
+	}
+
+	.tone-ochre span {
+		background: var(--ochre);
+	}
+
+	.tone-olive span {
+		background: var(--olive);
+	}
+
+	.tone-dusty-blue span {
+		background: var(--dusty-blue);
+	}
+
+	.tone-clay span {
+		background: var(--clay);
+	}
+
+	.title {
+		display: grid;
+		gap: var(--space-1);
+	}
+
+	h1 {
+		margin: 0;
+		font-family: var(--font-heading);
+		overflow-wrap: anywhere;
+	}
+
+	h2 {
+		margin: 0;
+		font-size: var(--text-small-heading);
+	}
+
+	p {
+		margin: 0;
+	}
+
+	.muted {
+		color: var(--muted);
+		font-size: var(--text-secondary);
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.actions :global(.joined) {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-height: var(--tap);
+		padding: 0 var(--space-4);
+		border: 0;
+		border-radius: var(--radius-button);
+		background: var(--selected);
+		color: var(--paper);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.level {
+		max-width: 280px;
+	}
+
+	.notice {
+		padding: var(--space-3);
+		border-radius: var(--radius-input);
+		background: var(--fill);
+		color: var(--ochre-text);
+	}
+
+	.notice a {
+		color: inherit;
+	}
+
+	.about,
+	.mature {
+		display: grid;
+		gap: var(--space-3);
+		padding: var(--space-4);
+		border-radius: var(--radius-card);
+		background: var(--surface);
+	}
+
+	.mature {
+		justify-items: start;
+	}
+
+	.rules {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+		padding-left: var(--space-5);
+	}
+
+	.rules li {
+		display: grid;
+		gap: 2px;
+	}
+
+	.rules span {
+		color: var(--muted);
+		font-size: var(--text-secondary);
+	}
+
+	.mods {
+		margin: 0;
+		padding-left: var(--space-5);
+	}
+
+	a {
+		color: var(--dusty-blue-text);
+	}
+
+	.compose {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.rules-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-height: var(--tap);
+		padding: 0 var(--space-3);
+		border: 0;
+		border-radius: var(--radius-button);
+		background: var(--fill);
+		color: var(--paper);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.rules-toggle:hover {
+		background: var(--hover);
+	}
+</style>
