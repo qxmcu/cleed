@@ -449,6 +449,12 @@
 				</section>
 			{/if}
 			<Markdown html={post.html} />
+			{#if post.news}
+				<a class="link-card" href={post.news.url}>
+					<span class="muted">News · {post.news.source}</span>
+					<strong>{post.news.title}</strong>
+				</a>
+			{/if}
 			{#if post.link}
 				<a
 					class="link-card"

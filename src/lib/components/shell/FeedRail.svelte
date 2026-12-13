@@ -67,7 +67,7 @@
 				<ul>
 					{#each card.items as n (n.id)}
 						<li>
-							<a href="/news/{n.id}/{n.slug ?? ''}">{n.title}</a>
+							<a href="/news/{n.id}/{n.slug || 'item'}">{n.title}</a>
 							<span class="muted">{n.source}</span>
 						</li>
 					{/each}

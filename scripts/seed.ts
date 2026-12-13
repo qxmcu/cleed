@@ -652,60 +652,25 @@ for (const b of posts.filter((p) => p.isBuild)) {
 }
 
 // ── News ─────────────────────────────────────────────────────────────
+// The allowlist itself comes from migration 0008; these four rows match its ids (OR IGNORE) so
+// the seed also works on a database that predates it.
 const sources = [
+	['pib', 'PIB press releases', 'https://pib.gov.in/PressReleasePage.aspx', 'A', 'india_tech'],
 	[
-		'PIB press releases',
-		'https://pib.gov.in/RssMain.aspx',
-		'A',
-		'PIB copyright policy: free reproduction if accurate',
-		'india_tech'
-	],
-	[
+		'cisa',
 		'CISA advisories',
-		'https://www.cisa.gov/cybersecurity-advisories/all.xml',
+		'https://www.cisa.gov/news-events/cybersecurity-advisories',
 		'A',
-		'US federal work, public domain',
 		'security'
 	],
-	[
-		'GitHub Blog',
-		'https://github.blog/feed/',
-		'B',
-		'Headline, feed excerpt and link only',
-		'open_source'
-	],
-	[
-		'Cloudflare Blog',
-		'https://blog.cloudflare.com/rss/',
-		'B',
-		'Headline, feed excerpt and link only',
-		'web'
-	]
-].map(
-	([name, url, tier, licence, topic]): {
-		id: string;
-		name: string;
-		url: string;
-		tier: string;
-		licence: string;
-		topic: string;
-		enabled: number;
-		created_at: number;
-	} => {
-		const s = {
-			id: id(ago(60 * DAY)),
-			name: name!,
-			url: url!,
-			tier: tier!,
-			licence: licence!,
-			topic: topic!,
-			enabled: 1,
-			created_at: ago(60 * DAY)
-		};
-		insert('news_sources', s);
-		return s;
-	}
-);
+	['github-blog', 'GitHub Blog', 'https://github.blog/news-insights', 'B', 'open_source'],
+	['cloudflare-blog', 'Cloudflare Blog', 'https://blog.cloudflare.com/post', 'B', 'web']
+].map(([sid, name, url, tier, topic]) => {
+	out.push(
+		`INSERT OR IGNORE INTO news_sources (id, name, url, tier, licence, topic) VALUES (${[sid, name, url, tier, 'See /admin/news-sources', topic].map(q).join(', ')});`
+	);
+	return { id: sid!, tier: tier!, url: url! };
+});
 const news = [
 	[0, 'Scheme announced for student innovation labs in polytechnics', ['india_tech']],
 	[1, 'Advisory: patch widely used VPN appliances', ['security']],
@@ -718,7 +683,7 @@ news.forEach(([si, title, topics], i) => {
 	insert('news_items', {
 		id: id(created),
 		source_id: s.id,
-		url: `${s.url.replace(/\/[^/]*$/, '')}/demo-${i}`,
+		url: `${s.url}/demo-${i}`,
 		url_hash: `demo-${i}`,
 		title,
 		excerpt: 'Demo excerpt from the feed. In production this comes from the source feed itself.',

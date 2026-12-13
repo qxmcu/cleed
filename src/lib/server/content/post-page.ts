@@ -39,6 +39,8 @@ export type PostPage = {
 			description: string | null;
 			site: string | null;
 		} | null;
+		/** The news item a Discussion is about. */
+		news: { url: string; title: string; source: string } | null;
 		images: { key: string; alt: string; ai: boolean }[];
 		author: {
 			id: string;
@@ -99,6 +101,7 @@ type Row = {
 	pinned_comment_id: string | null;
 	link_url: string | null;
 	link_meta: string | null;
+	news_json: string | null;
 	images: string;
 	slug: string;
 	community_id: string | null;
@@ -121,7 +124,9 @@ export async function loadPostPage(
 		`SELECT p.id, p.author_id, p.type, p.title, p.body_html, p.body_html_masked, p.flair, p.status, p.is_locked,
 		        p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.score, p.comment_count, p.created_at, p.edited_at,
 		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id, p.community_hidden, p.also_main, p.hub_id,
-		        u.handle, u.display_name, u.status AS author_status, u.is_builder
+		        u.handle, u.display_name, u.status AS author_status, u.is_builder,
+		        (SELECT json_object('id', n.id, 'slug', n.slug, 'title', n.title, 'source', s.name)
+		           FROM news_items n JOIN news_sources s ON s.id = n.source_id WHERE n.id = p.news_item_id) AS news_json
 		   FROM posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.id = ?`,
 		id
 	);
@@ -240,6 +245,20 @@ export async function loadPostPage(
 			site: meta.site ?? null
 		};
 	}
+	let news: PostPage['post']['news'] = null;
+	if (!gone && p.news_json) {
+		try {
+			const n = JSON.parse(p.news_json) as {
+				id: string;
+				slug: string | null;
+				title: string;
+				source: string;
+			};
+			news = { url: `/news/${n.id}/${n.slug || 'item'}`, title: n.title, source: n.source };
+		} catch {
+			news = null;
+		}
+	}
 	const title = build?.name ?? p.title;
 	const matureMode: PostPage['matureMode'] = !p.is_mature
 		? 'shown'
@@ -279,6 +298,7 @@ export async function loadPostPage(
 			isOwn: own,
 			topAnswerId: p.pinned_comment_id,
 			link,
+			news,
 			images: gone ? [] : safeJson(p.images),
 			author: gone
 				? null

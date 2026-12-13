@@ -1,0 +1,55 @@
+# News ingest (blueprint › News page): every 30 minutes, fetch the allowlisted feeds and POST
+# signed batches to /api/ingest. Weekly, a heartbeat commit keeps the repository active so
+# GitHub never disables these schedules (it does after 60 days without activity).
+name: News ingest
+
+on:
+  schedule:
+    - cron: '12,42 * * * *' # ingest
+    - cron: '0 3 * * 0' # weekly heartbeat (Sunday 08:30 IST)
+  workflow_dispatch:
+    inputs:
+      job:
+        description: What to run
+        required: true
+        type: choice
+        options: [ingest, heartbeat]
+
+concurrency:
+  group: news-${{ github.event.schedule || inputs.job }}
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    if: github.event.schedule == '12,42 * * * *' || inputs.job == 'ingest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fetch feeds and post to /api/ingest
+        env:
+          JOBS_HMAC_KEY: ${{ secrets.JOBS_HMAC_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/news-ingest.ts
+
+  heartbeat:
+    if: github.event.schedule == '0 3 * * 0' || inputs.job == 'heartbeat'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Commit the heartbeat file
+        run: |
+          date -u +%Y-%m-%dT%H:%M:%SZ > .github/heartbeat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/heartbeat
+          git commit -m "chore: weekly heartbeat [skip ci]"
+          git push
