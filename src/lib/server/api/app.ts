@@ -26,6 +26,7 @@ import { accountRoutes } from './account.ts';
 import { legalRoutes } from './legal.ts';
 import { newsRoutes } from './news.ts';
 import { communityRoutes } from './communities.ts';
+import { dmRoutes } from './dm.ts';
 
 export type ApiEnv = {
 	Bindings: Env;
@@ -82,6 +83,7 @@ export function createApi() {
 	api.route('/', searchRoutes());
 	api.route('/', newsRoutes());
 	api.route('/', communityRoutes());
+	api.route('/', dmRoutes());
 	api.route('/', consentRoutes());
 	api.route('/', accountRoutes());
 	api.route('/', legalRoutes());

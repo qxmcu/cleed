@@ -1,6 +1,7 @@
 // The moderation triage queue and decision context (admin queue and the ⋯ menu's Moderate sheet).
 // One item per target: its reports grouped by reason, AI labels with reasons, held state, appeal
 // or Track A confirmation, plus the member's strike history and a pre-filled suggestion.
+import { dmReportSummary } from './dm.ts';
 import { b64url } from '../keys.ts';
 import { REPORT_REASONS } from '../../shared/reports.ts';
 import type { SessionUser } from '../auth/session.ts';
@@ -383,6 +384,7 @@ type CaseRow = {
 
 /** Everything a moderator needs to decide on one item, on one screen. */
 export async function triageItem(db: Db, viewer: SessionUser, key: string, now = Date.now()) {
+	if (key.startsWith('dm:')) return dmReportSummary(db, key);
 	if (key.startsWith('grievance:')) {
 		const grievance = await db.first<Record<string, string | number | null>>(
 			'SELECT id, type, target_url, description, received_at, ack_at, deadline FROM grievances WHERE id = ?',

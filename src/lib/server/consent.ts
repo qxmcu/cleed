@@ -20,7 +20,9 @@ export const CONSENT_VERSIONS = {
 	connection_discord: '1.0',
 	push: '1.0',
 	career_import: '1.0',
-	builder_fetch: '1.0'
+	builder_fetch: '1.0',
+	dm_terms: '1.0',
+	trusted_parent: '1.0'
 } as const;
 export type ConsentType = keyof typeof CONSENT_VERSIONS;
 

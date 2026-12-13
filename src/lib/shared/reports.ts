@@ -8,6 +8,7 @@ export const REPORT_REASONS = [
 	{ id: 'doxxing', label: 'Personal info (doxxing)' },
 	{ id: 'malware', label: 'Malware or phishing' },
 	{ id: 'impersonation', label: 'Impersonation' },
+	{ id: 'grooming', label: 'Unsafe contact with a teen' },
 	{ id: 'fake_role', label: 'Fake role or impersonation' },
 	{ id: 'community_rule', label: 'Breaks community rule' },
 	{ id: 'other', label: 'Something else' }

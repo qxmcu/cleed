@@ -11,7 +11,14 @@ import { ulid } from '../../shared/ulid.ts';
 import { notifyModerators } from '../moderation/alerts.ts';
 
 /** Reports that sort to the top of the queue (reporter under 18, or the most harmful kinds). */
-const URGENT_REASONS = new Set(['self_harm', 'doxxing', 'malware', 'sexual', 'harassment']);
+export const URGENT_REASONS = new Set([
+	'self_harm',
+	'doxxing',
+	'malware',
+	'sexual',
+	'harassment',
+	'grooming'
+]);
 
 export function reportRoutes() {
 	const r = new Hono<ApiEnv>();

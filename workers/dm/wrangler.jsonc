@@ -1,0 +1,17 @@
+{
+	"$schema": "../../node_modules/wrangler/config-schema.json",
+	// Live relay for direct messages: one Durable Object per conversation, WebSockets with
+	// hibernation. Message text never passes through it. The main `cleed` Worker binds the
+	// class by script_name and is the only caller of its RPC methods.
+	"name": "cleed-dm",
+	"account_id": "6589515d021b1082a7305ec9f7ff963b",
+	"main": "room.ts",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	"observability": { "enabled": true },
+	"vars": { "APP_ORIGIN": "https://cleed.qxmcu.workers.dev" },
+	"durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "DmRoom" }] },
+	// Only SQLite-backed Durable Objects are available on the Workers Free plan.
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["DmRoom"] }]
+}
