@@ -16,8 +16,10 @@
 		EyeOff,
 		Flag,
 		Pencil,
-		Trash2
+		Trash2,
+		Shield
 	} from '@lucide/svelte';
+	import { canModerate } from '#lib/client/moderation.svelte.ts';
 	import type { PostCardData } from '#lib/shared/view-types.ts';
 	import type { MatureMode } from '#lib/shared/mature.ts';
 	import Avatar from './Avatar.svelte';
@@ -60,7 +62,10 @@
 					{ id: 'mute', label: 'Mute author', icon: VolumeX },
 					{ id: 'hide', label: 'Hide this post', icon: EyeOff },
 					{ id: 'report', label: 'Report', icon: Flag, danger: true, separatorBefore: true }
-				])
+				]),
+		...(signedIn && canModerate(post.community?.slug)
+			? [{ id: 'moderate', label: 'Moderate', icon: Shield, separatorBefore: true }]
+			: [])
 	]);
 	const blockedForNewcomer = $derived(
 		post.newHere ? 'New here: their first 3 posts can’t be downvoted.' : null

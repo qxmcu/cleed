@@ -25,6 +25,7 @@
 	import Career from '#lib/components/profile/Career.svelte';
 	import { api } from '#lib/client/api.ts';
 	import { sendReport } from '#lib/client/post-actions.ts';
+	import { canModerate, openModeration } from '#lib/client/moderation.svelte.ts';
 	import { toast } from '#lib/components/toast.svelte.ts';
 	import { REPORT_REASONS } from '#lib/shared/reports.ts';
 	import { MARKS } from '#lib/shared/catalog.ts';
@@ -82,6 +83,9 @@
 					{ id: 'block', label: data.blocked ? 'Unblock' : 'Block' },
 					{ id: 'report', label: 'Report', danger: true, separatorBefore: true }
 				]
+			: []),
+		...(data.signedIn && !data.own && canModerate(null)
+			? [{ id: 'moderate', label: 'Moderate', separatorBefore: true }]
 			: [])
 	]);
 	async function action(id: string) {
@@ -95,6 +99,7 @@
 			toast(res.ok ? 'success' : 'error', res.ok ? `Muted @${p.handle}` : res.message);
 		} else if (id === 'block') await toggleBlock();
 		else if (id === 'report') reportOpen = true;
+		else if (id === 'moderate') openModeration('user:' + p.id);
 	}
 	async function toggleBlock() {
 		const res = await api(`/block/${p.id}`, { method: data.blocked ? 'DELETE' : 'POST', body: {} });

@@ -17,7 +17,12 @@ export function dismiss(id: number) {
 	timers.delete(id);
 }
 
-export function toast(kind: ToastKind, message: string, onundo?: () => void): number {
+export function toast(
+	kind: ToastKind,
+	message: string,
+	onundo?: () => void,
+	ms: number = TOAST_MS[kind]
+): number {
 	const id = nextId++;
 	toasts.push({ id, kind, message, onundo });
 	if (toasts.length > 3) {
@@ -26,7 +31,7 @@ export function toast(kind: ToastKind, message: string, onundo?: () => void): nu
 	}
 	timers.set(
 		id,
-		setTimeout(() => dismiss(id), TOAST_MS[kind])
+		setTimeout(() => dismiss(id), ms)
 	);
 	return id;
 }
