@@ -37,7 +37,8 @@ export const LEGAL_ORDER = [
 	'brand',
 	'disclaimer',
 	'cookies',
-	'accessibility'
+	'accessibility',
+	'transparency'
 ] as const;
 
 export function parseLegal(slug: string, raw: string): LegalDoc {

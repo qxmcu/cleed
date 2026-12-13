@@ -16,6 +16,7 @@ export const EVENTS = {
 	mod_action: { bell: true, push: true, chat: false, tab: 'mod', group: false },
 	// Moderators only: new reports to review (the emergency runbook pings phones via push and Telegram).
 	mod_report: { bell: true, push: true, chat: true, tab: 'mod', group: true },
+	legal_alert: { bell: true, push: true, chat: true, tab: 'mod', group: false },
 	digest: { bell: true, push: true, chat: true, tab: 'all', group: false },
 	provider_linked: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	provider_unlinked: { bell: true, push: false, chat: false, tab: 'all', group: false },
@@ -63,6 +64,12 @@ export const SETTINGS_EVENTS: {
 	{
 		type: 'mod_report',
 		label: 'New reports to review (moderators)',
+		channels: ['bell', 'push', 'telegram', 'discord'],
+		moderatorsOnly: true
+	},
+	{
+		type: 'legal_alert',
+		label: 'Grievances and legal deadlines (admins)',
 		channels: ['bell', 'push', 'telegram', 'discord'],
 		moderatorsOnly: true
 	},

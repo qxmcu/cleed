@@ -11,6 +11,9 @@ import { SIG_HEADER, TS_HEADER, verifyJob } from '../jobs.ts';
 import { flushOutbox } from '../notify/flush.ts';
 import { istWeek, scoreWeek, weekBounds } from '../content/ship-friday.ts';
 import { pendingChecks, recordResults } from '../content/builder-checks.ts';
+import { expireRequests } from '../consent/teen.ts';
+import { remindInactive, wipeDueAccounts } from '../account.ts';
+import { escalateGrievances } from '../legal/grievances.ts';
 
 export function jobRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -81,9 +84,28 @@ export function jobRoutes() {
 				now - 30 * 86_400_000
 			),
 			c.env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now),
-			c.env.DB.prepare('DELETE FROM appeal_sessions WHERE expires_at < ?').bind(now)
+			c.env.DB.prepare('DELETE FROM appeal_sessions WHERE expires_at < ?').bind(now),
+			c.env.DB.prepare('DELETE FROM consent_outcomes WHERE expires_at < ?').bind(now),
+			c.env.DB.prepare('DELETE FROM data_exports WHERE expires_at < ?').bind(now)
 		]);
-		return c.json({ deleted: res.map((x) => x.meta.changes ?? 0) });
+		// Teen sign-ups whose parent link ran out, accounts past their 14-day grace, and the
+		// 3-monthly rules reminder by email for members who haven't visited (Takedown deadlines).
+		const [teens, wiped, reminded] = [
+			await expireRequests(c.env, now),
+			await wipeDueAccounts(c.env, now),
+			await remindInactive(c.env, now)
+		];
+		return c.json({
+			deleted: res.map((x) => x.meta.changes ?? 0),
+			...teens,
+			...wiped,
+			...reminded
+		});
+	});
+
+	// Every 15 minutes: repeat legal alerts nobody has acknowledged (emergency runbook step 1).
+	r.post('/jobs/grievance-escalate', async (c) => {
+		return c.json(await escalateGrievances(c.env));
 	});
 
 	// Copies banned accounts and fingerprints from D1 to the one KV key the ban list lives in.

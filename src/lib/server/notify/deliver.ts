@@ -48,7 +48,8 @@ export async function deliver(env: Env, d: Delivery, now = Date.now()): Promise<
 		channelEnabled(d.prefs, d.type, c)
 	);
 	if (!channels.length) return;
-	const sendAfter = releaseTime(d.prefs, now);
+	// Legal deadlines (2–3 hours) can't wait for quiet hours to end (emergency runbook step 1).
+	const sendAfter = d.type === 'legal_alert' ? now : releaseTime(d.prefs, now);
 	const payload = JSON.stringify({ type: d.type, text: d.text, url: d.url, group: d.groupKey });
 	await env.DB.batch(
 		channels.map((channel) =>

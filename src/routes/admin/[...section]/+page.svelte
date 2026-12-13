@@ -4,6 +4,16 @@
 	import { enhance } from '$app/forms';
 	import Button from '#lib/components/Button.svelte';
 	import AdminNav from '#lib/components/mod/AdminNav.svelte';
+	import CountdownChip from '#lib/components/CountdownChip.svelte';
+
+	// A post or comment named by a grievance: "post:ID", or a /p/ID or /b/ID link on Cleed.
+	function grievanceTarget(url: unknown): string | null {
+		if (typeof url !== 'string') return null;
+		if (/^(post|comment):[0-9A-Z]{26}$/.test(url)) return url;
+		const m = /\/(?:p|b)\/([0-9A-Z]{26})(?:[/?#]|$)/.exec(url);
+		return m ? 'post:' + m[1] : null;
+	}
+	const ACK_MS = 24 * 3_600_000;
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -224,12 +234,22 @@
 				<h2 class:high={Number(item.deadline) < Date.now() && !item.resolved_at}>{item.type}</h2>
 				<p>{item.description}</p>
 				<p>{item.target_url}</p>
-				<p>Deadline · {date(Number(item.deadline))}</p>
-				{#if typeof item.target_url === 'string' && /^(post|comment):[0-9A-Z]{26}$/.test(item.target_url)}
+				<p>Received · {date(Number(item.received_at))}</p>
+				{#if !item.resolved_at}
+					<p class="timers">
+						{#if !item.ack_at}
+							<CountdownChip until={Number(item.received_at) + ACK_MS} label="Acknowledge in" />
+						{/if}
+						<CountdownChip until={Number(item.deadline)} label="Deadline in" />
+					</p>
+				{:else}
+					<p>Resolved · {date(Number(item.resolved_at))}</p>
+				{/if}
+				{#if grievanceTarget(item.target_url) && !item.resolved_at}
 					<form method="POST" use:enhance>
 						<input type="hidden" name="_csrf" value={page.data.csrfToken} />
 						<input type="hidden" name="form" value="moderate" />
-						<input type="hidden" name="target" value={item.target_url} />
+						<input type="hidden" name="target" value={grievanceTarget(item.target_url)} />
 						{@render reason()}<Button
 							type="submit"
 							variant="primary"
@@ -381,5 +401,11 @@
 
 	.high {
 		color: var(--clay-text);
+	}
+
+	.timers {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 </style>
