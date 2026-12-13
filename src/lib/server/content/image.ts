@@ -19,11 +19,7 @@ const ascii = (b: Uint8Array, i: number, n: number) => String.fromCharCode(...b.
 /** GIFs are accepted only where the caller allows them (GIF uploads for comments and chat). */
 export function sniffImage(b: Uint8Array, opts: { gif?: boolean } = {}): ImageInfo | null {
 	let info: ImageInfo | null = null;
-	if (
-		opts.gif &&
-		b.length >= 10 &&
-		(ascii(b, 0, 6) === 'GIF87a' || ascii(b, 0, 6) === 'GIF89a')
-	) {
+	if (opts.gif && b.length >= 10 && (ascii(b, 0, 6) === 'GIF87a' || ascii(b, 0, 6) === 'GIF89a')) {
 		info = { mime: 'image/gif', ext: 'gif', width: u16le(b, 6), height: u16le(b, 8) };
 	} else if (
 		b.length >= 24 &&

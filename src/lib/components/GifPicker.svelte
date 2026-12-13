@@ -96,7 +96,7 @@
 			{/each}
 		</ul>
 		{#if cursor}
-			<Button variant="ghost" loading={loading} onclick={() => load(false)}>More GIFs</Button>
+			<Button variant="ghost" {loading} onclick={() => load(false)}>More GIFs</Button>
 		{/if}
 	{/if}
 	{#if allowUpload}

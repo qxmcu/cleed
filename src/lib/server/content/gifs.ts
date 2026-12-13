@@ -8,7 +8,13 @@ import { isAdmin } from '../permissions.ts';
 
 export const GIF_PAGE = 25;
 
-export type GifItem = { key: string; title: string; url: string | null; width: number; height: number };
+export type GifItem = {
+	key: string;
+	title: string;
+	url: string | null;
+	width: number;
+	height: number;
+};
 
 const urlFor = (env: Env, key: string) =>
 	env.MEDIA_ORIGIN ? `${env.MEDIA_ORIGIN.replace(/\/$/, '')}/${key}` : null;

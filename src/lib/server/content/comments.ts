@@ -108,11 +108,7 @@ function useMediaOrigin(env: Env) {
  * Checks a comment's photo or GIF: a live GIF from the Cleed GIF set, or the member's own
  * upload (alt text required). Uploads must be switched on.
  */
-async function parseCommentMedia(
-	env: Env,
-	me: Actor,
-	raw: unknown
-): Promise<CommentMedia | null> {
+async function parseCommentMedia(env: Env, me: Actor, raw: unknown): Promise<CommentMedia | null> {
 	if (!raw || typeof raw !== 'object') return null;
 	if (!(env.UPLOADS_ENABLED === 'true' && env.MEDIA))
 		throw new ApiError(400, 'uploads_disabled', 'Photos and GIFs aren’t available yet.');

@@ -407,8 +407,7 @@ export async function sendMessage(
 		input.image && typeof input.image === 'object'
 			? (input.image as { sha?: unknown; alt?: unknown })
 			: null;
-	const gif =
-		input.gif && typeof input.gif === 'object' ? (input.gif as { sha?: unknown }) : null;
+	const gif = input.gif && typeof input.gif === 'object' ? (input.gif as { sha?: unknown }) : null;
 	if (gif) {
 		// GIFs: any chat can send one from the Cleed GIF set. A GIF the sender uploaded counts
 		// as a photo, so it follows the photo rules (off in chats with under-18s).
