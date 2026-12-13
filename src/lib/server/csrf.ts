@@ -52,7 +52,11 @@ export function assertCsrf(opts: {
 export function rotateCsrfOnSignIn(response: Response): Response {
 	const starts = response.headers
 		.getSetCookie()
-		.some((c) => c.startsWith('__Host-cleed_session=') && !c.includes('Max-Age=0'));
+		.some(
+			(c) =>
+				(c.startsWith('__Host-cleed_session=') || c.startsWith('__Host-cleed_appeal=')) &&
+				!c.includes('Max-Age=0')
+		);
 	if (starts) response.headers.append('set-cookie', csrfCookie(newCsrfToken()));
 	return response;
 }

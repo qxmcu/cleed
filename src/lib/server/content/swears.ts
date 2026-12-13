@@ -190,15 +190,19 @@ function isSwear(word: string): boolean {
 export type Span = { start: number; end: number };
 
 /** Character spans (UTF-16 offsets, end exclusive) to mask, merged and sorted. */
-export function swearSpans(text: string): Span[] {
+export function swearSpans(
+	text: string,
+	extra: ReadonlySet<string> = new Set(),
+	includeDefault = true
+): Span[] {
 	if (!text) return [];
 	const list = words(normalise(text));
 	const spans: Span[] = [];
 	for (let i = 0; i < list.length; i++) {
 		const letters = list[i]!.letters;
 		const word = letters.map((l) => l.c).join('');
-		if (!isSwear(word)) continue;
-		const need = NEEDS_NEXT[word];
+		if (!extra.has(word) && !(includeDefault && isSwear(word))) continue;
+		const need = extra.has(word) ? undefined : NEEDS_NEXT[word];
 		const first = letters[0]!;
 		let last = letters[letters.length - 1]!;
 		if (need) {
@@ -225,8 +229,8 @@ export function maskWord(word: string): string {
 	return out;
 }
 
-export function maskText(text: string): string {
-	const spans = swearSpans(text);
+export function maskText(text: string, extra?: ReadonlySet<string>): string {
+	const spans = swearSpans(text, extra);
 	if (!spans.length) return text;
 	let out = '';
 	let at = 0;

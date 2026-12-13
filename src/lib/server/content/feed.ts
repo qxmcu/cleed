@@ -293,7 +293,20 @@ export async function loadFeed(
 	const key = cache ? cacheKey(q) : null;
 	if (cache && key) {
 		const hit = await cache.match(key);
-		if (hit) shared = (await hit.json()) as SharedPage;
+		if (hit) {
+			shared = (await hit.json()) as SharedPage;
+			if (shared.posts.length) {
+				const live = await db.all<{ id: string; moderation_version: number }>(
+					`SELECT id, moderation_version FROM posts WHERE id IN (${shared.posts.map(() => '?').join(',')})
+					 AND status = 'live'`,
+					...shared.posts.map(({ id }) => id)
+				);
+				const versions = new Map(live.map((p) => [p.id, p.moderation_version]));
+				shared.posts = shared.posts.filter(
+					(p) => versions.get(p.id) === p.moderation_version && versions.has(p.id)
+				);
+			}
+		}
 	}
 	if (!shared) {
 		shared = await sharedPage(db, q, me?.id ?? null, now);

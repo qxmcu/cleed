@@ -1,3 +1,4 @@
+import { dailyCount } from '../moderation/metrics.ts';
 // Sends what is due in notify_outbox. Each member's due items per channel go out as one
 // message ("3 new replies"); pushes go at most once per 10 minutes when bundling is on.
 // Called by the scheduled job and, for one member, right after an event outside quiet hours.
@@ -135,6 +136,7 @@ export async function flushOutbox(
 			for (const s of subs.results) {
 				if (budget-- <= 0) break;
 				const res = await sendPush(env, s, msg);
+				if (!res.ok) after.push(dailyCount(env, 'push_failures', 1, now));
 				if (res.ok) {
 					delivered = true;
 					after.push(

@@ -62,7 +62,7 @@ export function canDownvote(me: Actor): boolean {
 }
 
 export function canSeeMature(me: SessionUser | null): boolean {
-	if (!me || isTeen(me)) return false;
+	if (me?.ageBand !== '18+') return false;
 	return isAdmin(me) || me.prefs.showMature === true;
 }
 

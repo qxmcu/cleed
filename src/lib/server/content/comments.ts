@@ -5,13 +5,14 @@
 import { ApiError, errors } from '../errors.ts';
 import type { Db } from '../db.ts';
 import type { SessionUser } from '../auth/session.ts';
-import { masksSwears, type Actor } from '../permissions.ts';
+import { canSeeMature, masksSwears, type Actor } from '../permissions.ts';
 import { ulid } from '../../shared/ulid.ts';
 import { maskText } from './swears.ts';
 import { renderMarkdown } from './markdown.ts';
 import { notifyMentions } from './posts.ts';
 import { notify } from '../notify/notify.ts';
-import { labelContent } from '../moderation/llamaguard.ts';
+import { privateLabelRows, type PrivateLabel } from '../moderation/queries.ts';
+import { moderationWordLists, reviewContent } from '../moderation/review.ts';
 import { encodeCursor, decodeCursor, PAGE_SIZE } from './feed.ts';
 import { latestConsent, consentStatement } from '../consent.ts';
 
@@ -36,6 +37,7 @@ export type CommentView = {
 	source?: string;
 	hasMore: boolean;
 	replies: CommentView[];
+	labels?: PrivateLabel[];
 };
 
 type Row = {
@@ -53,10 +55,11 @@ type Row = {
 	handle: string | null;
 	display_name: string | null;
 	author_status: string | null;
+	moderation_version: number;
 };
 
 const COLS = `c.id, c.parent_id, c.author_id, c.body, c.body_html, c.body_html_masked, c.depth, c.status, c.score,
-	c.edited_at, c.created_at, u.handle, u.display_name, u.status AS author_status`;
+	c.edited_at, c.created_at, c.moderation_version, u.handle, u.display_name, u.status AS author_status`;
 
 type Post = {
 	id: string;
@@ -66,11 +69,13 @@ type Post = {
 	slug: string;
 	type: string;
 	title: string | null;
+	is_mature: number;
+	community_id: string | null;
 };
 
 async function livePost(env: Env, postId: string): Promise<Post> {
 	const p = await env.DB.prepare(
-		'SELECT id, author_id, status, is_locked, slug, type, title FROM posts WHERE id = ?'
+		'SELECT id, author_id, status, is_locked, slug, type, title, is_mature, community_id FROM posts WHERE id = ?'
 	)
 		.bind(postId)
 		.first<Post>();
@@ -92,9 +97,21 @@ export async function createComment(
 	if ([...body].length > COMMENT_MAX)
 		throw new ApiError(400, 'body_too_long', 'That comment is too long.');
 	const post = await livePost(env, postId);
+	if (post.is_mature && post.author_id !== me.id && !canSeeMature(me)) throw errors.notFound();
+	if (
+		post.community_id &&
+		(await env.DB.prepare(
+			'SELECT 1 FROM community_bans WHERE community_id = ? AND user_id = ? AND (expires_at IS NULL OR expires_at > ?)'
+		)
+			.bind(post.community_id, me.id, now)
+			.first())
+	)
+		throw errors.forbidden('You are banned from that community.');
 	if (post.is_locked) throw new ApiError(403, 'locked', 'Comments are locked');
-	const blocked = await env.DB.prepare('SELECT 1 FROM blocks WHERE user_id = ? AND blocked_id = ?')
-		.bind(post.author_id, me.id)
+	const blocked = await env.DB.prepare(
+		'SELECT 1 FROM blocks WHERE (user_id = ? AND blocked_id = ?) OR (user_id = ? AND blocked_id = ?) LIMIT 1'
+	)
+		.bind(post.author_id, me.id, me.id, post.author_id)
 		.first();
 	if (blocked) throw errors.forbidden("You can't comment here.");
 
@@ -122,6 +139,7 @@ export async function createComment(
 	}
 
 	const id = ulid(now);
+	const words = await moderationWordLists(env);
 	const statements = [
 		env.DB.prepare(
 			`INSERT INTO comments (id, post_id, parent_id, author_id, body, body_masked, body_html, body_html_masked, depth, status, created_at)
@@ -132,9 +150,9 @@ export async function createComment(
 			parentId,
 			me.id,
 			body,
-			maskText(body),
-			renderMarkdown(body, { mask: false }),
-			renderMarkdown(body, { mask: true }),
+			maskText(body, new Set(words.masked)),
+			renderMarkdown(body, { mask: false, extraWords: words.always }),
+			renderMarkdown(body, { mask: true, extraWords: words.masked }),
 			depth,
 			'live',
 			now
@@ -153,7 +171,7 @@ export async function createComment(
 	const url = `${base}#c-${id}`;
 	waitUntil(
 		Promise.allSettled([
-			labelContent(env, `comment:${id}`, body),
+			reviewContent(env, `comment:${id}`),
 			notifyMentions(env, me, body, `comment:${postId}:${id}`, url),
 			notify(env, {
 				userId: post.author_id,
@@ -185,6 +203,7 @@ export async function editComment(
 	me: SessionUser,
 	id: string,
 	raw: { body?: unknown },
+	waitUntil: (p: Promise<unknown>) => void,
 	now = Date.now()
 ) {
 	const body = typeof raw.body === 'string' ? raw.body.replace(/\r\n/g, '\n').trim() : '';
@@ -196,18 +215,20 @@ export async function editComment(
 		.first<{ author_id: string | null; status: string; created_at: number }>();
 	if (!c || c.status === 'deleted' || c.status === 'removed') throw errors.notFound();
 	if (c.author_id !== me.id) throw errors.forbidden('Only the author can edit this comment.');
+	const words = await moderationWordLists(env);
 	await env.DB.prepare(
-		'UPDATE comments SET body = ?, body_masked = ?, body_html = ?, body_html_masked = ?, edited_at = ? WHERE id = ?'
+		'UPDATE comments SET body = ?, body_masked = ?, body_html = ?, body_html_masked = ?, edited_at = ?, moderation_version = moderation_version + 1 WHERE id = ?'
 	)
 		.bind(
 			body,
-			maskText(body),
-			renderMarkdown(body, { mask: false }),
-			renderMarkdown(body, { mask: true }),
+			maskText(body, new Set(words.masked)),
+			renderMarkdown(body, { mask: false, extraWords: words.always }),
+			renderMarkdown(body, { mask: true, extraWords: words.masked }),
 			now - c.created_at > 10 * 60_000 ? now : null,
 			id
 		)
 		.run();
+	waitUntil(reviewContent(env, `comment:${id}`));
 	return { ok: true };
 }
 
@@ -285,10 +306,11 @@ export async function loadComments(
 	} else if (opts.sort === 'best') {
 		top = await db.all<Row>(
 			`SELECT ${COLS} FROM comments c INDEXED BY comments_post_depth_score LEFT JOIN users u ON u.id = c.author_id
-			  WHERE c.post_id = ? AND c.depth = 0 AND c.parent_id IS NULL AND c.status != 'held'
+			  WHERE c.post_id = ? AND c.depth = 0 AND c.parent_id IS NULL AND (c.status != 'held' OR c.author_id = ?)
 			  ${c ? 'AND (c.score < ? OR (c.score = ? AND c.id < ?))' : ''}
 			  ORDER BY c.score DESC, c.id DESC LIMIT ?`,
 			post.id,
+			me?.id ?? null,
 			...(c ? [c.k, c.k, c.id] : []),
 			PAGE_SIZE + 1
 		);
@@ -296,10 +318,11 @@ export async function loadComments(
 		const desc = opts.sort === 'newest';
 		top = await db.all<Row>(
 			`SELECT ${COLS} FROM comments c INDEXED BY comments_post_depth_created LEFT JOIN users u ON u.id = c.author_id
-			  WHERE c.post_id = ? AND c.depth = 0 AND c.parent_id IS NULL AND c.status != 'held'
+			  WHERE c.post_id = ? AND c.depth = 0 AND c.parent_id IS NULL AND (c.status != 'held' OR c.author_id = ?)
 			  ${c ? `AND (c.created_at ${desc ? '<' : '>'} ? OR (c.created_at = ? AND c.id ${desc ? '<' : '>'} ?))` : ''}
 			  ORDER BY c.created_at ${desc ? 'DESC' : 'ASC'}, c.id ${desc ? 'DESC' : 'ASC'} LIMIT ?`,
 			post.id,
+			me?.id ?? null,
 			...(c ? [c.k, c.k, c.id] : []),
 			PAGE_SIZE + 1
 		);
@@ -310,15 +333,17 @@ export async function loadComments(
 	const level1 = top.length
 		? await db.all<Row>(
 				`SELECT ${COLS} FROM comments c LEFT JOIN users u ON u.id = c.author_id
-				  WHERE c.parent_id IN (${top.map(() => '?').join(',')}) AND c.status != 'held' ORDER BY c.created_at LIMIT 100`,
-				...top.map((t) => t.id)
+				  WHERE c.parent_id IN (SELECT value FROM json_each(?)) AND (c.status != 'held' OR c.author_id = ?) ORDER BY c.created_at LIMIT 100`,
+				JSON.stringify(top.map((t) => t.id)),
+				me?.id ?? null
 			)
 		: [];
 	const level2 = level1.length
 		? await db.all<Row>(
 				`SELECT ${COLS} FROM comments c LEFT JOIN users u ON u.id = c.author_id
-				  WHERE c.parent_id IN (${level1.map(() => '?').join(',')}) AND c.status != 'held' ORDER BY c.created_at LIMIT 100`,
-				...level1.map((t) => t.id)
+				  WHERE c.parent_id IN (SELECT value FROM json_each(?)) AND (c.status != 'held' OR c.author_id = ?) ORDER BY c.created_at LIMIT 100`,
+				JSON.stringify(level1.map((t) => t.id)),
+				me?.id ?? null
 			)
 		: [];
 	const deeper = level2.length
@@ -335,9 +360,9 @@ export async function loadComments(
 		? new Set(
 				(
 					await db.all<{ muted_id: string }>(
-						`SELECT muted_id FROM mutes WHERE user_id = ? AND kind = 'hide_comments' AND muted_id IN (${authorIds.map(() => '?').join(',')})`,
+						`SELECT muted_id FROM mutes WHERE user_id = ? AND kind = 'hide_comments' AND muted_id IN (SELECT value FROM json_each(?))`,
 						post.author_id,
-						...authorIds
+						JSON.stringify(authorIds)
 					)
 				).map((r) => r.muted_id)
 			)
@@ -345,17 +370,64 @@ export async function loadComments(
 	const votes = new Map<string, 1 | -1>();
 	if (me && all.length) {
 		for (const v of await db.all<{ target_id: string; value: 1 | -1 }>(
-			`SELECT target_id, value FROM votes WHERE user_id = ? AND target_type = 'comment' AND target_id IN (${all.map(() => '?').join(',')})`,
+			`SELECT target_id, value FROM votes WHERE user_id = ? AND target_type = 'comment' AND target_id IN (SELECT value FROM json_each(?))`,
 			me.id,
-			...all.map((r) => r.id)
+			JSON.stringify(all.map((r) => r.id))
 		))
 			votes.set(v.target_id, v.value);
 	}
 
+	const hiddenForViewer = new Set<string>();
+	if (me && authorIds.length) {
+		const ids = JSON.stringify(authorIds);
+		for (const { id } of await db.all<{ id: string }>(
+			`SELECT muted_id AS id FROM mutes WHERE user_id = ? AND kind = 'mute' AND muted_id IN (SELECT value FROM json_each(?))
+			 UNION SELECT blocked_id FROM blocks WHERE user_id = ? AND blocked_id IN (SELECT value FROM json_each(?))
+			 UNION SELECT user_id FROM blocks WHERE blocked_id = ? AND user_id IN (SELECT value FROM json_each(?))`,
+			me.id,
+			ids,
+			me.id,
+			ids,
+			me.id,
+			ids
+		))
+			hiddenForViewer.add(id);
+	}
+	const moderator =
+		me?.role === 'admin' ||
+		!!(
+			me &&
+			(await db.first(
+				`SELECT 1 FROM posts p JOIN community_mods m ON m.community_id = p.community_id WHERE p.id = ? AND m.user_id = ?`,
+				post.id,
+				me.id
+			))
+		);
+	const labelTargets = me ? all.filter((row) => row.author_id === me.id || moderator) : [];
+	const labels = new Map<string, PrivateLabel[]>();
+	const labelPage = labelTargets.slice(0, 25);
+	const matches = await Promise.all(
+		labelPage.map(({ id, moderation_version }) =>
+			privateLabelRows(db, 'comment:' + id, moderation_version)
+		)
+	);
+	for (const [index, found] of matches.entries()) {
+		if (found.length) labels.set(labelPage[index]!.id, found);
+	}
 	const keep = (r: Row) =>
-		!(r.author_id && hiddenAuthors.has(r.author_id) && r.author_id !== me?.id);
+		(r.status !== 'held' || r.author_id === me?.id || moderator) &&
+		!(
+			r.author_id &&
+			(hiddenForViewer.has(r.author_id) ||
+				(me?.id === post.author_id && hiddenAuthors.has(r.author_id)))
+		);
 	const views = new Map<string, CommentView>();
-	for (const r of all.filter(keep)) views.set(r.id, toView(r, me, mask, post.author_id, votes));
+	for (const r of all.filter(keep)) {
+		const view = toView(r, me, mask, post.author_id, votes);
+		const ownLabels = labels.get(r.id);
+		if (ownLabels) view.labels = ownLabels;
+		views.set(r.id, view);
+	}
 	const deeperSet = new Set(deeper.map((d) => d.parent_id));
 	for (const r of [...level1, ...level2]) {
 		const v = views.get(r.id);

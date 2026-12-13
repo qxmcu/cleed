@@ -1,0 +1,218 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { enhance } from '$app/forms';
+	import Button from '#lib/components/Button.svelte';
+	import { FLAIRS } from '#lib/shared/catalog.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	const tabs = ['Queue', 'Rules', 'Mods', 'Bans', 'Settings', 'Modlog'];
+	const current = $derived(
+		tabs.find((tab) => tab.toLowerCase() === page.url.searchParams.get('tab')) ?? 'Queue'
+	);
+	const date = (ts: number) => new Date(ts).toLocaleDateString('en', { timeZone: 'UTC' });
+</script>
+
+<svelte:head>
+	<title>{data.scope.name} · Community moderation · cleed.</title><meta
+		name="robots"
+		content="noindex"
+	/>
+</svelte:head>
+
+{#snippet reason()}
+	<input type="hidden" name="_csrf" value={page.data.csrfToken} />
+	<label>Reason <textarea required name="reason" rows="2" maxlength="1000"></textarea></label>
+{/snippet}
+
+<section class="content">
+	<h1>{data.scope.name} moderation</h1>
+	<nav aria-label="Community moderation">
+		{#each tabs as tab (tab)}
+			<a href={'?tab=' + tab.toLowerCase()} aria-current={tab === current ? 'page' : undefined}>
+				{tab}
+			</a>
+		{/each}
+	</nav>
+	{#if form?.message}<p role="status">{form.message}</p>{/if}
+	{#if current === 'Queue'}
+		<h2>Reports</h2>
+		{#each data.queue.reports as report (report.id)}
+			<details>
+				<summary>{report.reason} · {report.target}</summary>
+				{#if report.note}<p>{report.note}</p>{/if}
+				{#if report.escalated_at}<p>Escalated to Cleed</p>{:else}
+					<form method="POST" use:enhance>
+						<input type="hidden" name="target" value={report.target} />
+						{@render reason()}<Button type="submit" name="action" value="escalate">
+							Escalate to Cleed
+						</Button>
+					</form>
+				{/if}
+			</details>
+		{:else}<p>No open reports.</p>{/each}
+		<h2>Community posts</h2>
+		{#each data.queue.posts as post (post.id)}
+			<details>
+				<summary>{post.title ?? post.id}</summary>
+				<p>{post.body}</p>
+				{#each data.queue.flags.filter(({ target }) => target === 'post:' + post.id) as flag, i (i)}
+					<p>{flag.reason ?? flag.labels}</p>
+				{/each}
+				<form method="POST" use:enhance>
+					<input type="hidden" name="target" value={'post:' + post.id} />
+					<label>
+						Action <select name="action">
+							<option value="remove">Remove from community</option>
+							<option value={post.community_pinned ? 'unpin' : 'pin'}>
+								{post.community_pinned ? 'Unpin' : 'Pin'}
+							</option>
+							<option value={post.is_locked ? 'unlock' : 'lock'}>
+								{post.is_locked ? 'Unlock' : 'Lock'}
+							</option>
+							<option value="escalate">Escalate to Cleed</option>
+						</select>
+					</label>
+					{@render reason()}<Button type="submit" variant="primary">Apply action</Button>
+				</form>
+			</details>
+		{:else}<p>No community posts.</p>{/each}
+		{#if data.queue.next}<a href={'?after=' + data.queue.next}>Next page</a>{/if}
+	{:else if current === 'Rules'}
+		{#each [...data.rules, { id: '', title: '', text: '', position: Math.min(data.rules.length + 1, 10) }] as rule (rule.id)}
+			<form method="POST" use:enhance>
+				<input type="hidden" name="id" value={rule.id} />
+				<label>Rule <input name="title" required value={rule.title} maxlength="100" /></label>
+				<label>
+					Position <input
+						name="position"
+						type="number"
+						min="1"
+						max="10"
+						required
+						value={rule.position}
+					/>
+				</label>
+				<label>
+					Description <textarea name="text" required maxlength="1000" value={rule.text}></textarea>
+				</label>
+				{@render reason()}<Button type="submit" variant="primary" name="action" value="save_rule">
+					Save rule
+				</Button>
+				{#if rule.id}<Button type="submit" name="action" value="delete_rule">
+						Delete rule
+					</Button>{/if}
+			</form>
+		{/each}
+	{:else if current === 'Mods'}
+		<ul>
+			{#each data.mods as mod (mod.id)}<li>
+					{mod.handle}{mod.is_owner ? ' · Owner' : ''}
+				</li>{:else}<li>No moderators.</li>{/each}
+		</ul>
+		{#if data.scope.owner}
+			<form method="POST" use:enhance>
+				<label>Handle <input name="handle" required /></label>
+				{@render reason()}
+				<Button type="submit" variant="primary" name="action" value="add_mod">Add moderator</Button>
+				<Button type="submit" name="action" value="remove_mod">Remove moderator</Button>
+			</form>
+		{/if}
+	{:else if current === 'Bans'}
+		<ul>
+			{#each data.bans as ban (ban.user_id)}<li>
+					{ban.handle} · {ban.reason}{ban.expires_at ? ' · ' + date(ban.expires_at) : ''}
+				</li>{:else}<li>No bans.</li>{/each}
+		</ul>
+		<form method="POST" use:enhance>
+			<label>Handle <input name="handle" required /></label>
+			<label>
+				Duration in days (optional) <input name="days" type="number" min="1" max="365" />
+			</label>
+			{@render reason()}
+			<Button type="submit" variant="primary" name="action" value="ban">Ban from community</Button>
+			<Button type="submit" name="action" value="unban">Lift community ban</Button>
+		</form>
+	{:else if current === 'Settings'}
+		<form method="POST" use:enhance>
+			<label>
+				Description <textarea
+					name="description"
+					value={data.scope.description ?? ''}
+					maxlength="1000"></textarea>
+			</label>
+			<label>Banner <input name="banner" maxlength="300" /></label>
+			<fieldset>
+				<legend>Allowed flairs</legend>
+				{#each FLAIRS as flair (flair.id)}<label class="check">
+						<input name="flairs" type="checkbox" value={flair.id} />
+						{flair.label}
+					</label>{/each}
+			</fieldset>
+			<label class="check">
+				<input name="mature" type="checkbox" checked={data.scope.allow_mature === 1} /> Allow Mature
+			</label>
+			<label class="check">
+				<input name="archived" type="checkbox" checked={data.scope.archived === 1} /> Archive
+			</label>
+			{@render reason()}<Button type="submit" variant="primary" name="action" value="settings">
+				Save settings
+			</Button>
+		</form>
+	{:else}
+		<a href={'/c/' + data.scope.slug + '/modlog'}>Public modlog</a>
+		<ul>
+			{#each data.log.items as item, i (i)}<li>
+					{date(item.created_at)} · {item.action.replaceAll('_', ' ')}
+				</li>{:else}<li>No moderation actions.</li>{/each}
+		</ul>
+	{/if}
+</section>
+
+<style>
+	.content,
+	form,
+	label {
+		display: grid;
+		gap: var(--space-2);
+	}
+
+	nav {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	nav a,
+	summary {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+	}
+
+	form {
+		padding: var(--space-3);
+		background: var(--surface);
+		border-radius: var(--radius-card);
+	}
+
+	input,
+	select,
+	textarea {
+		min-height: 44px;
+		max-width: 100%;
+		padding: var(--space-2);
+		color: var(--paper);
+		background: var(--raised);
+		border: 0;
+	}
+
+	label.check {
+		display: flex;
+		align-items: center;
+	}
+
+	p {
+		overflow-wrap: anywhere;
+	}
+</style>
