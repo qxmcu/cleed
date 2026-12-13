@@ -38,7 +38,13 @@ test('signed-in shell matches the breakpoint layout', async ({ page, viewport })
 		await expect(left.getByText('News', { exact: true })).toBeHidden();
 		await left.getByRole('button', { name: 'Expand menu' }).click();
 		await expect(left.getByText('News', { exact: true })).toBeVisible();
-		await expect(rail).toBeHidden();
+		// On tablets the rail sits below the feed, not beside it.
+		await expect(rail).toBeVisible();
+		const [feed, aside] = await Promise.all([
+			page.locator('main').boundingBox(),
+			rail.boundingBox()
+		]);
+		expect(aside!.y).toBeGreaterThanOrEqual(feed!.y + feed!.height - 1);
 	} else {
 		await expect(left.getByText('News', { exact: true })).toBeVisible();
 		await expect(left.getByText('Kerala Builders')).toBeVisible();

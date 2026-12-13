@@ -34,11 +34,20 @@
 
 <style>
 	.rail {
-		position: sticky;
-		top: calc(var(--topbar-height) + var(--space-4));
-		align-self: start;
 		display: grid;
 		gap: var(--space-4);
+		width: 100%;
+		max-width: 640px;
+		margin: 0 auto;
+	}
+
+	@media (width >= 1200px) {
+		.rail {
+			position: sticky;
+			top: calc(var(--topbar-height) + var(--space-4));
+			align-self: start;
+			max-width: none;
+		}
 	}
 
 	.card {
