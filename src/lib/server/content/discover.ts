@@ -244,7 +244,7 @@ export async function saveListing(
 		const key = typeof raw.logoKey === 'string' ? raw.logoKey : '';
 		const m = /^[a-f0-9]{64}$/.test(key)
 			? await db.first<{ uploader_id: string | null; mime: string; width: number; height: number }>(
-					'SELECT uploader_id, mime, width, height FROM media WHERE sha256 = ?',
+					"SELECT uploader_id, mime, width, height FROM media WHERE sha256 = ? AND scope = 'public'",
 					key
 				)
 			: null;

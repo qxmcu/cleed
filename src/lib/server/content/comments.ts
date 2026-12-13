@@ -118,7 +118,7 @@ async function parseCommentMedia(env: Env, me: Actor, raw: unknown): Promise<Com
 		? await env.DB.prepare(
 				`SELECT m.r2_key, m.mime, m.width, m.height, m.uploader_id,
 				        (SELECT g.title FROM gif_library g WHERE g.sha256 = m.sha256 AND g.removed = 0) AS gif_title
-				   FROM media m WHERE m.sha256 = ?`
+				   FROM media m WHERE m.sha256 = ? AND m.scope = 'public'`
 			)
 				.bind(key)
 				.first<{

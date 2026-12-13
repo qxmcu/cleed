@@ -120,7 +120,9 @@ function aggregateStatement(env: Env, buildId: string, f: FeedbackInput, sign: 1
 
 async function checkScreenshot(env: Env, key: string | null) {
 	if (!key) return;
-	const m = await env.DB.prepare('SELECT 1 FROM media WHERE sha256 = ?').bind(key).first();
+	const m = await env.DB.prepare("SELECT 1 FROM media WHERE sha256 = ? AND scope = 'public'")
+		.bind(key)
+		.first();
 	if (!m) throw fail('screenshot', 'That image could not be found.');
 }
 

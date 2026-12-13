@@ -2,6 +2,7 @@
 // weekly Ship Friday scoring).
 // Only GitHub Actions calls these, signed with JOBS_HMAC_KEY.
 import { pruneDms } from '../dm/retention.ts';
+import { compactDms, pruneDmMedia } from '../dm/storage.ts';
 import { clearBacklog } from '../moderation/review.ts';
 import { dailyCount } from '../moderation/metrics.ts';
 import { expireTrackA } from '../moderation/cases.ts';
@@ -102,14 +103,19 @@ export function jobRoutes() {
 			await remindInactive(c.env, now),
 			await pruneDms(c.env, now)
 		];
+		const dmMedia = await pruneDmMedia(c.env, now);
 		return c.json({
 			deleted: res.map((x) => x.meta.changes ?? 0),
 			...teens,
 			...wiped,
 			...reminded,
-			...dms
+			...dms,
+			...dmMedia
 		});
 	});
+
+	// Every 15 minutes: pack one block of 90-day-old chat messages (docs/last-minute-add-ons.md).
+	r.post('/jobs/dm-compact', async (c) => c.json(await compactDms(c.env)));
 
 	// Every 15 minutes: repeat legal alerts nobody has acknowledged (emergency runbook step 1).
 	r.post('/jobs/grievance-escalate', async (c) => {

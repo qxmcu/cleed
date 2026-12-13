@@ -271,7 +271,7 @@
 		const blob = await compressImage(file).catch(() => null);
 		if (!blob)
 			return toast('error', 'That image is over 200 KB after compression. Try a smaller one.');
-		const res = await api<{ key: string }>('/upload', {
+		const res = await api<{ key: string }>('/upload?purpose=dm', {
 			raw: blob,
 			headers: { 'content-type': blob.type }
 		});
@@ -414,6 +414,11 @@
 										{:else}
 											<p class="text photo-alt">Photo: {m.image.alt}</p>
 										{/if}
+									{:else if m.expired}
+										<p class="text photo-alt">
+											Photo expired{m.expired.alt ? `: ${m.expired.alt}` : ''}. Chat photos are kept
+											for 30 days.
+										</p>
 									{/if}
 									{#if m.text}
 										<p class="text">
@@ -442,19 +447,19 @@
 									<RelativeTime at={m.createdAt} />{#if m.edited}<span> · edited</span>{/if}
 								</span>
 							</div>
-							<Menu
-								label="Message options"
-								items={messageItems(m)}
-								onselect={(id) => onMessageMenu(m, id)}
-								align={m.mine ? 'end' : 'start'}
-								triggerClass="icon-btn msg-menu"
-							>
-								{#snippet trigger()}<MoreHorizontal
-										size={16}
-										strokeWidth={1.5}
-										aria-hidden="true"
-									/>{/snippet}
-							</Menu>
+							{#if !m.archived}<Menu
+									label="Message options"
+									items={messageItems(m)}
+									onselect={(id) => onMessageMenu(m, id)}
+									align={m.mine ? 'end' : 'start'}
+									triggerClass="icon-btn msg-menu"
+								>
+									{#snippet trigger()}<MoreHorizontal
+											size={16}
+											strokeWidth={1.5}
+											aria-hidden="true"
+										/>{/snippet}
+								</Menu>{/if}
 						</div>
 						{#if m.reactions.length}
 							<ul class="reactions" aria-label="Reactions">
@@ -656,7 +661,7 @@
 {/if}
 
 {#if c.allows.gifs}
-	<GifPicker bind:open={gifOpen} allowUpload={c.allows.photos} onpick={sendGif} />
+	<GifPicker bind:open={gifOpen} allowUpload={c.allows.photos} purpose="dm" onpick={sendGif} />
 {/if}
 
 <Dialog

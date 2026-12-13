@@ -365,7 +365,7 @@ async function checkReferences(env: Env, me: Actor, input: PostInput) {
 	];
 	if (keys.length) {
 		const found = await env.DB.prepare(
-			`SELECT sha256 FROM media WHERE sha256 IN (${keys.map(() => '?').join(',')}) AND uploader_id = ?`
+			`SELECT sha256 FROM media WHERE sha256 IN (${keys.map(() => '?').join(',')}) AND uploader_id = ? AND scope = 'public'`
 		)
 			.bind(...keys, me.id)
 			.all<{ sha256: string }>();

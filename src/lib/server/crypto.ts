@@ -47,3 +47,26 @@ export async function decrypt(ciphertext: string, base64Key: string): Promise<st
 	);
 	return new TextDecoder().decode(pt);
 }
+
+/** Encrypts bytes (used for compressed chat archives). Same key and scheme as encrypt(). */
+export async function encryptBytes(plain: Uint8Array, base64Key: string): Promise<string> {
+	const iv = crypto.getRandomValues(new Uint8Array(12));
+	const ct = await crypto.subtle.encrypt(
+		{ name: 'AES-GCM', iv },
+		await importKey(base64Key),
+		plain as BufferSource
+	);
+	return `v1.${b64url.encode(iv)}.${b64url.encode(new Uint8Array(ct))}`;
+}
+
+export async function decryptBytes(ciphertext: string, base64Key: string): Promise<Uint8Array> {
+	const [v, iv, ct] = ciphertext.split('.');
+	if (v !== 'v1' || !iv || !ct) throw new Error('Unknown ciphertext format');
+	return new Uint8Array(
+		await crypto.subtle.decrypt(
+			{ name: 'AES-GCM', iv: b64url.decode(iv) },
+			await importKey(base64Key),
+			b64url.decode(ct)
+		)
+	);
+}

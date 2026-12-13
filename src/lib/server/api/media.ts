@@ -44,7 +44,13 @@ export function mediaRoutes() {
 			throw new ApiError(400, 'bad_request', 'That request was not valid.');
 		const sha = await sha256Hex(bytes);
 		const key = `${sha}.${info.ext}`;
-		const existing = await c.get('db').first('SELECT 1 FROM media WHERE sha256 = ?', sha);
+		// Chat uploads are scoped 'dm' (deleted after 30 days, never shown on public pages).
+		const scope = c.req.query('purpose') === 'dm' ? 'dm' : 'public';
+		const existing = await c
+			.get('db')
+			.first<{ scope: string }>('SELECT scope FROM media WHERE sha256 = ?', sha);
+		if (existing && existing.scope === 'dm' && scope === 'public')
+			await c.get('db').run("UPDATE media SET scope = 'public' WHERE sha256 = ?", sha);
 		if (!existing) {
 			await c.env.MEDIA!.put(key, bytes, {
 				httpMetadata: {
@@ -55,7 +61,7 @@ export function mediaRoutes() {
 			await c
 				.get('db')
 				.run(
-					'INSERT OR IGNORE INTO media (sha256, r2_key, uploader_id, mime, bytes, width, height, thumbhash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+					'INSERT OR IGNORE INTO media (sha256, r2_key, uploader_id, mime, bytes, width, height, thumbhash, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
 					sha,
 					key,
 					me.id,
@@ -63,7 +69,8 @@ export function mediaRoutes() {
 					bytes.byteLength,
 					info.width,
 					info.height,
-					thumbhash
+					thumbhash,
+					scope
 				);
 		}
 		return c.json({ key: sha, width: info.width, height: info.height, thumbhash }, 201);

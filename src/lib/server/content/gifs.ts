@@ -80,7 +80,10 @@ export async function addGif(
 	const tags = typeof raw.tags === 'string' ? raw.tags.trim().toLowerCase().slice(0, 200) : '';
 	if (!title) throw new ApiError(400, 'title_required', 'Give the GIF a short title.');
 	const media = /^[a-f0-9]{64}$/.test(key)
-		? await db.first<{ mime: string }>('SELECT mime FROM media WHERE sha256 = ?', key)
+		? await db.first<{ mime: string }>(
+				"SELECT mime FROM media WHERE sha256 = ? AND scope = 'public'",
+				key
+			)
 		: null;
 	if (!media) throw new ApiError(400, 'gif_media', 'Upload the GIF first.');
 	if (media.mime !== 'image/gif' && media.mime !== 'image/webp')

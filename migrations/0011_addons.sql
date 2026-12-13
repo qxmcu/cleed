@@ -131,3 +131,25 @@ CREATE INDEX dm_groups_community ON dm_conversations (community_id, group_access
 -- Roles in a group: one owner, any number of mods (add and remove members, rename), members.
 ALTER TABLE dm_members ADD COLUMN role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner', 'mod', 'member'));
 CREATE INDEX dm_members_conversation ON dm_members (conversation_id, role);
+
+-- Chat storage limits (item 7).
+-- Uploads made for a chat are scoped 'dm': they can't be reused on public pages, and they are
+-- deleted from R2 30 days after they were sent. Re-uploading the same file publicly makes it
+-- 'public' (it is then never deleted by the chat job).
+ALTER TABLE media ADD COLUMN scope TEXT NOT NULL DEFAULT 'public' CHECK (scope IN ('public', 'dm'));
+CREATE INDEX dm_messages_media_age ON dm_messages (created_at) WHERE media_sha IS NOT NULL;
+CREATE INDEX dm_messages_media_sha ON dm_messages (media_sha) WHERE media_sha IS NOT NULL;
+ALTER TABLE dm_messages ADD COLUMN media_expired INTEGER NOT NULL DEFAULT 0 CHECK (media_expired IN (0, 1));
+-- Old messages (90+ days) are packed into compressed, encrypted blocks of up to 100 messages:
+-- one row instead of a hundred, with no per-message indexes. Archived messages are read-only.
+CREATE INDEX dm_messages_created ON dm_messages (created_at);
+CREATE INDEX dm_hidden_message ON dm_hidden (message_id);
+CREATE TABLE dm_archives (
+	conversation_id TEXT NOT NULL REFERENCES dm_conversations (id) ON DELETE CASCADE,
+	from_seq INTEGER NOT NULL,
+	to_seq INTEGER NOT NULL,
+	count INTEGER NOT NULL,
+	data_enc TEXT NOT NULL,
+	created_at INTEGER NOT NULL,
+	PRIMARY KEY (conversation_id, to_seq)
+) STRICT, WITHOUT ROWID;

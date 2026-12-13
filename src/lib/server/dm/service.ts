@@ -33,6 +33,7 @@ import { eligibility, ELIGIBILITY_MESSAGE, pairKey, type Person } from './rules.
 import { checkDmMessage } from './safety.ts';
 import { publish, kick } from './relay.ts';
 import { libraryGif } from '../content/gifs.ts';
+import { archiveBefore, type ArchivedMessage } from './storage.ts';
 
 type Wait = (p: Promise<unknown>) => void;
 
@@ -118,6 +119,10 @@ export type DmMessage = {
 	editable: boolean;
 	replyTo: { id: string; text: string | null; senderId: string | null } | null;
 	image: { sha: string; alt: string; url: string | null } | null;
+	/** A chat photo past its 30 days: the file is gone, the alt text stays. */
+	expired: { alt: string } | null;
+	/** Packed into a compressed archive block (90+ days old): read-only. */
+	archived: boolean;
 	link: LinkMeta | null;
 	reactions: { emoji: string; count: number; mine: boolean }[];
 	version: number;
@@ -847,6 +852,9 @@ async function view(
 				r.media_sha && !r.deleted_at
 					? { sha: r.media_sha, alt: r.media_alt ?? '', url: mediaUrl(r.media_sha) }
 					: null,
+			expired:
+				r.kind === 'image' && !r.media_sha && !r.deleted_at ? { alt: r.media_alt ?? '' } : null,
+			archived: false,
 			link: r.link_meta && !r.deleted_at ? (JSON.parse(r.link_meta) as LinkMeta) : null,
 			reactions: [...counts].map(([emoji, v]) => ({ emoji, ...v })),
 			version: r.version,
@@ -854,6 +862,53 @@ async function view(
 		});
 	}
 	return out;
+}
+
+/** Archived messages in the same shape as live ones (read-only, no reactions). */
+async function archivedView(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	conversationId: string,
+	packed: ArchivedMessage[]
+): Promise<DmMessage[]> {
+	const gifs = [...new Set(packed.map((m) => m.g).filter((x): x is string => !!x))];
+	const media =
+		gifs.length && uploadsEnabled(env) && env.MEDIA_ORIGIN
+			? await db.all<{ sha256: string; r2_key: string }>(
+					`SELECT sha256, r2_key FROM media WHERE sha256 IN (${gifs.map(() => '?').join(',')})`,
+					...gifs
+				)
+			: [];
+	const origin = env.MEDIA_ORIGIN?.replace(/\/$/, '');
+	const mask = masksSwears(me);
+	return packed
+		.filter((m) => !m.h?.includes(me.id))
+		.map((m) => {
+			const key = m.g ? media.find((x) => x.sha256 === m.g)?.r2_key : undefined;
+			return {
+				id: `arch-${conversationId}-${m.s}`,
+				seq: m.s,
+				senderId: m.u,
+				mine: m.u === me.id,
+				kind: m.k,
+				text: m.d ? null : m.t && mask ? maskText(m.t) : m.t,
+				deleted: !!m.d,
+				edited: !!m.e,
+				editable: false,
+				replyTo: null,
+				image:
+					m.g && !m.d
+						? { sha: m.g, alt: m.a ?? 'GIF', url: key && origin ? `${origin}/${key}` : null }
+						: null,
+				expired: m.k === 'image' && !m.g && !m.d ? { alt: m.a ?? '' } : null,
+				archived: true,
+				link: null,
+				reactions: [],
+				version: 0,
+				createdAt: m.c
+			};
+		});
 }
 
 /** A receiver who hasn't accepted sees only the request's first message (and the safety notice). */
@@ -890,10 +945,21 @@ export async function listMessages(
 	);
 	const more = rows.length > DM_PAGE;
 	const page = rows.slice(0, DM_PAGE).reverse();
+	let messages = await view(env, db, me, page);
+	let olderCursor = more ? (page[0]?.seq ?? null) : null;
+	if (!more) {
+		// Past the live messages: older ones are in compressed archive blocks.
+		const below = page[0]?.seq ?? before ?? null;
+		const block = await archiveBefore(env, db, c.id, below, c.cleared_seq);
+		if (block) {
+			messages = [...(await archivedView(env, db, me, c.id, block.messages)), ...messages];
+			olderCursor = block.fromSeq;
+		}
+	}
 	return {
 		conversation: await conversationView(env, db, me, c),
-		messages: await view(env, db, me, page),
-		olderCursor: more ? (page[0]?.seq ?? null) : null
+		messages,
+		olderCursor
 	};
 }
 

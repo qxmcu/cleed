@@ -15,9 +15,16 @@
 	type Props = {
 		open?: boolean;
 		allowUpload?: boolean;
+		/** 'dm' for chats: the upload is deleted after 30 days and can't be reused publicly. */
+		purpose?: 'dm' | 'public';
 		onpick: (gif: PickedGif) => void;
 	};
-	let { open = $bindable(false), allowUpload = false, onpick }: Props = $props();
+	let {
+		open = $bindable(false),
+		allowUpload = false,
+		purpose = 'public',
+		onpick
+	}: Props = $props();
 
 	let q = $state('');
 	let items = $state<Item[]>([]);
@@ -56,10 +63,13 @@
 		if (file.type !== 'image/gif') return void (error = 'Pick a .gif file.');
 		if (file.size > 200 * 1024) return void (error = 'GIFs must be 200 KB or smaller.');
 		uploading = true;
-		const res = await api<{ key: string }>('/upload?kind=gif', {
-			raw: file,
-			headers: { 'content-type': 'image/gif' }
-		});
+		const res = await api<{ key: string }>(
+			`/upload?kind=gif${purpose === 'dm' ? '&purpose=dm' : ''}`,
+			{
+				raw: file,
+				headers: { 'content-type': 'image/gif' }
+			}
+		);
 		uploading = false;
 		if (!res.ok) return void (error = res.message);
 		open = false;
