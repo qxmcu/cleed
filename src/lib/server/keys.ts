@@ -18,7 +18,16 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 
 export type KeyPurpose =
-	'cookie' | 'session' | 'appeal-session' | 'email' | 'ip' | 'device' | 'code' | 'ban';
+	| 'cookie'
+	| 'session'
+	| 'appeal-session'
+	| 'email'
+	| 'ip'
+	| 'device'
+	| 'code'
+	| 'ban'
+	| 'consent'
+	| 'export';
 
 const baseCache = new Map<string, Promise<CryptoKey>>();
 const derivedCache = new Map<string, Promise<CryptoKey>>();

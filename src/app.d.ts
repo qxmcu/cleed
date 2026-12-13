@@ -18,6 +18,8 @@ declare global {
 			user: import('#lib/shared/view-types.ts').ShellUser | null;
 			/** The signed-in member as the server sees it (status, tier, prefs), or null. */
 			me: import('#lib/server/auth/session.ts').SessionUser | null;
+			/** A teen account deleted because the parent declined or never answered (shown once). */
+			consentOutcome: 'declined' | 'expired' | null;
 		}
 	}
 }

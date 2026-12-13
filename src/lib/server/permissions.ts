@@ -1,7 +1,8 @@
 // The permissions matrix (build-spec › Permissions), checked on the server for every write.
 // A member in cool-off, awaiting a parent, or still onboarding is treated as signed out for writes.
-import { errors } from './errors.ts';
+import { ApiError, errors } from './errors.ts';
 import type { SessionUser } from './auth/session.ts';
+import { policyOutdated } from '../shared/policy.ts';
 
 export const DOWNVOTE_KARMA = 50;
 export const LINK_BLOCK_MS = 24 * 3_600_000;
@@ -25,6 +26,7 @@ export function isAdmin(me: Pick<SessionUser, 'role'>): boolean {
 /** Can this member write at all (post, comment, vote, follow, bookmark…)? */
 export function canWrite(me: SessionUser | null, now = Date.now()): boolean {
 	if (!me) return false;
+	if (policyOutdated(me)) return false;
 	if (me.status === 'cooloff') return !!me.cooloffUntil && me.cooloffUntil <= now;
 	return me.status === 'active';
 }
@@ -32,6 +34,16 @@ export function canWrite(me: SessionUser | null, now = Date.now()): boolean {
 export function requireWriter(me: SessionUser | null, now = Date.now()): SessionUser {
 	if (!me) throw errors.unauthorized();
 	if (!canWrite(me, now)) {
+		if (policyOutdated(me))
+			throw new ApiError(
+				403,
+				'policy_update',
+				'Accept the updated Terms and Privacy Notice to keep posting.'
+			);
+		if (me.status === 'awaiting_parent')
+			throw errors.forbidden('Your parent or guardian needs to approve your account first.');
+		if (me.status === 'deleting')
+			throw errors.forbidden('Your account is scheduled for deletion. Cancel it to keep posting.');
 		if (me.status === 'cooloff')
 			throw errors.forbidden('You are in a cool-off period and can read but not post.');
 		if (me.status === 'onboarding') throw errors.forbidden('Finish setting up your account first.');

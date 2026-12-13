@@ -19,6 +19,8 @@ interface __BaseEnv_Env {
 	/** Shared with GitHub Actions: signs scheduled-job calls to /api/jobs/*. */
 	JOBS_HMAC_KEY: string;
 	UPLOADS_ENABLED: string;
+	/** "true" opens sign-up for 14–17 year olds (parent consent). Off in production until email works. */
+	TEEN_SIGNUP_ENABLED?: string;
 	VAPID_SUBJECT: string;
 	/** R2 bucket for images; bound once R2 is enabled on the account. */
 	MEDIA?: R2Bucket;

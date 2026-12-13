@@ -3,11 +3,15 @@
 import { keyedHash } from './keys.ts';
 import { clientIp } from './http.ts';
 import { ulid } from '../shared/ulid.ts';
+import { POLICY } from '../shared/policy.ts';
 
 /** Versions of the texts each consent refers to. Bump when the wording or policy changes. */
 export const CONSENT_VERSIONS = {
-	terms: '1.0',
-	privacy_core: '1.0',
+	terms: POLICY.terms.current,
+	privacy_core: POLICY.privacy_core.current,
+	parent_consent: '1.0',
+	moderator_agreement: '1.0',
+	account_action: '1.0',
 	age_declaration: '1.0',
 	personalisation: '1.0',
 	mature_content: '1.0',
