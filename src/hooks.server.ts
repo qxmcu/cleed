@@ -6,7 +6,13 @@ import { applySecurityHeaders } from '#lib/server/headers.ts';
 import { enforceRateLimit } from '#lib/server/ratelimit.ts';
 import { DEFAULT_THEME, THEME_COOKIE, parseTheme } from '#lib/shared/theme.ts';
 import { ulid } from '#lib/shared/ulid.ts';
-import { loadSession, sessionTokenFrom } from '#lib/server/auth/session.ts';
+import {
+	SESSION_COOKIE,
+	loadSession,
+	sessionHash,
+	sessionTokenFrom
+} from '#lib/server/auth/session.ts';
+import { consentOutcome } from '#lib/server/account.ts';
 import { Db } from '#lib/server/db.ts';
 import { requestUsers } from '#lib/server/api/context.ts';
 import { loadAppealSession } from '#lib/server/auth/appeal-session.ts';
@@ -15,6 +21,10 @@ import { loadShellUser } from '#lib/server/shell.ts';
 
 // Paths a member who hasn't finished onboarding may still open.
 const ONBOARDING_OPEN = /^\/(onboarding|auth|api|legal|signin|consent|appeal|_app|dev)(\/|$)/;
+
+// Paths a member whose account is scheduled for deletion may still open (Cancel deletion lives
+// at /settings/delete).
+const DELETING_OPEN = /^\/(settings\/delete|auth|api|legal|signin|_app)(\/|$)/;
 
 // Endpoints that authenticate with their own signature instead of the CSRF token.
 const CSRF_EXEMPT = new Set(['/api/ingest', '/api/telegram/webhook']);
@@ -35,6 +45,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.user = null;
 	event.locals.me = null;
 	event.locals.appeal = null;
+	event.locals.consentOutcome = null;
 
 	try {
 		if (!SAFE.has(request.method)) {
@@ -71,7 +82,17 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (appeal && !appealRouteAllowed(path, request.method, appeal.caseId)) {
 		return applySecurityHeaders(toErrorResponse(errors.forbidden(), event.locals.requestId));
 	}
-	const me = appeal ? null : await loadSession(env, db, sessionTokenFrom(request));
+	const sessionToken = sessionTokenFrom(request);
+	const me = appeal ? null : await loadSession(env, db, sessionToken);
+	// A session cookie with no session: was it a teen account the parent declined?
+	if (!me && !appeal && sessionToken && !url.pathname.startsWith('/api/')) {
+		const sid = await sessionHash(env, sessionToken);
+		const outcome = sid ? await consentOutcome(env, sid) : null;
+		if (outcome) {
+			event.locals.consentOutcome = outcome;
+			cookies.delete(SESSION_COOKIE, { path: '/', secure: true, httpOnly: true, sameSite: 'lax' });
+		}
+	}
 	if (/^\/admin(?:\/|$)/.test(path) && (!me || me.role !== 'admin' || me.status !== 'active')) {
 		return applySecurityHeaders(
 			toErrorResponse(me ? errors.forbidden() : errors.unauthorized(), event.locals.requestId)
@@ -81,6 +102,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 	requestUsers.set(request, me);
 	if (me && !url.pathname.startsWith('/api/')) {
 		event.locals.user = await loadShellUser(env, db, me);
+		if (me.status === 'deleting' && !DELETING_OPEN.test(url.pathname)) {
+			return applySecurityHeaders(
+				new Response(null, { status: 302, headers: { location: '/settings/delete' } })
+			);
+		}
 		if (me.status === 'onboarding' && !ONBOARDING_OPEN.test(url.pathname)) {
 			return applySecurityHeaders(
 				new Response(null, {
