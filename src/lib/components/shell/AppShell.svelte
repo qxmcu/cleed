@@ -39,8 +39,8 @@
 		children,
 		hideBottomBar = false
 	}: Props = $props();
-	// First visit, signed out: the landing page stands alone, without the app navigation.
-	const bare = $derived(!user && path === '/');
+	// Signed out (landing, sign-in, public pages): no app navigation until the visitor signs in.
+	const bare = $derived(!user);
 </script>
 
 <a class="skip" href="#main">Skip to content</a>

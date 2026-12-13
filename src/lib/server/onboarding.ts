@@ -202,9 +202,11 @@ export async function importableRepos(
 export async function pendingPrefill(
 	env: Env,
 	request: Request
-): Promise<Pick<PendingIdentity, 'provider' | 'handle' | 'name'> | null> {
+): Promise<Pick<PendingIdentity, 'provider' | 'handle' | 'name' | 'emailMatch'> | null> {
 	const p = await readPending(env, request);
-	return p ? { provider: p.provider, handle: p.handle, name: p.name } : null;
+	return p
+		? { provider: p.provider, handle: p.handle, name: p.name, emailMatch: p.emailMatch ?? null }
+		: null;
 }
 
 /** Moves the member's saved step forward (never back). */

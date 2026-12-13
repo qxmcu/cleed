@@ -199,7 +199,7 @@ Accents get darker shades in Paper to keep AA contrast; check each with a contra
 
 **Goal:** in 5 seconds a visitor knows Cleed is where builders launch projects and get real feedback.
 
-The landing page stands alone: no left nav, bottom bar or right rail (top bar and footer only). Every other signed-out page keeps the navigation.
+Signed-out pages (the landing page, sign-in and public pages) show no left nav, bottom bar or right rail: top bar and footer only. The app navigation appears once the visitor signs in.
 
 1. **Hero:** headline "Launch what you build. Get real feedback.", one line underneath ("A portfolio and community for builders. Kind by design, AI-moderated in the open."), a **Sign in to start** button, and a large paper-cut spot illustration.
 2. **Live proof:** this week's Ship Friday top 3 as build cards, with a "See all launches" link.

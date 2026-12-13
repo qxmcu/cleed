@@ -11,7 +11,18 @@
 	import { handleProblem } from '#lib/shared/handle.ts';
 	import { submitStep } from './steps.ts';
 
-	let { prefill }: { prefill: { handle: string; displayName: string } } = $props();
+	const PROVIDER_NAMES: Record<string, string> = {
+		github: 'GitHub',
+		google: 'Google',
+		discord: 'Discord',
+		gitlab: 'GitLab'
+	};
+
+	type Props = {
+		prefill: { handle: string; displayName: string };
+		emailMatch?: { existing: string; current: string } | null;
+	};
+	let { prefill, emailMatch = null }: Props = $props();
 
 	const MONTHS = [
 		'January',
@@ -140,6 +151,16 @@
 	</EmptyState>
 {:else}
 	<form onsubmit={submit} novalidate>
+		{#if emailMatch}
+			<p class="note match" role="note">
+				A Cleed account already uses this email with {PROVIDER_NAMES[emailMatch.existing] ??
+					emailMatch.existing}. Continuing creates a separate account. To keep one account,
+				<a href="/signin">
+					sign in with {PROVIDER_NAMES[emailMatch.existing] ?? emailMatch.existing}
+				</a>
+				and link {PROVIDER_NAMES[emailMatch.current] ?? emailMatch.current} in Settings › Sign-in methods.
+			</p>
+		{/if}
 		<fieldset class="dob">
 			<legend>Date of birth</legend>
 			<p class="note">

@@ -27,7 +27,10 @@ export const load: PageServerLoad = async ({ params, locals, request }) => {
 			prefill: {
 				handle: suggestHandle(pending.handle),
 				displayName: (pending.name ?? pending.handle ?? '').slice(0, 50)
-			}
+			},
+			emailMatch: pending.emailMatch
+				? { existing: pending.emailMatch, current: pending.provider }
+				: null
 		};
 	}
 

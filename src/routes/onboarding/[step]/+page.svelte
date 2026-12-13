@@ -21,7 +21,7 @@
 	<h1>{TITLES[data.step - 1]}</h1>
 	{#key data.step}
 		{#if data.view === 'about'}
-			<Step1 prefill={data.prefill} />
+			<Step1 prefill={data.prefill} emailMatch={data.emailMatch} />
 		{:else if data.view === 'prefs'}
 			<Step2 {...data} />
 		{:else if data.view === 'builds'}

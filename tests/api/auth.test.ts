@@ -182,12 +182,17 @@ describe('GET /auth/:provider/callback for a new person', () => {
 		expect(pending!.email).toBeNull();
 	});
 
-	it('never merges by email: a matching verified email sends the person to sign in and link instead', async () => {
+	it('never merges by email: a matching verified email signs up as a separate account, with a note', async () => {
 		await createUser(env, { provider: 'github', email: 'same@example.com' });
 		const users = await count(env, 'users');
 		const { location, jar } = await runOAuth('google', { id: newPid(), email: 'same@example.com' });
-		expect(location).toBe('/signin?error=email_match&provider=github&new=google');
-		expect(jar.get(PENDING_COOKIE)).toBeUndefined();
+		expect(location).toBe('/onboarding/1');
+		const pending = await readPending(
+			env,
+			new Request(ORIGIN, { headers: { cookie: jar.header() } })
+		);
+		expect(pending).toMatchObject({ provider: 'google', emailMatch: 'github' });
+		// Nothing is written and nothing is linked to the existing account.
 		expect(await count(env, 'users')).toBe(users);
 	});
 

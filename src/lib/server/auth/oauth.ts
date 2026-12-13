@@ -47,7 +47,12 @@ type OAuthState = {
 };
 
 /** The verified identity waiting for onboarding step 1, plus the token for the repo import. */
-export type PendingIdentity = ProviderIdentity & { token: string | null; next: string };
+export type PendingIdentity = ProviderIdentity & {
+	token: string | null;
+	next: string;
+	/** Provider of an existing account with the same verified email (shown as a note, never merged). */
+	emailMatch?: Provider | null;
+};
 
 type Waiter = (p: Promise<unknown>) => void;
 
@@ -188,9 +193,10 @@ export async function oauthCallback(
 		return signInExisting(env, request, existing.user_id, existing, state.n, clear, waitUntil);
 	}
 
-	// New person. Never merge by email: if the verified email already belongs to an account,
-	// send them to sign in with that provider and link this one in Settings.
+	// New identity. Never merge by email: if the verified email already belongs to an account,
+	// sign-up still goes ahead as a separate account, and step 1 says how to link instead.
 	const email = verifiedEmail(identity);
+	let emailMatch: Provider | null = null;
 	if (email) {
 		const emailHash = await keyedHash(env.DATA_KEY, 'email', email);
 		const match = await env.DB.prepare(
@@ -198,7 +204,7 @@ export async function oauthCallback(
 		)
 			.bind(emailHash)
 			.first<{ provider: Provider }>();
-		if (match) return fail('email_match', { provider: match.provider, new: provider });
+		emailMatch = match?.provider ?? null;
 	}
 
 	const pending: PendingIdentity = {
@@ -206,7 +212,8 @@ export async function oauthCallback(
 		email,
 		emailVerified: !!email,
 		token: provider === 'github' || provider === 'gitlab' ? token : null,
-		next: state.n
+		next: state.n,
+		emailMatch
 	};
 	const sealed = await seal(env.DATA_KEY, PENDING_COOKIE, pending, PENDING_TTL_MS);
 	return redirect('/onboarding/1', [

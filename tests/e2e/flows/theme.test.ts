@@ -13,9 +13,10 @@ test('signed out: System theme, no theme switch, landing without the app navigat
 	await expect(page.getByRole('link', { name: 'News', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('heading', { name: /Launch what you build/ })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Terms' })).toBeVisible();
-	// Other signed-out pages keep the navigation.
-	await page.goto('/ship-friday');
-	await expect(page.getByRole('navigation', { name: 'Main' }).first()).toBeAttached();
+	// No app navigation on any signed-out page, the sign-in page included.
+	await page.goto('/signin');
+	await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Ship Friday', exact: true })).toHaveCount(0);
 });
 
 test('member: Settings › Preferences switches and remembers the theme', async ({
