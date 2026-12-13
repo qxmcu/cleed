@@ -154,7 +154,7 @@ insert('users', {
 	privacy_version: '1.0'
 });
 
-// ── Communities (demo; John picks the real launch set) ───────────────
+// ── Communities (demo data only; the official launch set comes from migration 0009) ──
 const communities = [
 	['kerala-builders', 'Kerala Builders', 'Builders from across Kerala', 'Regional'],
 	[
@@ -165,7 +165,7 @@ const communities = [
 	],
 	['ai-tools', 'AI Tools', 'Building with and around models', 'AI'],
 	['gamedev', 'Game Dev', 'Jams, engines and pixel art', 'Games'],
-	['design', 'Design', 'Interfaces, type and illustration', 'Design']
+	['ui-crit', 'UI Crit', 'Interfaces, type and illustration', 'Design']
 ].map(([slug, name, oneLiner, category], i) => {
 	const c = {
 		id: id(ago((95 - i) * DAY)),

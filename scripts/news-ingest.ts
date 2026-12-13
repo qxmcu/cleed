@@ -129,7 +129,7 @@ async function run(source: Source) {
 		status: 'ok',
 		items: newest
 	});
-	return `${source.id}: ${entries.length} in feed, ${result.inserted} new, ${result.briefed} briefed`;
+	return `${source.id}: ${entries.length} in feed, ${result.inserted} new, ${result.briefed} briefed, ${result.deferred ?? 0} for next run`;
 }
 
 const { sources } = (await signed('/api/jobs/news-sources', undefined)) as unknown as {

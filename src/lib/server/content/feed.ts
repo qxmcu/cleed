@@ -401,3 +401,77 @@ export async function countNewer(
 	);
 	return r?.c ?? 0;
 }
+
+/**
+ * A community's own feed (build-spec › Community page): Hot, New or Top over the community's
+ * indexes, plus up to 3 pinned posts on the first page. Posts removed from the community
+ * (community_hidden) never show here.
+ */
+export async function loadCommunityFeed(
+	env: Env,
+	db: Db,
+	me: SessionUser | null,
+	communityId: string,
+	sort: 'hot' | 'new' | 'top',
+	cursor: string | null,
+	now = Date.now()
+): Promise<FeedPage & { pinned: PostCardData[] }> {
+	const c = decodeCursor(cursor);
+	if (c && !/^\d+$/.test(c.id)) return { items: [], pinned: [], nextCursor: null, rowsRead: 0 };
+	const mature = canSeeMature(me) ? '' : ' AND p.is_mature = 0';
+	const base = `p.community_id = ? AND p.status = 'live' AND p.community_hidden = 0${mature}`;
+	const col = sort === 'hot' ? 'p.hot_score' : sort === 'top' ? 'p.score' : 'p.created_at';
+	const index =
+		sort === 'hot'
+			? 'posts_community_hot'
+			: sort === 'top'
+				? 'posts_community_score'
+				: 'posts_community_created';
+	const since = sort === 'top' ? ` AND p.created_at >= ${now - WINDOW_MS.month!}` : '';
+	const rows = await db.all<PostRow>(
+		`SELECT ${POST_COLUMNS} FROM posts p INDEXED BY ${index}
+		  WHERE ${base}${since} ${c ? `AND (${col}, p.seq) < (?, ?)` : ''}
+		  ORDER BY ${col} DESC, p.seq DESC LIMIT ?`,
+		communityId,
+		...(c ? [c.k, Number(c.id)] : []),
+		PAGE_SIZE + 1
+	);
+	const pinnedRows = cursor
+		? []
+		: await db.all<PostRow>(
+				`SELECT ${POST_COLUMNS} FROM posts p INDEXED BY posts_community_pinned
+				  WHERE p.community_id = ? AND p.community_pinned = 1 AND p.status = 'live' AND p.community_hidden = 0${mature}
+				  ORDER BY p.created_at DESC LIMIT 3`,
+				communityId
+			);
+	const pinnedIds = new Set(pinnedRows.map((p) => p.id));
+	const page = await finish(
+		db,
+		[...pinnedRows, ...rows.filter((p) => !pinnedIds.has(p.id))].slice(
+			0,
+			PAGE_SIZE + 1 + pinnedRows.length
+		),
+		(p) => ({
+			k: sort === 'hot' ? p.hot_score : sort === 'top' ? p.score : p.created_at,
+			id: String(p.seq)
+		})
+	);
+	// finish() pages by PAGE_SIZE over the merged list; recompute the cursor from the main rows.
+	const main = rows.slice(0, PAGE_SIZE);
+	const last = main.at(-1);
+	page.nextCursor =
+		rows.length > PAGE_SIZE && last
+			? encodeCursor({
+					k: sort === 'hot' ? last.hot_score : sort === 'top' ? last.score : last.created_at,
+					id: String(last.seq)
+				})
+			: null;
+	page.posts = [...pinnedRows, ...main.filter((p) => !pinnedIds.has(p.id))];
+	const personal = await personalise(env, db, me, page);
+	return {
+		items: personal.items.filter((p) => !pinnedIds.has(p.id)),
+		pinned: personal.items.filter((p) => pinnedIds.has(p.id)),
+		nextCursor: page.nextCursor,
+		rowsRead: db.rowsRead
+	};
+}

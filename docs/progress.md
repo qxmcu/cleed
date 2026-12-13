@@ -68,6 +68,20 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in Phase 7, official communities (13 Dec 2026)
+- Migration `0009_communities.sql` seeds the ten launch communities picked in chat: c/technology, c/programming, c/ai, c/cybersecurity, c/opensource, c/builders, c/design, c/asktech, c/careers and c/memes, each with 2–3 rules and no owner (Cleed's admins moderate them). It adds `communities.allowed_types` and indexes for the directory sorts and community Hot/New/Top.
+- `/c` directory: search, Most active / Newest / A–Z, category chips, community cards with Join, and "Create a community" for eligible members (others see why not).
+- `/c/:slug`: banner, name, one-liner, member and weekly post counts, Join / Joined (Mute, Leave), Share, notification level (All posts, Highlights, Off), Mod tools for mods; Posts (Hot, New, Top, up to 3 pinned) and About (description, numbered rules, mods, created date, modlog). States: archived (read-only), banned from the community, the one-time 18+ notice for Mature-enabled communities, empty, error.
+- "Post in …" opens the editor with the community picked and its rules in a collapsible box. Posting checks the community's allowed flairs, post types and Mature setting, as well as archive and bans. Community-only posts stay out of the main feed; "Also share to main feed" adds them.
+- `/c/new` (flow 9): name and address, one-liner, description, category, banner colour and motif, up to 10 rules with Move up / Move down, allowed flairs and post types, Mature, a preview, then the unticked Moderator Agreement (checkpoint 12, recorded with v1.0). Behind `COMMUNITY_CREATE_OPEN` (`"false"` in `wrangler.jsonc`): admins only now; when on, adult Builders with 100+ karma and 30+ days, up to 3 owned.
+- Community mod tools, community rules in the AI rubric and Escalate to Cleed were already in place from Phase 4 and are covered again by the new tests.
+- Tests: `tests/api/communities.test.ts` (7, including a mod can't act outside their community and the flag-off refusal) and `tests/e2e/communities.test.ts` (browse, join, post with rules, create with the agreement) at 3 widths.
+
+## Decisions to review (Phase 7, 13 Dec 2026)
+- The 10 categories used for chips are Technology, Programming, AI, Security, Open source, Projects, Design, Help, Careers, Fun, Regional and Other.
+- "All posts" notifications for new community posts are saved as a setting but not delivered yet: delivering them means fanning out to every member, which needs a queued job to stay within the free plan.
+- Mute keeps the member in the community and turns its notifications off; it doesn't hide its posts from the main feed yet.
+
 ## Done in Phase 6, News (13 Dec 2026)
 - Migration `0008_news.sql`: `news_topics` (one row per topic, kept in step by triggers) for indexed filter chips and For you, `news_hidden` for "Less like this", `news_items.slug`, `news_sources.credit` and `last_item_at`, `users.news_synced_at`, and the seeded allowlist: Tier A PIB, GOV.UK, CISA, GitHub Advisory Database, arXiv cs.AI and cs.CR; Tier B GitHub, Cloudflare, Google Developers, OpenAI, Mozilla Hacks, Rust, Python, Node, The Hindu, BBC, Ars Technica, The Verge and the Hacker News front page. Admins edit the list in `/admin/news-sources`.
 - `.github/workflows/news-ingest.yml` runs `scripts/news-ingest.ts` at :12 and :42 every hour: it asks the Worker for the enabled sources (`/api/jobs/news-sources`), fetches and parses each feed (RSS, Atom, and the GitHub Advisory REST API), and POSTs signed batches of up to 20 items to `/api/ingest`, then calls `/api/jobs/news-prune`. Only the feed excerpt leaves the job for Tier B sources. A weekly heartbeat commit (`.github/heartbeat`, `[skip ci]`) keeps the schedule from being disabled.
@@ -183,6 +197,7 @@ Updated by the AI coding agent at the end of every task.
 - Tests use the stub server; no localhost OAuth apps.
 
 ## In progress
+- Communities: flip `COMMUNITY_CREATE_OPEN` to `"true"` when member-created communities should open (the blueprint suggests after 500 weekly actives).
 - News: check the first scheduled ingest run in Actions and the source statuses on `/admin/news-sources`; disable or fix any source that keeps failing.
 - Push on Android Chrome: not solved yet. `VAPID_PRIVATE_KEY` is set in production; the UI now shows a short error code to narrow it down. Real delivery on a phone still needs a check, and `wrangler tail` needs a Cloudflare API token, which the build session does not have.
 - Teen sign-up in production: switch `TEEN_SIGNUP_ENABLED` to `"true"` once email works and the Rule 10 verification provider is chosen and wired into `ParentVerifier`.
@@ -210,4 +225,4 @@ Updated by the AI coding agent at the end of every task.
 - Cover images need `MEDIA_ORIGIN` set and that origin added to the CSP `img-src` once R2 is on.
 - The mockup's "4.2 / 5" build rating differs from the spec's score formula; the build page shows the spec's score.
 - `JOBS_HMAC_KEY` must hold the same value in the Worker secrets and the GitHub Actions secrets; the session could not set the GitHub secret.
-- Still open from kickoff: official launch communities (5–6); domain/TLD (blocks Resend and the cookie-less media subdomain); the teen consent verification method (Rule 10).
+- Still open from kickoff: domain/TLD (blocks Resend and the cookie-less media subdomain); the teen consent verification method (Rule 10).

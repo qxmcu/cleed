@@ -48,13 +48,22 @@ export async function people(
 		]),
 		...(opts.extra ?? [])
 	].join('; ');
-	execFileSync(
-		'pnpm',
-		['exec', 'wrangler', 'd1', 'execute', 'cleed-db', '--local', '--command', sql],
-		{
-			stdio: 'ignore'
+	// Parallel test workers can hit a busy local database; retry a few times.
+	for (let attempt = 1; ; attempt++) {
+		try {
+			execFileSync(
+				'pnpm',
+				['exec', 'wrangler', 'd1', 'execute', 'cleed-db', '--local', '--command', sql],
+				{
+					stdio: 'pipe'
+				}
+			);
+			break;
+		} catch (err) {
+			if (attempt >= 4) throw err;
+			await new Promise((r) => setTimeout(r, 500 * attempt));
 		}
-	);
+	}
 	return list;
 }
 

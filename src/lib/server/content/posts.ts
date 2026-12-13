@@ -275,14 +275,36 @@ async function isDuplicate(env: Env, authorId: string, hash: string): Promise<bo
 async function checkReferences(env: Env, me: Actor, input: PostInput) {
 	if (input.communityId) {
 		const c = await env.DB.prepare(
-			`SELECT c.archived, (SELECT 1 FROM community_bans b WHERE b.community_id = c.id AND b.user_id = ?
+			`SELECT c.archived, c.allow_mature, c.allowed_flairs, c.allowed_types,
+			        (SELECT 1 FROM community_bans b WHERE b.community_id = c.id AND b.user_id = ?
 			         AND (b.expires_at IS NULL OR b.expires_at > ?)) AS banned
 			   FROM communities c WHERE c.id = ?`
 		)
 			.bind(me.id, Date.now(), input.communityId)
-			.first<{ archived: number; banned: number | null }>();
+			.first<{
+				archived: number;
+				allow_mature: number;
+				allowed_flairs: string;
+				allowed_types: string;
+				banned: number | null;
+			}>();
 		if (!c || c.archived) throw fail('community', 'That community is not taking posts.');
 		if (c.banned) throw errors.forbidden('You are banned from that community.');
+		const list = (s: string) => {
+			try {
+				return JSON.parse(s) as string[];
+			} catch {
+				return [];
+			}
+		};
+		const flairs = list(c.allowed_flairs);
+		const types = list(c.allowed_types);
+		if (flairs.length && !flairs.includes(input.flair))
+			throw fail('community_flair', 'That flair isn’t allowed in this community.');
+		if (types.length && !types.includes(input.type))
+			throw fail('community_type', 'That post type isn’t allowed in this community.');
+		if (input.isMature && !c.allow_mature)
+			throw fail('community_mature', 'This community doesn’t allow Mature posts.');
 	}
 	if (input.hubId) {
 		if (!(await canPostInHub(env, me.id, input.hubId)))
@@ -459,6 +481,13 @@ export async function createPost(
 	}
 	if (input.type === 'build' && status === 'live')
 		statements.push(buildCountStatement(env, me.id, 1));
+	if (input.communityId && status === 'live')
+		statements.push(
+			env.DB.prepare('UPDATE communities SET last_post_at = ? WHERE id = ?').bind(
+				now,
+				input.communityId
+			)
+		);
 	if (input.newsItemId)
 		statements.push(
 			env.DB.prepare(

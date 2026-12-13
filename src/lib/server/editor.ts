@@ -69,8 +69,11 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 		asActor(env, me),
 		latestConsent(env, me.id, 'content_ack'),
 		editId ? [] : myHubs(db, me),
-		db.all<{ id: string; name: string }>(
-			`SELECT c.id, c.name FROM community_members m JOIN communities c ON c.id = m.community_id
+		db.all<{ id: string; name: string; rules: string }>(
+			`SELECT c.id, c.name,
+			        (SELECT json_group_array(json_object('title', r.title, 'text', r.text))
+			           FROM (SELECT title, text FROM community_rules WHERE community_id = c.id ORDER BY position LIMIT 10) r) AS rules
+			   FROM community_members m JOIN communities c ON c.id = m.community_id
 			  WHERE m.user_id = ? AND c.archived = 0 LIMIT 50`,
 			me.id
 		)
@@ -142,6 +145,9 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 		// "New devlog" on a hub page opens the editor with that hub picked.
 		const hub = url.searchParams.get('hub');
 		if (hub && hubs.some((h) => h.id === hub)) draft.hubId = hub;
+		// "Post in <community>" on a community page.
+		const community = url.searchParams.get('community');
+		if (community && communities.some((c) => c.id === community)) draft.communityId = community;
 		// Discuss on a news item: a Discussion with the news card attached.
 		const newsId = url.searchParams.get('news');
 		if (newsId && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(newsId)) {
@@ -157,7 +163,15 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 		editId: editId ?? null,
 		draft,
 		news,
-		communities,
+		communities: communities.map((c) => {
+			let rules: { title: string; text: string }[] = [];
+			try {
+				rules = JSON.parse(c.rules) as typeof rules;
+			} catch {
+				rules = [];
+			}
+			return { id: c.id, name: c.name, rules };
+		}),
 		hubs,
 		buildMode: buildPosting(actor),
 		adult: me.ageBand === '18+',

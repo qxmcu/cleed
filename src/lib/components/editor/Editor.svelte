@@ -516,6 +516,15 @@
 	{#if data.communities.length}
 		<Select label="Where" options={communityOptions} bind:value={d.communityId} />
 		{#if d.communityId}
+			{@const picked = data.communities.find((c) => c.id === d.communityId)}
+			{#if picked?.rules.length}
+				<details class="community-rules">
+					<summary>{picked.name} rules ({picked.rules.length})</summary>
+					<ol>
+						{#each picked.rules as r, i (i)}<li><strong>{r.title}</strong> {r.text}</li>{/each}
+					</ol>
+				</details>
+			{/if}
 			<Checkbox bind:checked={d.alsoMain}>Also share to main feed</Checkbox>
 		{/if}
 	{/if}
@@ -634,6 +643,28 @@
 
 	.newhub > :global(:first-child) {
 		flex: 1 1 14rem;
+	}
+
+	.community-rules {
+		padding: var(--space-3);
+		border-radius: var(--radius-input);
+		background: var(--fill);
+		font-size: var(--text-secondary);
+	}
+
+	.community-rules summary {
+		min-height: var(--tap);
+		display: flex;
+		align-items: center;
+		cursor: pointer;
+		font-weight: 600;
+	}
+
+	.community-rules ol {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+		padding-left: var(--space-5);
 	}
 
 	.news-attached {
