@@ -39,6 +39,8 @@
 		children,
 		hideBottomBar = false
 	}: Props = $props();
+	// First visit, signed out: the landing page stands alone, without the app navigation.
+	const bare = $derived(!user && path === '/');
 </script>
 
 <a class="skip" href="#main">Skip to content</a>
@@ -46,17 +48,19 @@
 <TopBar {user} {path} {csrfToken} bind:theme />
 <OfflineBar />
 
-<div class="body" class:signed-out={!user}>
-	<div class="nav-col"><LeftNav {user} {path} /></div>
+<div class="body" class:signed-out={!user} class:bare>
+	{#if !bare}<div class="nav-col"><LeftNav {user} {path} /></div>{/if}
 	<main id="main" tabindex="-1">
 		{#if banner}<div class="banner-slot">{@render banner()}</div>{/if}
 		{@render children()}
 	</main>
-	<div class="rail-col"><RightRail signedIn={!!user} {path} children={rail} /></div>
+	{#if !bare}
+		<div class="rail-col"><RightRail signedIn={!!user} {path} children={rail} /></div>
+	{/if}
 </div>
 
-<div class="footer-wrap" class:always={!user}><Footer bind:theme /></div>
-<BottomBar {user} {path} hidden={hideBottomBar} />
+<div class="footer-wrap" class:always={!user} class:bare><Footer /></div>
+{#if !bare}<BottomBar {user} {path} hidden={hideBottomBar} />{/if}
 <Toaster />
 
 <style>
@@ -100,6 +104,18 @@
 		outline: none;
 	}
 
+	.body.bare {
+		padding-bottom: var(--space-5);
+	}
+
+	.body.bare main {
+		max-width: 960px;
+	}
+
+	.footer-wrap.bare {
+		padding-bottom: env(safe-area-inset-bottom);
+	}
+
 	.nav-col,
 	.rail-col {
 		display: none;
@@ -113,6 +129,10 @@
 		.body {
 			grid-template-columns: auto minmax(0, 1fr);
 			padding: var(--space-5);
+		}
+
+		.body.bare {
+			grid-template-columns: minmax(0, 1fr);
 		}
 
 		.nav-col {
@@ -134,6 +154,10 @@
 			grid-template-columns: var(--nav-width) minmax(0, 640px) var(--rail-width);
 			justify-content: center;
 			gap: var(--space-7);
+		}
+
+		.body.bare {
+			grid-template-columns: minmax(0, 960px);
 		}
 
 		.rail-col {

@@ -4,7 +4,7 @@ import { CSRF_COOKIE, CSRF_HEADER, assertCsrf, newCsrfToken } from '#lib/server/
 import { toErrorResponse } from '#lib/server/errors.ts';
 import { applySecurityHeaders } from '#lib/server/headers.ts';
 import { enforceRateLimit } from '#lib/server/ratelimit.ts';
-import { THEME_COOKIE, parseTheme } from '#lib/shared/theme.ts';
+import { DEFAULT_THEME, THEME_COOKIE, parseTheme } from '#lib/shared/theme.ts';
 import { ulid } from '#lib/shared/ulid.ts';
 import { loadSession, sessionTokenFrom } from '#lib/server/auth/session.ts';
 import { Db } from '#lib/server/db.ts';
@@ -77,7 +77,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	const theme = parseTheme(cookies.get(THEME_COOKIE));
+	// A visitor who never picked a theme follows their device (System); members default to Dark.
+	const savedTheme = cookies.get(THEME_COOKIE);
+	const theme = savedTheme ? parseTheme(savedTheme) : me ? DEFAULT_THEME : 'system';
 	event.locals.theme = theme;
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) => html.replace('%cleed.theme%', theme)

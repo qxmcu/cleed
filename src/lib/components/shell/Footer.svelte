@@ -1,11 +1,8 @@
-<!-- Footer (phones and signed-out pages): trust and legal links plus a theme toggle. -->
+<!-- Footer (phones and signed-out pages): trust and legal links. The theme lives in the
+     avatar menu and Settings › Preferences; signed-out visitors follow their device. -->
 <script lang="ts">
-	import type { Theme } from '#lib/shared/theme.ts';
 	import Logo from '../Logo.svelte';
-	import ThemeSwitch from '../ThemeSwitch.svelte';
 	import { FOOTER_LINKS } from './nav.ts';
-
-	let { theme = $bindable() }: { theme: Theme } = $props();
 </script>
 
 <footer class="footer">
@@ -22,7 +19,6 @@
 			{/each}
 		</ul>
 	</nav>
-	<div class="theme"><ThemeSwitch bind:theme /></div>
 </footer>
 
 <style>
@@ -45,10 +41,6 @@
 
 	.brand span {
 		color: var(--muted);
-	}
-
-	.theme {
-		justify-self: start;
 	}
 
 	ul {

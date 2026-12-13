@@ -1,5 +1,5 @@
 <!--
-  Settings frame. Pages so far: profile, sign-in methods, notifications, connections;
+  Settings frame. Pages so far: profile, sign-in methods, notifications, connections, preferences;
   phones see the list at /settings, desktop shows it beside the page.
 -->
 <script lang="ts">
@@ -11,7 +11,8 @@
 		{ href: '/settings/profile', label: 'Profile' },
 		{ href: '/settings/sign-in', label: 'Sign-in methods' },
 		{ href: '/settings/notifications', label: 'Notifications' },
-		{ href: '/settings/connections', label: 'Connections' }
+		{ href: '/settings/connections', label: 'Connections' },
+		{ href: '/settings/preferences', label: 'Preferences' }
 	];
 	const atIndex = $derived(page.url.pathname === '/settings');
 </script>
