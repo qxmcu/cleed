@@ -1,6 +1,6 @@
 import { ulid } from '../../shared/ulid.ts';
 import type { SessionUser } from '../auth/session.ts';
-import { safeFetchHtml, urlAllowed } from '../content/unfurl.ts';
+import { testFeedFetch, urlAllowed } from '../content/unfurl.ts';
 import { Db } from '../db.ts';
 import { ApiError, errors } from '../errors.ts';
 import { audit, requireAdmin } from './cases.ts';
@@ -337,7 +337,7 @@ export async function saveSource(
 			id
 		);
 		if (!row) throw errors.notFound();
-		const result = await safeFetchHtml(env, row.url);
+		const result = await testFeedFetch(env, row.url);
 		statement = env.DB.prepare(
 			'UPDATE news_sources SET last_fetch_at = ?, last_fetch_status = ? WHERE id = ?'
 		).bind(now, result ? 'ok' : 'failed', id);

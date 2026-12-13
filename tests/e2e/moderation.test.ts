@@ -11,6 +11,7 @@ test('flow 8: report, logged human removal, appeal and independent restoration',
 	baseURL
 }) => {
 	test.setTimeout(60_000);
+	page.setDefaultTimeout(10_000);
 	const origin = new URL(baseURL!).origin;
 	const now = Date.now();
 	const key = parseEnv(readFileSync('.dev.vars', 'utf8')).DATA_KEY;
@@ -88,9 +89,11 @@ test('flow 8: report, logged human removal, appeal and independent restoration',
 		await signIn(page.context(), admin);
 		await page.goto('/admin/queue?type=report');
 		await page.getByRole('link', { name: 'report · post:' + post }).click();
-		await page.getByLabel('Action', { exact: true }).selectOption('remove');
-		await page.getByLabel('Rule', { exact: true }).selectOption('spam');
-		await page.getByLabel('Reason', { exact: true }).fill('Moderator reviewed the report');
+		await page.getByRole('combobox', { name: 'Action', exact: true }).selectOption('remove');
+		await page.getByRole('combobox', { name: 'Rule', exact: true }).selectOption('spam');
+		await page
+			.getByRole('textbox', { name: 'Reason', exact: true })
+			.fill('Moderator reviewed the report');
 		await page.getByRole('button', { name: 'Apply action' }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
 		const log = await page.request.get('/api/modlog?action=remove');

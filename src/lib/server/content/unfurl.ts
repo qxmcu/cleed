@@ -118,10 +118,10 @@ export function meta(html: string, prop: string): string | null {
 	return content ? decodeEntities(content).trim().slice(0, 200) || null : null;
 }
 
-/** Fetches an HTML page under the unfurl rules; null on any refusal or failure. */
-export async function safeFetchHtml(
+async function safeFetchDocument(
 	env: Env,
-	raw: string
+	raw: string,
+	mediaTypes: readonly string[]
 ): Promise<{ url: URL; html: string } | null> {
 	const deadline = Date.now() + 3000;
 	let url = urlAllowed(raw);
@@ -132,7 +132,7 @@ export async function safeFetchHtml(
 			const res = await outboundFetch(
 				env,
 				url.toString(),
-				{ redirect: 'manual', headers: { accept: 'text/html' } },
+				{ redirect: 'manual', headers: { accept: mediaTypes.join(', ') } },
 				Math.max(deadline - Date.now(), 1)
 			);
 			if (res.status >= 300 && res.status < 400) {
@@ -140,13 +140,29 @@ export async function safeFetchHtml(
 				url = loc ? urlAllowed(new URL(loc, url).toString()) : null;
 				continue;
 			}
-			if (!res.ok || !(res.headers.get('content-type') ?? '').includes('text/html')) return null;
+			const type = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+			if (!res.ok || !type || !mediaTypes.includes(type)) return null;
 			return { url, html: await readCapped(res) };
 		} catch {
 			return null;
 		}
 	}
 	return null;
+}
+
+export function safeFetchHtml(env: Env, raw: string) {
+	return safeFetchDocument(env, raw, ['text/html']);
+}
+
+export async function testFeedFetch(env: Env, raw: string): Promise<boolean> {
+	const response = await safeFetchDocument(env, raw, [
+		'application/rss+xml',
+		'application/atom+xml',
+		'application/rdf+xml',
+		'application/xml',
+		'text/xml'
+	]);
+	return !!response && /<(?:rss|feed|rdf:RDF)\b/i.test(response.html);
 }
 
 export async function unfurl(env: Env, raw: string): Promise<LinkMeta | null> {
