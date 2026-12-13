@@ -1,5 +1,5 @@
 // Top score (blueprint › Ranking): (Σ vote weights − 1) / (age in hours + 2)^1.5 × ragebait penalty.
-// Computed hourly by GitHub Actions (scripts/hot-scores.ts), never per request.
+// Computed hourly by the hot-scores job (cleed-cron), never per request.
 export type HotInput = {
 	weightSum: number;
 	createdAt: number;
