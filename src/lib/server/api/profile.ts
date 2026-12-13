@@ -43,8 +43,9 @@ export function profileRoutes() {
 
 	const user = async (db: ApiEnv['Variables']['db'], handle: string) => {
 		const found = await findProfile(db, handle);
-		if (!found || !('user' in found) || found.user.status === 'banned') throw errors.notFound();
-		return found.user;
+		const u = found?.user;
+		if (!u || u.status === 'banned') throw errors.notFound();
+		return u;
 	};
 
 	r.get('/users/:handle/career', async (c) => {

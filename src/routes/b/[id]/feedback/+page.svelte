@@ -87,7 +87,7 @@
 			<EmptyState
 				illustration="empty-builds"
 				title={data.rating ? 'No reviews with that rating' : 'No feedback yet'}
-				body={data.rating ? 'Try another rating.' : 'Be the first to review this build.'}
+				text={data.rating ? 'Try another rating.' : 'Be the first to review this build.'}
 			/>
 		{:else}
 			<div class="list">
