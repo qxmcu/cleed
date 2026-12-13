@@ -44,10 +44,19 @@
 		'Structured feedback',
 		'Devlogs',
 		'Project hubs',
+		'Build discovery',
+		'Leaderboards',
 		'Ship Friday',
 		'Marks',
 		'Communities',
 		'Discussions',
+		'Private communities',
+		'Group chats',
+		'Reposts',
+		'Quote posts',
+		'Photos and GIFs',
+		'44 interests',
+		'AI slop marks',
 		'News',
 		'Messages',
 		'Trusted colleagues',
@@ -1140,7 +1149,7 @@
 			width: auto;
 		}
 
-		.track li:nth-child(n + 20) {
+		.track li:nth-child(n + 29) {
 			display: none;
 		}
 
