@@ -75,6 +75,7 @@ Updated by the AI coding agent at the end of every task.
 - **Profile record layout fix**: the Shipping and Feedback records sit beside the portfolio content when the profile column is wide enough and stack below it at narrower widths.
 - **Portfolio profile** (`/@handle`): header with Craft rank and header picks, featured builds with drag and arrow reorder, tabs Builds · Posts · Career · Skills · Feedback · Marks, side blocks (shipping record, feedback record, stack, communities), customise sheet (accent, motif, blocks), print-CSS PDF, JSON-LD (none for teens), handle history redirects.
 - **Career**: 8 sections with add, edit, delete (undo), reorder, per-entry visibility, header picks, master and section toggles, linked builds, organisation suggestions, "Self-reported" note; work-email verification (domain + HMAC, 12-month expiry; hidden in production while email is the dev outbox).
+- **Edit profile fix**: optional career fields receive form defaults when settings opens and when a saved draft is restored.
 - **LinkedIn import**: browser-only ZIP/CSV parsing of the 7 files, review screen, save selected, re-import diffing; unit tests with broken rows.
 - **Skills**: max 5 (the server rejects a 6th), optional level, "used in N builds".
 - **Marks and Craft rank** from builds and helpful reviews; thresholds in `src/lib/shared/progression.ts`.
