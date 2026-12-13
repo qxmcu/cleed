@@ -74,20 +74,21 @@ describe('global interests', () => {
 });
 
 describe('AI slop marks', () => {
-	it('shows the label only at the threshold, one mark per member, undoable', async () => {
+	it('counts one mark per member, undoable; the label waits for a moderator', async () => {
 		const author = await createUser(env);
 		const postId = await insertPost(env, author);
 		const markers = await Promise.all(
 			Array.from({ length: AI_MARK_THRESHOLD }, () => createUser(env))
 		);
-		for (const [i, m] of markers.entries()) {
+		for (const m of markers) {
 			const res = await call('PUT', `/posts/${postId}/ai-mark`, {
 				cookie: m.cookie,
 				body: { on: true }
 			});
 			expect(res.status).toBe(200);
 			const data = await res.data();
-			expect(data.label).toBe(i === AI_MARK_THRESHOLD - 1 ? 'ai_slop' : null);
+			// Markers see what the public sees: nothing until a moderator confirms the label.
+			expect(data.label).toBeNull();
 		}
 		// Repeats don't double count; undoing drops below the threshold again.
 		await call('PUT', `/posts/${postId}/ai-mark`, {
@@ -103,16 +104,116 @@ describe('AI slop marks', () => {
 			body: { on: false }
 		});
 		expect((await undo.data()).label).toBeNull();
-		// The post page carries the viewer's mark and the label.
+		// The post page carries the viewer's mark; the label stays hidden from the public.
 		await call('PUT', `/posts/${postId}/ai-mark`, {
 			cookie: markers[0]!.cookie,
 			body: { on: true }
 		});
 		const page = await call('GET', `/posts/${postId}`, { cookie: markers[0]!.cookie });
 		const post = (await page.data()).post;
-		expect(post.aiMark).toBe('ai_slop');
+		expect(post.aiMark).toBeNull();
 		expect(post.myAiMark).toBe(true);
 		expect(post.aiMarkKind).toBe('ai_slop');
+	});
+
+	async function markedPost(authorAge: '18+' | '14-17' = '18+', communityId?: string) {
+		const author = await createUser(env, { ageBand: authorAge });
+		const postId = await insertPost(env, author);
+		if (communityId)
+			await env.DB.prepare('UPDATE posts SET community_id = ? WHERE id = ?')
+				.bind(communityId, postId)
+				.run();
+		await env.DB.prepare('UPDATE posts SET ai_marks = ? WHERE id = ?')
+			.bind(AI_MARK_THRESHOLD, postId)
+			.run();
+		return { author, postId };
+	}
+	const view = async (postId: string, cookie?: string) =>
+		(await (await call('GET', `/posts/${postId}`, cookie ? { cookie } : {})).data()).post;
+
+	it('at the threshold, only the author and moderators see the label until a mod confirms', async () => {
+		const { author, postId } = await markedPost();
+		const admin = await createUser(env, { role: 'admin' });
+		const member = await createUser(env);
+		expect(await view(postId, author.cookie)).toMatchObject({
+			aiMark: 'ai_slop',
+			aiMarkPending: true,
+			canReviewAiMark: false
+		});
+		expect(await view(postId, admin.cookie)).toMatchObject({
+			aiMark: 'ai_slop',
+			aiMarkPending: true,
+			canReviewAiMark: true
+		});
+		expect(await view(postId, member.cookie)).toMatchObject({ aiMark: null, aiMarkPending: false });
+		expect((await view(postId)).aiMark).toBeNull();
+		// Members (and the author) can't review it.
+		for (const who of [member, author]) {
+			const res = await call('POST', `/posts/${postId}/ai-mark/review`, {
+				cookie: who.cookie,
+				body: { decision: 'confirm' }
+			});
+			expect(res.status).toBe(403);
+		}
+		const ok = await call('POST', `/posts/${postId}/ai-mark/review`, {
+			cookie: admin.cookie,
+			body: { decision: 'confirm' }
+		});
+		expect((await ok.data()).state).toBe('confirmed');
+		expect(await view(postId, member.cookie)).toMatchObject({
+			aiMark: 'ai_slop',
+			aiMarkPending: false
+		});
+		expect((await view(postId)).aiMark).toBe('ai_slop');
+	});
+
+	it('a dismissed label shows to nobody', async () => {
+		const { author, postId } = await markedPost();
+		const admin = await createUser(env, { role: 'admin' });
+		await call('POST', `/posts/${postId}/ai-mark/review`, {
+			cookie: admin.cookie,
+			body: { decision: 'dismiss' }
+		});
+		expect((await view(postId, author.cookie)).aiMark).toBeNull();
+		expect((await view(postId)).aiMark).toBeNull();
+	});
+
+	it('community mods review labels in their own community only', async () => {
+		const owner = await createUser(env);
+		const make = async (slug: string) => {
+			const id = ulid();
+			await env.DB.batch([
+				env.DB.prepare(
+					"INSERT INTO communities (id, slug, name, description, owner_id) VALUES (?, ?, ?, 'd', ?)"
+				).bind(id, slug, slug, owner.id),
+				env.DB.prepare(
+					'INSERT INTO community_mods (community_id, user_id, is_owner) VALUES (?, ?, 1)'
+				).bind(id, owner.id)
+			]);
+			return id;
+		};
+		const mine = await make('aimods' + ulid().slice(-6).toLowerCase());
+		const other = await make('aiother' + ulid().slice(-6).toLowerCase());
+		const mod = await createUser(env);
+		await env.DB.prepare(
+			'INSERT INTO community_mods (community_id, user_id, is_owner) VALUES (?, ?, 0)'
+		)
+			.bind(mine, mod.id)
+			.run();
+		const inMine = await markedPost('18+', mine);
+		const inOther = await markedPost('18+', other);
+		expect((await view(inMine.postId, mod.cookie)).canReviewAiMark).toBe(true);
+		expect((await view(inOther.postId, mod.cookie)).canReviewAiMark).toBe(false);
+		const refused = await call('POST', `/posts/${inOther.postId}/ai-mark/review`, {
+			cookie: mod.cookie,
+			body: { decision: 'confirm' }
+		});
+		expect(refused.status).toBe(403);
+		const ok = await call('POST', `/posts/${inMine.postId}/ai-mark/review`, {
+			cookie: mod.cookie,
+			body: { decision: 'confirm' }
+		});
+		expect(ok.status).toBe(200);
 	});
 
 	it('uses the gentler label for under-18 authors', async () => {
@@ -127,10 +228,12 @@ describe('AI slop marks', () => {
 				).data()
 			).label;
 		}
-		expect(last).toBe('ai_needs_work');
+		expect(last).toBeNull();
 		const viewer = await createUser(env);
 		const page = await (await call('GET', `/posts/${postId}`, { cookie: viewer.cookie })).data();
 		expect(page.post.aiMarkKind).toBe('ai_needs_work');
+		const own = await (await call('GET', `/posts/${postId}`, { cookie: teen.cookie })).data();
+		expect(own.post).toMatchObject({ aiMark: 'ai_needs_work', aiMarkPending: true });
 	});
 
 	it('refuses own posts and accounts in their first week', async () => {
@@ -481,5 +584,18 @@ describe('build discovery', () => {
 		await call('POST', '/discover', { cookie: maker.cookie, body: { postId: open, tagline: 't' } });
 		expect((await call('DELETE', `/discover/${open}`, { cookie: maker.cookie })).status).toBe(200);
 		expect(await count(env, 'discover_listings', 'post_id = ?', open)).toBe(0);
+	});
+});
+
+describe('Show GIFs only after a tap', () => {
+	it('saves the setting for any member and rejects non-booleans', async () => {
+		const teen = await createUser(env, { ageBand: '14-17' });
+		const off = await call('PATCH', '/me/prefs', {
+			cookie: teen.cookie,
+			body: { gifsOnTap: false }
+		});
+		expect((await off.data()).prefs.gifsOnTap).toBe(false);
+		const bad = await call('PATCH', '/me/prefs', { cookie: teen.cookie, body: { gifsOnTap: 'x' } });
+		expect(bad.status).toBe(400);
 	});
 });

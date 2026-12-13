@@ -4,11 +4,11 @@ import type { Flair } from '../../shared/catalog.ts';
 import { maskText } from './swears.ts';
 import { plainExcerpt } from './markdown.ts';
 import { postUrl } from './posts.ts';
-import { aiMarkLabel } from '../../shared/ai-marks.ts';
+import { aiMarkView, type AiMarkState } from '../../shared/ai-marks.ts';
 
 export const POST_COLUMNS = `p.seq, p.id, p.author_id, p.type, p.title, p.body, p.body_masked, p.flair, p.community_id,
 	p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.status, p.score, p.hot_score, p.last_activity_at,
-	p.comment_count, p.edited_at, p.created_at, p.newcomer, p.images, p.slug, p.link_url, p.ai_marks,
+	p.comment_count, p.edited_at, p.created_at, p.newcomer, p.images, p.slug, p.link_url, p.ai_marks, p.ai_mark_state,
 	p.quote_of, p.repost, p.repost_count, p.news_item_id`;
 
 export type PostRow = {
@@ -37,6 +37,7 @@ export type PostRow = {
 	slug: string;
 	link_url: string | null;
 	ai_marks: number;
+	ai_mark_state: AiMarkState;
 	quote_of: string | null;
 	repost: number;
 	repost_count: number;
@@ -103,7 +104,13 @@ export function toCard(
 		feedbackCount: p.type === 'build' ? (build?.feedback_count ?? 0) : null,
 		mature: p.is_mature === 1,
 		aiAssisted: p.ai_assisted === 1,
-		aiMark: aiMarkLabel(p.ai_marks ?? 0, author?.age_band !== '18+'),
+		// Feed cards are shared and cached: only a moderator-confirmed label shows here.
+		aiMark: aiMarkView(
+			p.ai_marks ?? 0,
+			p.ai_mark_state ?? 'open',
+			author?.age_band !== '18+',
+			'public'
+		).label,
 		newHere: p.newcomer === 1,
 		repostCount: p.repost_count ?? 0,
 		bookmarked: viewer.bookmarks.has(p.id),

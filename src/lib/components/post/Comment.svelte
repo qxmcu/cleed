@@ -4,6 +4,7 @@
   "Continue thread →". Tapping the thread line collapses the comment and its replies.
 -->
 <script lang="ts">
+	import TapGif from '#lib/components/TapGif.svelte';
 	import { Ellipsis } from '@lucide/svelte';
 	import Comment from './Comment.svelte';
 	import CommentBox from './CommentBox.svelte';
@@ -96,9 +97,17 @@
 			{:else}
 				{#if c.status === 'held'}<p class="held">Held for review</p>{/if}
 				<Markdown html={c.html} />
-				{#if c.media}
+				{#if c.media?.kind === 'gif'}
+					<TapGif
+						class="comment-media"
+						src={c.media.url}
+						alt={c.media.alt}
+						width={c.media.width}
+						height={c.media.height}
+					/>
+				{:else if c.media}
 					<img
-						class="media"
+						class="comment-media"
 						src={c.media.url}
 						alt={c.media.alt}
 						width={c.media.width}
@@ -171,7 +180,7 @@
 </li>
 
 <style>
-	.media {
+	:global(.comment-media) {
 		display: block;
 		max-width: min(100%, 320px);
 		height: auto;

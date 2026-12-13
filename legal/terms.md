@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-version: 1.3
+version: 1.4
 effective: 2026-12-13
 summary: The rules for using Cleed, what you own, and what Cleed is responsible for.
 ---
@@ -56,7 +56,7 @@ The [Community Guidelines](/legal/guidelines) explain these rules in everyday te
 ## Reposts, marks and listings
 
 - Reposting shares someone's post with your followers; quote posts must follow the same rules as any post.
-- "AI slop" marks are for posts that are mostly unedited AI output. Don't use them to pile on someone. A label shows only after 15 members mark a post, and for authors under 18 it reads "Used AI, needs improvement". Marks never remove or hide anything.
+- "AI slop" marks are for posts that are mostly unedited AI output. Don't use them to pile on someone. After 15 members mark a post, the label shows to its author and moderators, and becomes public only when a moderator confirms it. For authors under 18 it reads "Used AI, needs improvement". Marks never remove or hide anything.
 - Build discovery listings must be your own builds. Don't ask for, trade or fake upvotes; votes from accounts under 7 days old aren't accepted, and listings that game the board are taken down.
 - Private communities are invite-only. Members must not share invite links publicly or repost private posts outside the community.
 
@@ -101,6 +101,7 @@ Questions and complaints go to the Grievance Officer; see [Grievance Redressal](
 
 ## Changelog
 
+- **1.4 (13 Dec 2026):** AI slop labels become public only after a moderator confirms them.
 - **1.3 (13 Dec 2026):** Cleed's address is now cleed.fyi.
 - **1.2 (13 Dec 2026):** Added group chats, reposts, AI marks, Build discovery and private communities.
 - **1.1 (13 Dec 2026):** Added Direct messages.

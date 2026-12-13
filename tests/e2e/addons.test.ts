@@ -165,3 +165,27 @@ test('list a build on Discover and upvote it', async ({ browser, baseURL }, info
 		await Promise.all(contexts.map((c) => c.close()));
 	}
 });
+
+test('a teen’s Trusted colleague invite shows a QR code next to Copy and Share', async ({
+	browser,
+	baseURL
+}, info) => {
+	const [teen] = await people(['qrteen'], { ages: { qrteen: '14-17' } });
+	agreeToDmTerms([teen!]);
+	const contexts: BrowserContext[] = [];
+	const open = await opener(browser, baseURL!, info.project.use.viewport ?? null, contexts, 7);
+	try {
+		const page = await open(teen!);
+		await page.goto('/settings/messages');
+		await ready(page);
+		await page.getByRole('button', { name: 'Create an invite link' }).click();
+		const qr = page.getByRole('img', { name: 'QR code for the invite link' });
+		await expect(qr).toBeVisible();
+		expect(await qr.locator('path').getAttribute('d')).toMatch(/^M\d+ \d+h1v1h-1z/);
+		await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
+		expect(await noOverflow(page)).toBe(true);
+	} finally {
+		await Promise.all(contexts.map((c) => c.close()));
+	}
+});

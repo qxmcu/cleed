@@ -103,7 +103,8 @@ describe('GIPHY GIFs in comments and chats', () => {
 		expect(ok.status).toBe(201);
 		expect((await ok.data()).image).toMatchObject({
 			url: 'https://media.giphy.com/media/StubWave1/200w.webp',
-			alt: 'Stub StubWave1'
+			alt: 'Stub StubWave1',
+			gif: true
 		});
 	});
 });

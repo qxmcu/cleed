@@ -9,6 +9,7 @@
 	import Toggle from '#lib/components/Toggle.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
+	import InviteQr from '#lib/components/dm/InviteQr.svelte';
 	import { api } from '#lib/client/api.ts';
 	import { toast } from '#lib/components/toast.svelte.ts';
 	import { TRUSTED_MAX } from '#lib/shared/dm.ts';
@@ -111,6 +112,8 @@
 						aria-label="Invite link"
 						onfocus={(e) => e.currentTarget.select()}
 					/>
+					<InviteQr url={invite.url} />
+					<p class="muted">Or let them scan this code with their phone camera.</p>
 					<div class="row">
 						<Button onclick={copy}>
 							{#snippet icon()}<Copy size={16} strokeWidth={1.5} />{/snippet}Copy link

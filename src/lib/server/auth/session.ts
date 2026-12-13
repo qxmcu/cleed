@@ -37,6 +37,12 @@ export type SessionUser = {
 	sessionId: string;
 };
 
+/** Whether GIFs wait for a tap: the member's choice, or on by default for under-18s. */
+export function gifsOnTap(me: { ageBand: string | null; prefs: UserPrefs } | null): boolean {
+	if (!me) return false;
+	return me.prefs.gifsOnTap ?? me.ageBand !== '18+';
+}
+
 export type UserPrefs = {
 	swearMask?: boolean;
 	showMature?: boolean;
@@ -45,6 +51,8 @@ export type UserPrefs = {
 	notify?: Record<string, Record<string, boolean>>;
 	quietHours?: { enabled: boolean; start: string; end: string };
 	bundlePush?: boolean;
+	/** GIFs stay still behind a "Show GIF" button until tapped. Unset: on for under-18s, off for adults. */
+	gifsOnTap?: boolean;
 	pushPrompted?: boolean;
 	career?: { show?: boolean; hiddenSections?: string[] };
 	profile?: { hiddenBlocks?: string[] };
