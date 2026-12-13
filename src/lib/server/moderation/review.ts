@@ -18,6 +18,14 @@ export function contentTarget(target: string) {
 		: null;
 }
 
+/** A decision target: content, or a member's profile (user:<id>) for profile reports. */
+export function decisionTarget(target: string) {
+	const content = contentTarget(target);
+	if (content) return content;
+	const match = /^user:([0-9A-Z]{26})$/.exec(target);
+	return match ? ({ type: 'user', table: 'users', id: match[1]! } as const) : null;
+}
+
 export async function control<T>(db: Db, key: string, fallback: T): Promise<T> {
 	const row = await db.first<{ value: string }>(
 		'SELECT value FROM moderation_controls WHERE key = ?',
