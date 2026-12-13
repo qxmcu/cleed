@@ -1,11 +1,11 @@
 ---
 title: Privacy Notice
-version: 1.2
+version: 1.3
 effective: 2026-12-13
 summary: What Cleed collects, why, who processes it, how long it's kept, and your rights.
 ---
 
-Cleed collects as little as it can. We never sell your data, never show ads, and never train AI on your content. This notice follows India's Digital Personal Data Protection Act, 2023.
+Cleed is at [cleed.fyi](https://cleed.fyi). It collects as little as it can. We never sell your data, never show ads, and never train AI on your content. This notice follows India's Digital Personal Data Protection Act, 2023.
 
 ## What we collect and why
 
@@ -27,7 +27,7 @@ We don't use analytics trackers or third-party scripts. The one exception is Clo
 ## Who processes it
 
 - **Cloudflare** hosts Cleed (Workers, D1 database, R2 images) and runs Turnstile.
-- **An email provider** (Resend, once connected) sends account, security and legal emails.
+- **Resend** sends account, security and legal emails from noreply@cleed.fyi. It receives your email address, the subject and the message, and nothing else about you.
 - **Telegram** and **Discord**, only if you connect them.
 - **GitHub, Google, Discord, GitLab** when you sign in with them.
 
@@ -77,6 +77,7 @@ We'll tell you before material changes and show what changed.
 
 ## Changelog
 
+- **1.3 (13 Dec 2026):** Cleed moved to cleed.fyi. Named Resend as the email provider and said what it receives.
 - **1.2 (13 Dec 2026):** Added GIF search through GIPHY, chat photo expiry, compressed old messages, group chats, reposts, AI marks, Build discovery and private communities.
 - **1.1 (13 Dec 2026):** Added Direct messages: what is stored, encryption, who can read messages, Trusted colleagues and retention.
 - **1.0 (13 Dec 2026):** First draft.

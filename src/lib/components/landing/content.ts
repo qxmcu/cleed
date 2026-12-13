@@ -103,7 +103,7 @@ export const CHAPTERS: Chapter[] = [
 		scene: 'news',
 		kicker: 'News',
 		title: 'Tech news, tuned to your interests.',
-		body: 'Stories from India and the world, matched to the topics you pick from 44 interests, from AI and Web to Space and Climate tech. Summaries written by AI are always labelled as AI.',
+		body: 'Stories from around the world, matched to the topics you pick from 44 interests, from AI and Web to Space and Climate tech. Summaries written by AI are always labelled as AI.',
 		points: [
 			'Read in Cleed or at the source, always credited',
 			'Start a discussion on any story',
@@ -140,17 +140,17 @@ export type SafetyItem = {
 	tone: 'terracotta' | 'ochre' | 'olive' | 'blue' | 'clay';
 };
 
-/** The spec's three glass-box points come first, then the rest of the safety story. */
+/** The spec's three open-moderation points come first, then the rest of the safety story. */
 export const SAFETY: SafetyItem[] = [
 	{
-		title: 'AI labels with reasons',
-		text: 'When the AI flags something it names the rule and says why, in plain words.',
-		tone: 'terracotta'
+		title: 'People decide',
+		text: 'A person reviews every ban, mute or removal and makes the call. Automated checks never do.',
+		tone: 'ochre'
 	},
 	{
-		title: 'Humans decide',
-		text: 'AI never bans, mutes or hides anyone. A person reviews and makes the call.',
-		tone: 'ochre'
+		title: 'Reasons you can read',
+		text: 'Every flag names the rule it is about and says why, in plain words.',
+		tone: 'terracotta'
 	},
 	{
 		title: 'Public modlog',

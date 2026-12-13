@@ -18,7 +18,7 @@ export function outboundFetch(
 ): Promise<Response> {
 	return fetch(outboundUrl(env, url), {
 		...init,
-		headers: { 'user-agent': 'cleed (+https://cleed.qxmcu.workers.dev)', ...init.headers },
+		headers: { 'user-agent': 'cleed (+https://cleed.fyi)', ...init.headers },
 		signal: AbortSignal.timeout(timeoutMs)
 	});
 }

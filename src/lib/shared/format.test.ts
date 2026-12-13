@@ -26,7 +26,7 @@ describe('relativeTime', () => {
 
 describe('counts', () => {
 	it('uses Indian grouping', () => {
-		expect(formatCount(100000)).toBe('1,00,000');
+		expect(formatCount(100000)).toBe('100,000');
 		expect(formatCount(1234)).toBe('1,234');
 	});
 	it('caps badge counts at 9+', () => {

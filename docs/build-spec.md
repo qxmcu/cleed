@@ -18,7 +18,7 @@ Build one screen or flow at a time. Paste its section, plus the tokens, componen
 
 **Decisions from the kickoff review (12 Dec 2026)** are folded into the sections below. In short: 8 flairs; no home-feed For you tab until v1.1 (the News For you tab stays); profile tabs Builds · Posts · Career · Skills · Feedback · Marks; Markdown rendered and sanitised at write time; Top and Discussions sorted by precomputed, indexed columns; D1 counters instead of any analytics script; Turnstile is the only third-party script; 3 scheduled jobs (in GitHub Actions); 16 illustrations.
 
-**Hosting until the domain is bought:** the Worker is named `cleed` and served at `https://cleed.qxmcu.workers.dev`. Canonical URLs, OG URLs and the sitemap use a single `PUBLIC_ORIGIN` setting so switching to the custom domain is one config change.
+**Hosting:** the Worker is named `cleed` and served at `https://cleed.fyi`. Canonical URLs, OG URLs and the sitemap use a single `PUBLIC_ORIGIN` setting (`https://cleed.fyi`). The old `https://cleed.qxmcu.workers.dev` address answers with a 301 to the same path on cleed.fyi (308 for writes), except `/api/health`.
 
 **Definition of done (every screen)**
 
@@ -201,11 +201,11 @@ Accents get darker shades in Paper to keep AA contrast; check each with a contra
 
 Signed-out pages (the landing page, sign-in and public pages) show no left nav, bottom bar or right rail: top bar and footer only. The app navigation appears once the visitor signs in.
 
-1. **Hero:** headline "Launch what you build. Get real feedback.", one line underneath ("A portfolio and community for builders. Kind by design, AI-moderated in the open."), a **Sign in to start** button, and a large paper-cut spot illustration.
+1. **Hero:** headline "Launch what you build. Get real feedback.", one line underneath ("A portfolio and community for builders. Kind by design, every decision explained."), a **Sign in to start** button, and a large paper-cut spot illustration.
 2. **Live proof:** this week's Ship Friday top 3 as build cards, with a "See all launches" link.
 3. **How it works:** 3 steps with small illustrations: "Import your GitHub" → "Post your build" → "Get structured feedback".
 4. **Portfolio preview:** a sample profile screenshot (from a real seeded member who agreed).
-5. **Glass-box moderation and safety:** the 3 glass-box points (AI labels with reasons, humans decide, public modlog) first, then appeals, teen accounts, Trusted colleagues, AI slop marks, teen-safe group chats, expiring chat media, report and block, personal filters (swear masking, Mature, mute) and spam checks, linking to `/modlog`.
+5. **Moderation you can see, and safety:** the 3 open-moderation points (people decide, reasons you can read, public modlog) first; the landing page leads with people, not AI (john, 13 Dec 2026), while the Terms and Moderation Policy still disclose AI moderation, then appeals, teen accounts, Trusted colleagues, AI slop marks, teen-safe group chats, expiring chat media, report and block, personal filters (swear masking, Mature, mute) and spam checks, linking to `/modlog`.
 6. **Promises:** never sell your data, never train AI on your work, export anytime, open source, no ads or trackers.
 7. **Latest from the community:** 5 recent posts.
 8. Footer.
@@ -554,7 +554,7 @@ Activity reaches members through 4 free channels: the in-site bell, Web Push, Te
 
 With email down to a handful a day, one free provider is plenty: Resend (100/day) with Brevo as the fallback.
 
-**Until the domain is bought: dev outbox, no provider.** One function, `sendEmail(to, template, data)`, is the only way any code sends email. For now it writes a row to `email_outbox` (recipient encrypted) and logs the template and recipient's domain to the Worker log; it never calls an outside service. Locally (`wrangler dev`) it also prints the full message to the console. Once the domain is verified with Resend, the same function sends through Resend (Brevo as fallback) and records the result in the same row.
+**Resend, with the dev outbox as fallback.** One function, `sendEmail(to, template, data)`, is the only way any code sends email. In production (`EMAIL_MODE=resend`) it sends a plain-text email through Resend from `noreply@cleed.fyi` and records it in `email_outbox` (recipient encrypted, provider `resend`, status `sent`, body not kept). If `RESEND_API_KEY` is missing or Resend refuses or times out (5 s), it writes the email to `email_outbox` as provider `dev_outbox` with the body and logs the template and recipient's domain. Recipients must be one plain address and subjects are flattened to one line (no header injection). Locally (`wrangler dev`) the dev outbox also prints the full message to the console.
 
 **Web Push: how to build it**
 
@@ -698,7 +698,7 @@ One D1 database holds everything below; IDs are ULIDs (sortable by time) and eve
 | `interests` | user\_id, topic, weight | primary(user\_id, topic) |
 | `notifications` | id, user\_id, type, actor\_id, target, grouped\_count, read\_at | (user\_id, created\_at); deleted after 30 days |
 | `notify_outbox` | user\_id, channel, payload, send\_after, attempts | (send\_after) |
-| `email_outbox` | id, user\_id (nullable), to\_email *enc*, template, subject, body, provider (`dev_outbox` until Resend is connected, then `resend`/`brevo`), status, sent\_at | (created\_at); account, security and legal emails only |
+| `email_outbox` | id, user\_id (nullable), to\_email *enc*, template, subject, body, provider (`resend`, or `dev_outbox` when Resend is unavailable; `brevo` reserved), status, sent\_at | (created\_at); account, security and legal emails only |
 | `push_subscriptions` | user\_id, endpoint, p256dh, auth, ua, last\_ok | unique(endpoint) |
 | `connections` | user\_id, kind (`telegram`, `discord`), chat\_id / webhook *enc*, active | (user\_id) |
 | `reports` | id, reporter\_id, target, reason, note, weight, status | (status, created\_at) |
@@ -719,7 +719,7 @@ All endpoints live under `/api` except the Auth row, return JSON, and use the se
 
 | Area | Endpoints |
 | --- | --- |
-| Auth (at the site root, not under `/api`) | `GET /auth/:provider/start`, `GET /auth/:provider/callback`, `POST /auth/signout`, `POST /auth/signout-all`. `:provider` is one of `github`, `google`, `discord`, `gitlab`. The callback URLs registered with each provider are `https://cleed.qxmcu.workers.dev/auth/<provider>/callback` until the custom domain is live. |
+| Auth (at the site root, not under `/api`) | `GET /auth/:provider/start`, `GET /auth/:provider/callback`, `POST /auth/signout`, `POST /auth/signout-all`. `:provider` is one of `github`, `google`, `discord`, `gitlab`. The callback URLs registered with each provider are `https://cleed.fyi/auth/<provider>/callback` (the old workers.dev callbacks stay registered). |
 | Onboarding | `POST /onboarding/:step`, `GET /handles/check?h=` |
 | Consent | `POST /consent/request`, `POST /consent/resend`, `GET /consent/:token`, `POST /consent/:token/approve`, `POST /consent/:token/decline` |
 | Me | `GET /me`, `PATCH /me/profile`, `PATCH /me/prefs`, `GET/PUT /me/interests`, `GET/DELETE /me/sessions/:id`, `POST /me/identities/:provider/link`, `DELETE /me/identities/:id`, `POST /me/export`, `POST /me/delete`, `POST /me/delete/cancel` |

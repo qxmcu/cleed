@@ -1,6 +1,6 @@
 // Display formatting shared by server and browser.
 // Spec (Microcopy): relative under 7 days ("3h", "2d"), then dates ("12 Mar"); full date and
-// time on hover. Counts use Indian grouping (1,00,000) everywhere.
+// time on hover. Counts use international grouping (100,000): Cleed is global.
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -36,8 +36,8 @@ function istParts(at: number) {
 	return { day: d.getUTCDate(), month: d.getUTCMonth(), year: d.getUTCFullYear() };
 }
 
-const grouping = new Intl.NumberFormat('en-IN');
-/** 100000 → "1,00,000" */
+const grouping = new Intl.NumberFormat('en-GB');
+/** 100000 → "100,000" */
 export function formatCount(n: number): string {
 	return grouping.format(n);
 }

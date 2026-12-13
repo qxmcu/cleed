@@ -41,7 +41,7 @@ export async function createTestEnv(overrides: Partial<Env> = {}) {
 		TURNSTILE_SITE_KEY: '',
 		TURNSTILE_SECRET_KEY: 'stub',
 		VAPID_PRIVATE_KEY: '',
-		VAPID_SUBJECT: 'https://cleed.qxmcu.workers.dev',
+		VAPID_SUBJECT: 'https://cleed.fyi',
 		JOBS_HMAC_KEY: 'jobs-secret',
 		UPLOADS_ENABLED: 'false',
 		TEEN_SIGNUP_ENABLED: 'true',

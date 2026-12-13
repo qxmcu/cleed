@@ -79,7 +79,7 @@ describe('VAPID', () => {
 		const secret = vapidKey();
 		const header = await vapidAuthorization(
 			secret,
-			'https://cleed.qxmcu.workers.dev',
+			'https://cleed.fyi',
 			'https://fcm.googleapis.com/fcm/send/abc',
 			Date.UTC(2026, 11, 12)
 		);
@@ -88,7 +88,7 @@ describe('VAPID', () => {
 		const claims = JSON.parse(Buffer.from(m[2]!, 'base64url').toString());
 		expect(claims).toMatchObject({
 			aud: 'https://fcm.googleapis.com',
-			sub: 'https://cleed.qxmcu.workers.dev'
+			sub: 'https://cleed.fyi'
 		});
 		expect(claims.exp - Date.UTC(2026, 11, 12) / 1000).toBe(12 * 3600);
 		expect(m[4]).toBe(vapidPublicKey(secret));

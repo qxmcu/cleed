@@ -54,10 +54,10 @@ Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-
 - SvelteKit (SSR) + Hono API, TypeScript strict, on Cloudflare Workers (adapter-cloudflare).
 - D1 (SQLite + FTS5) with numbered SQL migrations in /migrations. R2 for images (cookie-less media subdomain). KV only for the ban list. Workers Cache API for feeds. Workers Rate Limiting binding.
 - Workers AI: Llama Guard 3 8B + a small Llama rubric model; Groq as optional fallback.
-- Hosting: Worker named `cleed`, served at https://cleed.qxmcu.workers.dev until the custom domain exists. OAuth providers: GitHub, Google, Discord, GitLab (no Microsoft); callbacks at /auth/<provider>/callback.
+- Hosting: Worker named `cleed`, served at https://cleed.fyi (custom domain). The old https://cleed.qxmcu.workers.dev address 301-redirects to it in Worker code, except /api/health. OAuth providers: GitHub, Google, Discord, GitLab (no Microsoft); callbacks at /auth/<provider>/callback.
 - GitHub Actions (public repo) for news ingest, AI news briefs, digests, sitemap, data exports.
 - Turnstile; Cloudflare Zero Trust on /admin.
-- Notifications: in-site bell, Web Push (VAPID, minimal service worker with NO offline caching), Telegram bot, Discord webhook. Email ONLY for account/security/legal messages, all through one sendEmail(). Until the domain is bought it writes to the dev outbox (email_outbox table + Worker log) and calls no outside service; Resend (Brevo fallback) comes after.
+- Notifications: in-site bell, Web Push (VAPID, minimal service worker with NO offline caching), Telegram bot, Discord webhook. Email ONLY for account/security/legal messages, all through one sendEmail(). It sends through Resend from noreply@cleed.fyi and falls back to the dev outbox (email_outbox table + Worker log) if the key is missing or Resend fails.
 - Tests: Vitest (unit + API) and Playwright (flows, 360/768/1440 px). Package manager: pnpm.
 
 ## Hard limits (Cloudflare free plan)

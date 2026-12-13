@@ -16,7 +16,7 @@
 	{#if !signedIn}
 		<section class="card" aria-labelledby="what-is-cleed">
 			<h2 id="what-is-cleed">What is Cleed?</h2>
-			<p>A portfolio and community for builders. Kind by design, AI-moderated in the open.</p>
+			<p>A portfolio and community for builders. Kind by design, every decision explained.</p>
 			<Button href={signInHref(path)} full>Sign in to start</Button>
 		</section>
 	{/if}

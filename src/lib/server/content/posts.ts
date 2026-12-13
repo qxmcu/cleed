@@ -118,7 +118,7 @@ export function parsePostInput(raw: Record<string, unknown>, uploadsEnabled: boo
 		if ((type === 'discussion' || type === 'devlog') && !title)
 			throw fail('title_required', 'Add a title.');
 		if ([...body].length > BODY_MAX)
-			throw fail('body_too_long', `That's over ${BODY_MAX.toLocaleString('en-IN')} characters.`);
+			throw fail('body_too_long', `That's over ${BODY_MAX.toLocaleString('en-GB')} characters.`);
 		if (type !== 'build' && !body) throw fail('body_required', 'Write something first.');
 	}
 	if ([...title].length > TITLE_MAX)

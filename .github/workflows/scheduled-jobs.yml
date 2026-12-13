@@ -27,7 +27,8 @@ on:
             builder-checks,
             moderation-recheck,
             grievance-escalate,
-            dm-compact
+            dm-compact,
+            email-test
           ]
       week:
         description: Ship Friday week to re-score (e.g. 2026-W50); empty = last week

@@ -46,7 +46,7 @@ jobs:
           retention-days: 7
 
   deploy:
-    name: Deploy to cleed.qxmcu.workers.dev
+    name: Deploy to cleed.fyi
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -56,7 +56,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: https://cleed.qxmcu.workers.dev
+      url: https://cleed.fyi
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       WRANGLER_SEND_METRICS: 'false'
@@ -95,8 +95,13 @@ jobs:
       - name: Smoke test the live Worker
         run: |
           for i in 1 2 3 4 5; do
-            if curl -fsS https://cleed.qxmcu.workers.dev/api/health | grep -q '"ok":true'; then
-              curl -fsS -o /dev/null -w "home %{http_code}\n" https://cleed.qxmcu.workers.dev/
+            if curl -fsS https://cleed.fyi/api/health | grep -q '"ok":true'; then
+              curl -fsS -o /dev/null -w "home %{http_code}\n" https://cleed.fyi/
+              # The old address keeps /api/health and sends everything else to cleed.fyi.
+              curl -fsS https://cleed.qxmcu.workers.dev/api/health | grep -q '"ok":true'
+              code=$(curl -s -o /dev/null -w "%{http_code}" https://cleed.qxmcu.workers.dev/about)
+              echo "workers.dev /about $code"
+              test "$code" = 301
               exit 0
             fi
             sleep 5

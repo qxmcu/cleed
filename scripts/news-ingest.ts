@@ -12,8 +12,8 @@ if (!secret) {
 	console.error('JOBS_HMAC_KEY is not set');
 	process.exit(2);
 }
-const origin = process.argv[2] ?? 'https://cleed.qxmcu.workers.dev';
-const UA = 'cleed-news (+https://cleed.qxmcu.workers.dev/legal/terms)';
+const origin = process.argv[2] ?? 'https://cleed.fyi';
+const UA = 'cleed-news (+https://cleed.fyi/legal/terms)';
 const FEED_MAX_BYTES = 3_000_000;
 
 async function signed(path: string, payload: unknown) {

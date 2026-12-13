@@ -26,7 +26,7 @@ interface __BaseEnv_Env {
 	VAPID_SUBJECT: string;
 	/** The cleed-dm Worker's DmRoom Durable Objects (live delivery and typing for direct messages). */
 	DM_ROOM?: DurableObjectNamespace<import('../workers/dm/room.ts').DmRoom>;
-	/** WebSocket origin of the cleed-dm Worker, e.g. wss://cleed-dm.qxmcu.workers.dev. */
+	/** WebSocket origin of the cleed-dm Worker, e.g. wss://cleed-dm.qxmcu.workers.dev (the relay keeps its workers.dev address). */
 	DM_SOCKET_ORIGIN?: string;
 	/** R2 bucket for images; bound once R2 is enabled on the account. */
 	MEDIA?: R2Bucket;
@@ -41,6 +41,10 @@ interface __BaseEnv_Env {
 }
 
 interface Env {
+	/** Resend API key (Worker secret). With EMAIL_MODE "resend", account and security email goes out through Resend. */
+	RESEND_API_KEY?: string;
+	/** Sender for account email; defaults to "cleed. <noreply@cleed.fyi>". */
+	EMAIL_FROM?: string;
 	SAFE_BROWSING_KEY?: string;
 	/** GIPHY API key for GIF search (comments and chats). Unset: only the Cleed GIF set. */
 	GIPHY_API_KEY?: string;

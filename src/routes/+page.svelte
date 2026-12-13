@@ -11,7 +11,7 @@
 		<title>cleed. Launch what you build. Get real feedback.</title>
 		<meta
 			name="description"
-			content="A portfolio and community for builders. Kind by design, AI-moderated in the open."
+			content="A portfolio and community for builders. Kind by design, every decision explained."
 		/>
 	{/if}
 </svelte:head>
