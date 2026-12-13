@@ -9,6 +9,7 @@ export const EVENTS = {
 	helpful: { bell: true, push: false, chat: false, tab: 'feedback', group: false },
 	upvote: { bell: true, push: false, chat: false, tab: 'all', group: true },
 	follow: { bell: true, push: false, chat: false, tab: 'all', group: true },
+	repost: { bell: true, push: false, chat: false, tab: 'all', group: true },
 	new_build: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	ship_friday: { bell: true, push: true, chat: true, tab: 'all', group: false },
 	hub_devlog: { bell: true, push: false, chat: false, tab: 'all', group: false },
@@ -58,6 +59,7 @@ export const SETTINGS_EVENTS: {
 	{ type: 'helpful', label: 'Your feedback marked Helpful', channels: ['bell'] },
 	{ type: 'upvote', label: 'Upvotes', channels: ['bell'] },
 	{ type: 'follow', label: 'New followers', channels: ['bell'] },
+	{ type: 'repost', label: 'Reposts and quotes of your posts', channels: ['bell'] },
 	{
 		type: 'ship_friday',
 		label: 'Ship Friday results for your build',

@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { error } from '@sveltejs/kit';
 import { Db } from '#lib/server/db.ts';
 import { communityPage } from '#lib/server/content/communities.ts';
+import { communityGroups } from '#lib/server/dm/groups.ts';
 import { loadCommunityFeed } from '#lib/server/content/feed.ts';
 import { canSeeMature, DOWNVOTE_KARMA } from '#lib/server/permissions.ts';
 import { COMMUNITY_POST_SORTS, type CommunityPostSort } from '#lib/shared/communities.ts';
@@ -31,8 +32,10 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) 
 		}
 	}
 	const me = locals.me;
+	const groups = await communityGroups(db, me, page.community.id).catch(() => []);
 	return {
 		...page,
+		groups,
 		sort,
 		tab,
 		feed,

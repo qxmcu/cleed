@@ -265,6 +265,27 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
 		return json(res, 200, { success: form.get('response') !== 'fail' });
 	}
 
+	// GIPHY: a fixed set. Ids ending in "pg13" are rated pg-13, the rest g.
+	if (path.startsWith('/api.giphy.com/v1/gifs')) {
+		const gif = (id: string) => ({
+			id,
+			title: `Stub ${id}`,
+			rating: id.endsWith('pg13') ? 'pg-13' : 'g',
+			images: { fixed_width: { width: '200', height: '150' } }
+		});
+		const rest = path.slice('/api.giphy.com/v1/gifs'.length);
+		if (rest === '/search' || rest === '/trending') {
+			const rating = new URL(req.url ?? '', 'http://x').searchParams.get('rating');
+			const ids = ['StubWave1', 'StubParty2', 'StubShip3pg13'].filter(
+				(id) => rating !== 'g' || !id.endsWith('pg13')
+			);
+			return json(res, 200, { data: ids.map(gif), pagination: { total_count: ids.length } });
+		}
+		const id = rest.slice(1);
+		if (id.startsWith('Missing')) return json(res, 404, { data: null });
+		return json(res, 200, { data: gif(id) });
+	}
+
 	if (path.startsWith('/api.telegram.org/')) {
 		const form = body.length ? (JSON.parse(body.toString()) as { chat_id?: string }) : {};
 		if (String(form.chat_id ?? '').startsWith('blocked')) {

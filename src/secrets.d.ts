@@ -42,6 +42,8 @@ interface __BaseEnv_Env {
 
 interface Env {
 	SAFE_BROWSING_KEY?: string;
+	/** GIPHY API key for GIF search (comments and chats). Unset: only the Cleed GIF set. */
+	GIPHY_API_KEY?: string;
 	CF_ANALYTICS_TOKEN?: string;
 	CF_ACCOUNT_ID?: string;
 	CF_D1_DATABASE_ID?: string;

@@ -7,6 +7,8 @@ export function describeNotification(type: string, actor: string | null, count: 
 	switch (type as EventType) {
 		case 'upvote':
 			return `${many} upvoted your post`;
+		case 'repost':
+			return `${many} reposted or quoted your post`;
 		case 'follow':
 			return `${many} followed you`;
 		case 'reply':

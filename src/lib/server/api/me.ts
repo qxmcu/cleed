@@ -8,7 +8,12 @@ import { canTurnOffSwearMasking } from '../permissions.ts';
 import { consentStatement } from '../consent.ts';
 import { sendProviderEmail } from '../security-email.ts';
 import { notify } from '../notify/notify.ts';
-import { INTEREST_TOPICS, isInterest } from '../../shared/interests.ts';
+import {
+	INTEREST_GROUPS,
+	INTEREST_TOPICS,
+	INTERESTS_MAX,
+	isInterest
+} from '../../shared/interests.ts';
 import { THEMES } from '../../shared/theme.ts';
 import type { UserPrefs } from '../auth/session.ts';
 
@@ -164,7 +169,11 @@ export function meRoutes() {
 		const rows = await c
 			.get('db')
 			.all<{ topic: string }>('SELECT topic FROM interests WHERE user_id = ?', me.id);
-		return c.json({ interests: rows.map((r) => r.topic), topics: INTEREST_TOPICS });
+		return c.json({
+			interests: rows.map((r) => r.topic),
+			topics: INTEREST_TOPICS,
+			groups: INTEREST_GROUPS
+		});
 	});
 
 	r.put('/me/interests', async (c) => {
@@ -176,6 +185,8 @@ export function meRoutes() {
 			throw errors.badRequest();
 		const topics = [...new Set(list as string[])];
 		if (topics.length < 3) throw errors.badRequest('Pick at least 3 interests.', 'interests_min');
+		if (topics.length > INTERESTS_MAX)
+			throw errors.badRequest(`Pick up to ${INTERESTS_MAX} interests.`, 'interests_max');
 		// Kept topics keep their learned weight; removed ones go, new ones start at 1.
 		await c.env.DB.batch([
 			c.env.DB.prepare(

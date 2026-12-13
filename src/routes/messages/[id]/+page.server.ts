@@ -7,9 +7,9 @@ import { listMessages } from '#lib/server/dm/service.ts';
 import { REPORT_REASONS } from '#lib/shared/reports.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, setHeaders, url }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
 	if (!locals.me) redirect(303, `/signin?next=${encodeURIComponent(url.pathname)}`);
-	setHeaders({ 'cache-control': 'private, no-store' });
+	// The messages layout already sends cache-control: private, no-store.
 	if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(params.id))
 		error(404, { code: 'not_found', message: 'This page wandered off.' });
 	try {

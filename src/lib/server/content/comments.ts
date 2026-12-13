@@ -2,8 +2,10 @@
 // depth-2 comment keep depth 2 and are read through "Continue thread →". Swear masking is
 // stored at write time. Sorts: Best (score), Newest, Oldest, with keyset paging of top-level
 // comments, 25 per page.
+import { GIPHY_KEY, giphyUrl, verifyGiphy } from './giphy.ts';
 import { ApiError, errors } from '../errors.ts';
-import type { Db } from '../db.ts';
+import { Db } from '../db.ts';
+import { canSeePostCommunity } from './private-communities.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { canSeeMature, masksSwears, type Actor } from '../permissions.ts';
 import { ulid } from '../../shared/ulid.ts';
@@ -38,6 +40,14 @@ export type CommentView = {
 	hasMore: boolean;
 	replies: CommentView[];
 	labels?: PrivateLabel[];
+	/** One photo or GIF, when uploads are on. */
+	media?: {
+		url: string;
+		alt: string;
+		kind: 'photo' | 'gif';
+		width: number;
+		height: number;
+	} | null;
 };
 
 type Row = {
@@ -52,6 +62,7 @@ type Row = {
 	score: number;
 	edited_at: number | null;
 	created_at: number;
+	media: string | null;
 	handle: string | null;
 	display_name: string | null;
 	author_status: string | null;
@@ -59,7 +70,90 @@ type Row = {
 };
 
 const COLS = `c.id, c.parent_id, c.author_id, c.body, c.body_html, c.body_html_masked, c.depth, c.status, c.score,
-	c.edited_at, c.created_at, c.moderation_version, u.handle, u.display_name, u.status AS author_status`;
+	c.edited_at, c.created_at, c.moderation_version, c.media, u.handle, u.display_name, u.status AS author_status`;
+
+/** A comment's photo or GIF, stored as JSON on the comment. */
+type CommentMedia = {
+	key: string;
+	/** R2 key for Cleed-hosted media; null for a GIPHY GIF (shown from media.giphy.com). */
+	r2: string | null;
+	alt: string;
+	kind: 'photo' | 'gif';
+	w: number;
+	h: number;
+};
+
+function mediaView(raw: string | null): CommentView['media'] {
+	if (!raw) return null;
+	try {
+		const m = JSON.parse(raw) as CommentMedia;
+		const giphy = GIPHY_KEY.exec(m.key)?.[1];
+		const url = giphy ? giphyUrl(giphy) : mediaOrigin && m.r2 ? `${mediaOrigin}/${m.r2}` : null;
+		if (!url) return null;
+		return {
+			url,
+			alt: m.alt,
+			kind: m.kind,
+			width: m.w,
+			height: m.h
+		};
+	} catch {
+		return null;
+	}
+}
+
+// Set per request from env, so toView can build media URLs without threading env through.
+let mediaOrigin: string | null = null;
+function useMediaOrigin(env: Env) {
+	mediaOrigin =
+		env.UPLOADS_ENABLED === 'true' && env.MEDIA_ORIGIN ? env.MEDIA_ORIGIN.replace(/\/$/, '') : null;
+}
+
+/**
+ * Checks a comment's photo or GIF: a live GIF from the Cleed GIF set, or the member's own
+ * upload (alt text required). Uploads must be switched on.
+ */
+async function parseCommentMedia(env: Env, me: Actor, raw: unknown): Promise<CommentMedia | null> {
+	if (!raw || typeof raw !== 'object') return null;
+	const picked = raw as { key?: unknown };
+	if (typeof picked.key === 'string' && GIPHY_KEY.test(picked.key)) {
+		// A GIPHY GIF: G only for under-18 members, up to PG-13 for adults.
+		const g = await verifyGiphy(env, picked.key, me.ageBand === '18+' ? 'pg-13' : 'g');
+		return { key: g.key, r2: null, alt: g.title, kind: 'gif', w: g.width, h: g.height };
+	}
+	if (!(env.UPLOADS_ENABLED === 'true' && env.MEDIA))
+		throw new ApiError(400, 'uploads_disabled', 'Photos and GIFs aren’t available yet.');
+	const r = raw as { key?: unknown; alt?: unknown };
+	const key = typeof r.key === 'string' && /^[a-f0-9]{64}$/.test(r.key) ? r.key : '';
+	const m = key
+		? await env.DB.prepare(
+				`SELECT m.r2_key, m.mime, m.width, m.height, m.uploader_id,
+				        (SELECT g.title FROM gif_library g WHERE g.sha256 = m.sha256 AND g.removed = 0) AS gif_title
+				   FROM media m WHERE m.sha256 = ? AND m.scope = 'public'`
+			)
+				.bind(key)
+				.first<{
+					r2_key: string;
+					mime: string;
+					width: number;
+					height: number;
+					uploader_id: string | null;
+					gif_title: string | null;
+				}>()
+		: null;
+	if (!m || (!m.gif_title && m.uploader_id !== me.id))
+		throw new ApiError(400, 'comment_media', 'Upload the photo again.');
+	const alt = m.gif_title ?? (typeof r.alt === 'string' ? r.alt.trim().slice(0, 250) : '');
+	if (!alt) throw new ApiError(400, 'alt_required', 'Add alt text to the photo.');
+	return {
+		key,
+		r2: m.r2_key,
+		alt,
+		kind: m.mime === 'image/gif' || m.gif_title ? 'gif' : 'photo',
+		w: m.width,
+		h: m.height
+	};
+}
 
 type Post = {
 	id: string;
@@ -88,16 +182,18 @@ export async function createComment(
 	request: Request,
 	me: Actor,
 	postId: string,
-	raw: { body?: unknown; parentId?: unknown; contentAck?: unknown },
+	raw: { body?: unknown; parentId?: unknown; contentAck?: unknown; media?: unknown },
 	waitUntil: (p: Promise<unknown>) => void,
 	now = Date.now()
 ) {
 	const body = typeof raw.body === 'string' ? raw.body.replace(/\r\n/g, '\n').trim() : '';
-	if (!body) throw new ApiError(400, 'body_required', 'Write something first.');
+	const media = await parseCommentMedia(env, me, raw.media);
+	if (!body && !media) throw new ApiError(400, 'body_required', 'Write something first.');
 	if ([...body].length > COMMENT_MAX)
 		throw new ApiError(400, 'body_too_long', 'That comment is too long.');
 	const post = await livePost(env, postId);
 	if (post.is_mature && post.author_id !== me.id && !canSeeMature(me)) throw errors.notFound();
+	if (!(await canSeePostCommunity(new Db(env.DB), me, post.community_id))) throw errors.notFound();
 	if (
 		post.community_id &&
 		(await env.DB.prepare(
@@ -142,8 +238,8 @@ export async function createComment(
 	const words = await moderationWordLists(env);
 	const statements = [
 		env.DB.prepare(
-			`INSERT INTO comments (id, post_id, parent_id, author_id, body, body_masked, body_html, body_html_masked, depth, status, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			`INSERT INTO comments (id, post_id, parent_id, author_id, body, body_masked, body_html, body_html_masked, depth, status, created_at, media)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		).bind(
 			id,
 			postId,
@@ -155,7 +251,8 @@ export async function createComment(
 			renderMarkdown(body, { mask: true, extraWords: words.masked }),
 			depth,
 			'live',
-			now
+			now,
+			media ? JSON.stringify(media) : null
 		),
 		env.DB.prepare(
 			'UPDATE posts SET comment_count = comment_count + 1, last_activity_at = ? WHERE id = ?'
@@ -240,7 +337,7 @@ export async function deleteComment(env: Env, me: SessionUser, id: string) {
 	if (!c || c.status === 'deleted') throw errors.notFound();
 	if (c.author_id !== me.id) throw errors.forbidden('Only the author can delete this comment.');
 	await env.DB.prepare(
-		"UPDATE comments SET status = 'deleted', body = '', body_masked = '', body_html = '', body_html_masked = '' WHERE id = ?"
+		"UPDATE comments SET status = 'deleted', body = '', body_masked = '', body_html = '', body_html_masked = '', media = NULL WHERE id = ?"
 	)
 		.bind(id)
 		.run();
@@ -271,6 +368,7 @@ function toView(
 						isOp: r.author_id === opId
 					},
 		html: gone ? '' : mask ? r.body_html_masked : r.body_html,
+		media: gone ? null : mediaView(r.media),
 		createdAt: r.created_at,
 		editedAt: r.edited_at,
 		score: Math.round(r.score),
@@ -294,6 +392,7 @@ export async function loadComments(
 	post: { id: string; author_id: string },
 	opts: { sort: CommentSort; cursor: string | null; root?: string | null }
 ) {
+	useMediaOrigin(env);
 	const mask = masksSwears(me);
 	const c = decodeCursor(opts.cursor);
 	let top: Row[];

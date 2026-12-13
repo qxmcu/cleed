@@ -11,6 +11,7 @@ on:
     - cron: '30 4 * * 1' # Ship Friday scoring (Monday 10:00 IST)
     - cron: '5,20,35,50 * * * *' # Builder bio checks
     - cron: '1,16,31,46 * * * *' # grievance escalation (repeats until acknowledged)
+    - cron: '9,24,39,54 * * * *' # pack 90-day-old chat messages into compressed blocks
   workflow_dispatch:
     inputs:
       job:
@@ -25,7 +26,8 @@ on:
             ship-friday,
             builder-checks,
             moderation-recheck,
-            grievance-escalate
+            grievance-escalate,
+            dm-compact
           ]
       week:
         description: Ship Friday week to re-score (e.g. 2026-W50); empty = last week
@@ -62,6 +64,7 @@ jobs:
             '30 4 * * 1') job=ship-friday ;;
             '5,20,35,50 * * * *') job=builder-checks ;;
             '1,16,31,46 * * * *') job=grievance-escalate ;;
+            '9,24,39,54 * * * *') job=dm-compact ;;
             *) job="$INPUT" ;;
           esac
           echo "job=$job" >> "$GITHUB_OUTPUT"

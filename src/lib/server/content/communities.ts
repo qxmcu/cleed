@@ -7,6 +7,7 @@ import { ApiError, errors } from '../errors.ts';
 import { consentStatement } from '../consent.ts';
 import { requireWriter } from '../permissions.ts';
 import { ulid } from '../../shared/ulid.ts';
+import { canSeeCommunity } from './private-communities.ts';
 import { FLAIRS } from '../../shared/catalog.ts';
 import { POST_TYPES } from '../../shared/post-rules.ts';
 import type { CommunityCardData } from '../../shared/view-types.ts';
@@ -114,8 +115,10 @@ export async function listCommunities(
 ) {
 	const q = opts.q.trim().slice(0, 40);
 	const category = COMMUNITY_CATEGORIES.some((c) => c.id === opts.category) ? opts.category : '';
+	// Private communities are invite-only: never listed or searchable.
 	const filters = [
 		'c.archived = 0',
+		"c.visibility = 'public'",
 		...(category ? ['c.category = ?'] : []),
 		...(q ? ["(c.name LIKE ? ESCAPE '\\' OR c.slug LIKE ? ESCAPE '\\')"] : [])
 	];
@@ -194,6 +197,7 @@ export async function communityPage(
 			archived_at: number | null;
 			is_official: number;
 			owner_id: string | null;
+			visibility: string;
 		}
 	>(
 		`SELECT c.*, (SELECT count(*) FROM posts p INDEXED BY posts_community_created
@@ -203,6 +207,7 @@ export async function communityPage(
 		slug
 	);
 	if (!c) return null;
+	if (!(await canSeeCommunity(db, me, c.id, c.visibility))) return null;
 	const [rules, mods, membership, ban, isMod] = await Promise.all([
 		db.all<{ id: string; position: number; title: string; text: string }>(
 			'SELECT id, position, title, text FROM community_rules WHERE community_id = ? ORDER BY position LIMIT 10',
@@ -256,7 +261,8 @@ export async function communityPage(
 			allowedTypes: json(c.allowed_types),
 			archived: c.archived === 1,
 			archivedAt: c.archived_at,
-			createdAt: c.created_at
+			createdAt: c.created_at,
+			private: c.visibility === 'private'
 		},
 		rules,
 		mods: mods.map((m) => ({ handle: m.handle, name: m.name, owner: m.is_owner === 1 })),
@@ -264,13 +270,14 @@ export async function communityPage(
 			? { notifyLevel: membership.notify_level, muted: membership.muted === 1 }
 			: null,
 		banned: ban ? { reason: ban.reason, until: ban.expires_at } : null,
-		canModerate: !!me && (me.role === 'admin' || !!isMod || c.owner_id === me.id)
+		canModerate: !!me && (me.role === 'admin' || !!isMod || c.owner_id === me.id),
+		isOwner: !!me && (me.role === 'admin' || c.owner_id === me.id)
 	};
 }
 
 async function communityBySlug(db: Db, slug: string) {
-	const c = await db.first<{ id: string; archived: number }>(
-		'SELECT id, archived FROM communities WHERE slug = ?',
+	const c = await db.first<{ id: string; archived: number; visibility: string }>(
+		'SELECT id, archived, visibility FROM communities WHERE slug = ?',
 		slug
 	);
 	if (!c) throw errors.notFound();
@@ -287,6 +294,12 @@ export async function joinCommunity(env: Env, me: SessionUser | null, slug: stri
 	const db = new Db(env.DB);
 	const c = await communityBySlug(db, slug);
 	if (c.archived) throw new ApiError(409, 'archived', 'This community is read-only.');
+	if (c.visibility === 'private')
+		throw new ApiError(
+			403,
+			'invite_only',
+			'This community is invite-only. Ask a moderator for an invite link.'
+		);
 	await env.DB.batch([
 		env.DB.prepare(
 			'INSERT OR IGNORE INTO community_members (community_id, user_id, created_at) VALUES (?, ?, ?)'
@@ -342,6 +355,7 @@ export type CreateInput = {
 	flairs: string[];
 	types: string[];
 	mature: boolean;
+	visibility: 'public' | 'private';
 };
 
 const bad = (code: string, message: string) => new ApiError(400, code, message);
@@ -393,7 +407,8 @@ export function parseCreate(raw: Record<string, unknown>): CreateInput {
 		rules,
 		flairs: [...new Set(flairs as string[])],
 		types: [...new Set(types as string[])],
-		mature: raw.mature === true
+		mature: raw.mature === true,
+		visibility: raw.visibility === 'private' ? 'private' : 'public'
 	};
 }
 
@@ -422,8 +437,8 @@ export async function createCommunity(
 	await env.DB.batch([
 		env.DB.prepare(
 			`INSERT INTO communities (id, slug, name, one_liner, description, category, banner, owner_id, is_official,
-			                          allow_mature, allowed_flairs, allowed_types, member_count, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1, ?)`
+			                          allow_mature, allowed_flairs, allowed_types, member_count, created_at, visibility)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1, ?, ?)`
 		).bind(
 			id,
 			input.slug,
@@ -436,7 +451,8 @@ export async function createCommunity(
 			input.mature ? 1 : 0,
 			JSON.stringify(input.flairs),
 			JSON.stringify(input.types),
-			now
+			now,
+			input.visibility
 		),
 		env.DB.prepare(
 			'INSERT INTO community_mods (community_id, user_id, is_owner, created_at) VALUES (?, ?, 1, ?)'

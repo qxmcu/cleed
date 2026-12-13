@@ -26,9 +26,15 @@ export type DmFolder = 'inbox' | 'requests';
 export type DmTeen = 'none' | 'teen' | 'mixed';
 
 /** What the composer may send in a conversation. */
-export function dmAllows(teen: DmTeen, uploadsEnabled: boolean) {
+export function dmAllows(teen: DmTeen, uploadsEnabled: boolean, giphyEnabled = false) {
 	return {
 		photos: uploadsEnabled && teen === 'none',
+		/** GIFs (the Cleed GIF set, or GIPHY rated G in chats with under-18s) work in every chat. */
+		gifs: uploadsEnabled || giphyEnabled,
+		/** GIPHY search is on (GIPHY_API_KEY set). */
+		giphy: giphyEnabled,
+		/** The Cleed GIF set (needs uploads). */
+		library: uploadsEnabled,
 		/** Teen ↔ teen: links are off. Teen ↔ adult: links show only as safe previews. */
 		links: teen !== 'teen',
 		linkPreviewOnly: teen === 'mixed'

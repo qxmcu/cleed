@@ -1,8 +1,8 @@
 // Image checks for /api/upload: magic bytes and dimensions read from the header only
 // (no decoding, so it stays inside the 10 ms CPU budget).
 export type ImageInfo = {
-	mime: 'image/webp' | 'image/png' | 'image/jpeg';
-	ext: 'webp' | 'png' | 'jpg';
+	mime: 'image/webp' | 'image/png' | 'image/jpeg' | 'image/gif';
+	ext: 'webp' | 'png' | 'jpg' | 'gif';
 	width: number;
 	height: number;
 };
@@ -16,9 +16,12 @@ const u32be = (b: Uint8Array, i: number) =>
 	((b[i]! << 24) >>> 0) + (b[i + 1]! << 16) + (b[i + 2]! << 8) + b[i + 3]!;
 const ascii = (b: Uint8Array, i: number, n: number) => String.fromCharCode(...b.subarray(i, i + n));
 
-export function sniffImage(b: Uint8Array): ImageInfo | null {
+/** GIFs are accepted only where the caller allows them (GIF uploads for comments and chat). */
+export function sniffImage(b: Uint8Array, opts: { gif?: boolean } = {}): ImageInfo | null {
 	let info: ImageInfo | null = null;
-	if (
+	if (opts.gif && b.length >= 10 && (ascii(b, 0, 6) === 'GIF87a' || ascii(b, 0, 6) === 'GIF89a')) {
+		info = { mime: 'image/gif', ext: 'gif', width: u16le(b, 6), height: u16le(b, 8) };
+	} else if (
 		b.length >= 24 &&
 		b[0] === 0x89 &&
 		ascii(b, 1, 3) === 'PNG' &&

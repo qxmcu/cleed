@@ -176,6 +176,15 @@ export class Chat {
 		return res;
 	}
 
+	async sendGif(sha: string) {
+		const res = await api<DmMessage>(`/dm/${this.#id}/messages`, { body: { gif: { sha } } });
+		if (res.ok) {
+			this.#merge([res.data]);
+			void this.refresh();
+		}
+		return res;
+	}
+
 	async retry(tempId: string) {
 		this.pending = this.pending.map((p) =>
 			p.tempId === tempId ? { ...p, status: 'sending', error: undefined } : p

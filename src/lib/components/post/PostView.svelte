@@ -25,6 +25,7 @@
 	import Markdown from '../Markdown.svelte';
 	import MatureOverlay from '../MatureOverlay.svelte';
 	import Menu, { type MenuItem } from '../Menu.svelte';
+	import { AI_MARK_ACTION, AI_MARK_THRESHOLD } from '#lib/shared/ai-marks.ts';
 	import PushPrompt from '../PushPrompt.svelte';
 	import RelativeTime from '../RelativeTime.svelte';
 	import ReportDialog from '../ReportDialog.svelte';
@@ -76,6 +77,8 @@
 	let score = $state(0);
 	let myVote = $state<-1 | 0 | 1>(0);
 	let bookmarked = $state(false);
+	let aiMarked = $state(false);
+	let aiLabel = $state<'ai_slop' | 'ai_needs_work' | null>(null);
 	let following = $state(false);
 	let comments = $state<CommentView[]>([]);
 	let commentCursor = $state<string | null>(null);
@@ -83,6 +86,8 @@
 		score = data.post.score;
 		myVote = data.post.myVote;
 		bookmarked = data.post.bookmarked;
+		aiMarked = data.post.myAiMark;
+		aiLabel = data.post.aiMark;
 		following = data.post.author?.following ?? false;
 		comments = data.comments.items;
 		commentCursor = data.comments.nextCursor;
@@ -114,6 +119,16 @@
 				]
 			: data.signedIn
 				? [
+						...(post.canAiMark
+							? [
+									{
+										id: 'ai-mark',
+										label: aiMarked
+											? AI_MARK_ACTION[post.aiMarkKind].off
+											: AI_MARK_ACTION[post.aiMarkKind].on
+									}
+								]
+							: []),
 						{ id: 'mute', label: 'Mute author' },
 						{ id: 'block', label: 'Block user' },
 						{ id: 'report', label: 'Report', danger: true, separatorBefore: true }
@@ -203,6 +218,25 @@
 				const res = await api(`/mute/${post.author.id}`, { body: {} });
 				if (res.ok) toast('success', `Muted @${post.author.handle}`);
 				else toast('error', res.message);
+				return;
+			}
+			case 'ai-mark': {
+				const on = !aiMarked;
+				aiMarked = on;
+				const res = await api<{ label: 'ai_slop' | 'ai_needs_work' | null }>(
+					`/posts/${post.id}/ai-mark`,
+					{ method: 'PUT', body: { on } }
+				);
+				if (!res.ok) {
+					aiMarked = !on;
+					toast('error', res.message);
+					return;
+				}
+				aiLabel = res.data.label;
+				toast(
+					'success',
+					on ? `Marked. The label shows once ${AI_MARK_THRESHOLD} members agree.` : 'Mark removed'
+				);
 				return;
 			}
 			case 'report':
@@ -481,6 +515,7 @@
 			<FlairChip flair={post.flair} />
 			{#if post.isMature}<Badge kind="mature" />{/if}
 			{#if post.aiAssisted}<Badge kind="ai_assisted" />{/if}
+			{#if aiLabel}<Badge kind={aiLabel} />{/if}
 			{#if post.feedbackMode && FEEDBACK_MODES[post.feedbackMode]}
 				<span class="mode">{FEEDBACK_MODES[post.feedbackMode]}</span>
 			{/if}
@@ -613,6 +648,8 @@
 			label={isDiscussion ? 'Join the discussion' : 'Add a comment'}
 			placeholder={isDiscussion ? 'Join the discussion' : 'Add a comment'}
 			onposted={refreshComments}
+			uploads={data.uploads}
+			giphy={data.giphy}
 		/>
 	{:else if !data.signedIn && !gone && !post.isLocked}
 		<p class="muted"><a href={signInHref}>Sign in</a> to comment.</p>

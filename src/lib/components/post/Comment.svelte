@@ -96,6 +96,16 @@
 			{:else}
 				{#if c.status === 'held'}<p class="held">Held for review</p>{/if}
 				<Markdown html={c.html} />
+				{#if c.media}
+					<img
+						class="media"
+						src={c.media.url}
+						alt={c.media.alt}
+						width={c.media.width}
+						height={c.media.height}
+						loading="lazy"
+					/>
+				{/if}
 			{/if}
 
 			{#if c.labels?.length}
@@ -161,6 +171,15 @@
 </li>
 
 <style>
+	.media {
+		display: block;
+		max-width: min(100%, 320px);
+		height: auto;
+		margin-top: var(--space-2);
+		border-radius: var(--radius-card);
+		background: var(--fill);
+	}
+
 	.comment {
 		display: grid;
 		grid-template-columns: 20px 1fr;

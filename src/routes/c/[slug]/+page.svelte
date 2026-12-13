@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { ChevronDown, Share2 } from '@lucide/svelte';
 	import Tabs from '#lib/components/Tabs.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -89,6 +90,15 @@
 		members += 1;
 		toast('success', `Joined ${c.name}`);
 	}
+	async function joinGroup(id: string) {
+		const res = await api<{ id: string }>(`/groups/${id}/join`, { method: 'POST' });
+		if (!res.ok) {
+			// Messages starts with "How messages work"; after that the Join works.
+			if (res.code === 'dm_terms_required') return void goto('/messages');
+			return void toast('error', res.message);
+		}
+		await goto(`/messages/${id}`);
+	}
 	async function menu(id: string) {
 		if (id === 'leave') {
 			const res = await api(`/communities/${c.slug}/leave`, { method: 'POST' });
@@ -149,7 +159,8 @@
 			<p class="slug muted">c/{c.slug}{c.official ? ' · Official' : ''}</p>
 			{#if c.oneLiner}<p class="one">{c.oneLiner}</p>{/if}
 			<p class="muted">
-				{formatCount(members)} members · {formatCount(c.postsThisWeek)} posts this week
+				{#if c.private}Private ·
+				{/if}{formatCount(members)} members · {formatCount(c.postsThisWeek)} posts this week
 			</p>
 		</div>
 		<div class="actions">
@@ -199,6 +210,34 @@
 		<p class="notice" role="status">
 			You can read but not post. <a href="{base}?tab=about">Appeal to the mods</a>.
 		</p>
+	{/if}
+
+	{#if joined && (data.groups.length || data.canModerate)}
+		<section class="groups" aria-labelledby="groups-h">
+			<h2 id="groups-h">Group chats</h2>
+			{#if data.groups.length}
+				<ul>
+					{#each data.groups as g (g.id)}
+						<li>
+							<span class="g-name">{g.name}</span>
+							<span class="muted">{formatCount(g.members)} members</span>
+							{#if g.joined}
+								<Button size="sm" href="/messages/{g.id}">Open</Button>
+							{:else}
+								<Button size="sm" onclick={() => joinGroup(g.id)}>Join chat</Button>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="muted">No group chats yet.</p>
+			{/if}
+			{#if data.canModerate}
+				<Button size="sm" variant="ghost" href="/messages/new-group?community={c.slug}">
+					Start a group chat
+				</Button>
+			{/if}
+		</section>
 	{/if}
 
 	<Tabs {tabs} active={data.tab} label="Community sections" />
@@ -494,5 +533,39 @@
 
 	.rules-toggle:hover {
 		background: var(--hover);
+	}
+
+	.groups {
+		display: grid;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-card);
+		background: var(--fill);
+	}
+
+	.groups h2 {
+		margin: 0;
+		font-size: var(--text-secondary);
+	}
+
+	.groups ul {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.groups li {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		align-items: center;
+	}
+
+	.g-name {
+		flex: 1 1 auto;
+		font-weight: 600;
+		overflow-wrap: anywhere;
 	}
 </style>

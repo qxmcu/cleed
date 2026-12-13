@@ -3,8 +3,8 @@
 // version that still lets a member post. Raising `required` after a material change makes the
 // blocking "Terms updated" dialog appear on the next visit; reading keeps working.
 export const POLICY = {
-	terms: { current: '1.1', required: '1.0', page: 'terms' },
-	privacy_core: { current: '1.1', required: '1.0', page: 'privacy' }
+	terms: { current: '1.2', required: '1.0', page: 'terms' },
+	privacy_core: { current: '1.2', required: '1.0', page: 'privacy' }
 } as const;
 
 /** Compares dotted versions numerically: -1, 0 or 1. */

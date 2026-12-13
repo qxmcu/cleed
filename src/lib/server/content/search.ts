@@ -59,6 +59,8 @@ function postSql(rank: boolean, mature: boolean, cursor: boolean) {
 		u.handle AS author, p.created_at, p.comment_count AS comments, p.seq
 		FROM posts_fts f JOIN posts p ON p.seq = f.rowid JOIN users u ON u.id = p.author_id
 		WHERE posts_fts MATCH ? AND p.status = 'live' AND p.listed = 1 AND p.community_hidden = 0
+		AND (p.community_id IS NULL OR NOT EXISTS (SELECT 1 FROM communities c
+		     WHERE c.id = p.community_id AND c.visibility = 'private'))
 		AND u.status IN ('active', 'cooloff') ${mature ? '' : 'AND p.is_mature = 0'}
 		${cursor ? 'AND f.rowid < ?' : ''}
 		ORDER BY ${rank ? 'f.rank' : 'f.rowid DESC'} LIMIT ?`;
@@ -67,6 +69,8 @@ function buildSql(rank: boolean, cursor: boolean) {
 	return `SELECT p.id, p.slug, b.name, b.one_liner, u.handle AS author, b.build_status, b.seq
 		FROM builds_fts f JOIN builds b ON b.seq = f.rowid JOIN posts p ON p.id = b.post_id JOIN users u ON u.id = p.author_id
 		WHERE builds_fts MATCH ? AND p.status = 'live' AND p.listed = 1 AND u.status IN ('active', 'cooloff')
+		AND (p.community_id IS NULL OR NOT EXISTS (SELECT 1 FROM communities c
+		     WHERE c.id = p.community_id AND c.visibility = 'private'))
 		${cursor ? 'AND f.rowid < ?' : ''}
 		ORDER BY ${rank ? 'f.rank' : 'f.rowid DESC'} LIMIT ?`;
 }

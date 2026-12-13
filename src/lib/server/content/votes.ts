@@ -11,6 +11,8 @@ import { ulid } from '../../shared/ulid.ts';
 import { ASK_DOWNVOTE_REASONS } from '../../shared/catalog.ts';
 import { notify } from '../notify/notify.ts';
 import { recomputeBuildScore } from './builds.ts';
+import { Db } from '../db.ts';
+import { canSeePostCommunity } from './private-communities.ts';
 
 export const DOWNVOTES_PER_AUTHOR_PER_WEEK = 3;
 export const UPVOTE_KARMA_DAILY_CAP = 50;
@@ -31,6 +33,7 @@ type TargetRow = {
 	newcomer: number;
 	post_id: string;
 	slug: string;
+	community_id: string | null;
 };
 
 const istDay = (now: number) => new Date(now + 330 * 60_000).toISOString().slice(0, 10);
@@ -39,12 +42,12 @@ async function loadTarget(env: Env, t: VoteTarget): Promise<TargetRow> {
 	const row =
 		t.type === 'post'
 			? await env.DB.prepare(
-					'SELECT author_id, status, type AS post_type, flair, newcomer, id AS post_id, slug FROM posts WHERE id = ?'
+					'SELECT author_id, status, type AS post_type, flair, newcomer, id AS post_id, slug, community_id FROM posts WHERE id = ?'
 				)
 					.bind(t.id)
 					.first<TargetRow>()
 			: await env.DB.prepare(
-					`SELECT c.author_id, c.status, NULL AS post_type, NULL AS flair, 0 AS newcomer, c.post_id, p.slug
+					`SELECT c.author_id, c.status, NULL AS post_type, NULL AS flair, 0 AS newcomer, c.post_id, p.slug, p.community_id
 					   FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ?`
 				)
 					.bind(t.id)
@@ -62,6 +65,7 @@ export async function castVote(
 	now = Date.now()
 ): Promise<{ score: number; myVote: 1 | -1 | 0 }> {
 	const t = await loadTarget(env, target);
+	if (!(await canSeePostCommunity(new Db(env.DB), me, t.community_id))) throw errors.notFound();
 	const authorId = t.author_id!;
 	const existing = await env.DB.prepare(
 		'SELECT value, weight FROM votes WHERE user_id = ? AND target_type = ? AND target_id = ?'

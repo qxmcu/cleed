@@ -7,9 +7,10 @@
 	import Checkbox from '#lib/components/Checkbox.svelte';
 	import Skip from './Skip.svelte';
 	import { submitStep } from './steps.ts';
+	import { INTEREST_GROUPS, INTERESTS_MAX } from '#lib/shared/interests.ts';
 
 	type Props = {
-		topics: { id: string; label: string }[];
+		topics: { id: string; label: string; group: string }[];
 		picked: string[];
 		adult: boolean;
 		prefs: { swearMask: boolean; personalise: boolean; showMature: boolean };
@@ -24,8 +25,11 @@
 	let busy = $state(false);
 	let error = $state('');
 
-	const toggle = (id: string) =>
-		(picked = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]);
+	function toggle(id: string) {
+		if (picked.includes(id)) picked = picked.filter((p) => p !== id);
+		else if (picked.length >= INTERESTS_MAX) error = `Pick up to ${INTERESTS_MAX} interests.`;
+		else picked = [...picked, id];
+	}
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -46,18 +50,21 @@
 <form onsubmit={submit} novalidate>
 	<fieldset>
 		<legend>Pick 3 or more interests</legend>
-		<div class="chips">
-			{#each props.topics as t (t.id)}
-				<button
-					type="button"
-					class="chip"
-					aria-pressed={picked.includes(t.id)}
-					onclick={() => toggle(t.id)}
-				>
-					{t.label}
-				</button>
-			{/each}
-		</div>
+		{#each INTEREST_GROUPS as g (g.id)}
+			<p class="group" id="ig-{g.id}">{g.label}</p>
+			<div class="chips" role="group" aria-labelledby="ig-{g.id}">
+				{#each props.topics.filter((t) => t.group === g.id) as t (t.id)}
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={picked.includes(t.id)}
+						onclick={() => toggle(t.id)}
+					>
+						{t.label}
+					</button>
+				{/each}
+			</div>
+		{/each}
 		<p class="count" aria-live="polite">{picked.length} picked</p>
 	</fieldset>
 
@@ -115,6 +122,12 @@
 	legend {
 		font-weight: 600;
 		margin-bottom: var(--space-3);
+	}
+
+	.group {
+		margin: var(--space-4) 0 var(--space-2);
+		color: var(--muted);
+		font-size: var(--text-secondary);
 	}
 
 	.chips {

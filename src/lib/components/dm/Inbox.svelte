@@ -5,7 +5,8 @@
 -->
 <script lang="ts">
 	import { page } from '$app/state';
-	import { BellOff, ShieldCheck } from '@lucide/svelte';
+	import { BellOff, ShieldCheck, Users } from '@lucide/svelte';
+	import Button from '../Button.svelte';
 	import Avatar from '../Avatar.svelte';
 	import RelativeTime from '../RelativeTime.svelte';
 	import EmptyState from '../EmptyState.svelte';
@@ -56,7 +57,13 @@
 </script>
 
 <section class="inbox" aria-labelledby="inbox-h">
-	<h1 id="inbox-h" class="title">Messages</h1>
+	<div class="head">
+		<h1 id="inbox-h" class="title">Messages</h1>
+		<Button size="sm" href="/messages/new-group">
+			{#snippet icon()}<Users size={16} strokeWidth={1.5} aria-hidden="true" />{/snippet}
+			New group
+		</Button>
+	</div>
 	<Tabs
 		label="Message folders"
 		active={folder}
@@ -91,10 +98,17 @@
 						aria-current={c.id === activeId ? 'page' : undefined}
 						data-sveltekit-noscroll
 					>
-						<Avatar name={c.name} size={48} decorative />
+						{#if c.group}
+							<span class="group-avatar" aria-hidden="true">
+								<Users size={22} strokeWidth={1.5} />
+							</span>
+						{:else}
+							<Avatar name={c.name} size={48} decorative />
+						{/if}
 						<span class="main">
 							<span class="top">
 								<span class="name">{c.name}</span>
+								{#if c.group}<span class="visually-hidden">(group)</span>{/if}
 								{#if c.trusted}<ShieldCheck
 										size={14}
 										strokeWidth={1.5}
@@ -123,6 +137,23 @@
 </section>
 
 <style>
+	.head {
+		display: flex;
+		gap: var(--space-2);
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.group-avatar {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 48px;
+		height: 48px;
+		border-radius: 50%;
+		background: var(--hover);
+	}
+
 	.inbox {
 		display: grid;
 		align-content: start;

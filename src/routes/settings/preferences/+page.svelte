@@ -8,7 +8,7 @@
 	import { api } from '#lib/client/api.ts';
 	import { toast } from '#lib/components/toast.svelte.ts';
 	import { parseTheme, type Theme } from '#lib/shared/theme.ts';
-	import { INTEREST_TOPICS } from '#lib/shared/interests.ts';
+	import { INTEREST_GROUPS, INTEREST_TOPICS, INTERESTS_MAX } from '#lib/shared/interests.ts';
 	import { Check } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
@@ -35,6 +35,10 @@
 		const next = interests.includes(id) ? interests.filter((t) => t !== id) : [...interests, id];
 		if (next.length < 3) {
 			interestError = 'Keep at least 3 interests.';
+			return;
+		}
+		if (next.length > INTERESTS_MAX) {
+			interestError = `Pick up to ${INTERESTS_MAX} interests.`;
 			return;
 		}
 		interestError = null;
@@ -78,20 +82,27 @@
 	</div>
 	<div class="card">
 		<h3 id="interests-h">Interests</h3>
-		<p class="muted">They rank your News For you tab. Pick at least 3.</p>
-		<div class="chips" role="group" aria-labelledby="interests-h">
-			{#each INTEREST_TOPICS as t (t.id)}
-				<button
-					type="button"
-					class="chip"
-					aria-pressed={interests.includes(t.id)}
-					onclick={() => toggleInterest(t.id)}
-				>
-					{#if interests.includes(t.id)}<Check size={14} strokeWidth={2} aria-hidden="true" />{/if}
-					{t.label}
-				</button>
-			{/each}
-		</div>
+		<p class="muted">They rank your News For you tab. Pick 3 to {INTERESTS_MAX}.</p>
+		{#each INTEREST_GROUPS as g (g.id)}
+			<p class="group" id="ig-{g.id}">{g.label}</p>
+			<div class="chips" role="group" aria-labelledby="ig-{g.id}">
+				{#each INTEREST_TOPICS.filter((t) => t.group === g.id) as t (t.id)}
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={interests.includes(t.id)}
+						onclick={() => toggleInterest(t.id)}
+					>
+						{#if interests.includes(t.id)}<Check
+								size={14}
+								strokeWidth={2}
+								aria-hidden="true"
+							/>{/if}
+						{t.label}
+					</button>
+				{/each}
+			</div>
+		{/each}
 		{#if interestError}<p class="error" role="alert">{interestError}</p>{/if}
 	</div>
 	{#if data.adult}
@@ -152,6 +163,12 @@
 	.muted {
 		margin: 0;
 		color: var(--muted);
+	}
+
+	.group {
+		margin: var(--space-3) 0 0;
+		color: var(--muted);
+		font-size: var(--text-secondary);
 	}
 
 	.chips {

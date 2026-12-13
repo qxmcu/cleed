@@ -35,6 +35,7 @@ export const CREATE_DAYS = 30;
 export const PINNED_MAX = 3;
 export const RESERVED_SLUGS = [
 	'new',
+	'invite',
 	'admin',
 	'mod',
 	'mods',

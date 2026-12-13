@@ -32,6 +32,9 @@ import {
 import { eligibility, ELIGIBILITY_MESSAGE, pairKey, type Person } from './rules.ts';
 import { checkDmMessage } from './safety.ts';
 import { publish, kick } from './relay.ts';
+import { libraryGif } from '../content/gifs.ts';
+import { GIPHY_KEY, giphyEnabled, giphyUrl, verifyGiphy } from '../content/giphy.ts';
+import { archiveBefore, type ArchivedMessage } from './storage.ts';
 
 type Wait = (p: Promise<unknown>) => void;
 
@@ -74,6 +77,11 @@ type ConversationRow = {
 	version: number;
 	last_message_at: number | null;
 	created_at: number;
+	kind: 'direct' | 'group';
+	name: string | null;
+	community_id: string | null;
+	group_access: 'community' | 'invite' | null;
+	member_count: number;
 };
 type MemberRow = {
 	folder: 'inbox' | 'requests' | 'hidden';
@@ -81,7 +89,9 @@ type MemberRow = {
 	unread: number;
 	cleared_seq: number;
 	muted: number;
+	role: 'owner' | 'mod' | 'member';
 };
+export type { ConversationRow, MemberRow, Wait };
 type MessageRow = {
 	id: string;
 	seq: number;
@@ -110,6 +120,10 @@ export type DmMessage = {
 	editable: boolean;
 	replyTo: { id: string; text: string | null; senderId: string | null } | null;
 	image: { sha: string; alt: string; url: string | null } | null;
+	/** A chat photo past its 30 days: the file is gone, the alt text stays. */
+	expired: { alt: string } | null;
+	/** Packed into a compressed archive block (90+ days old): read-only. */
+	archived: boolean;
 	link: LinkMeta | null;
 	reactions: { emoji: string; count: number; mine: boolean }[];
 	version: number;
@@ -150,9 +164,9 @@ function checkContent(teen: DmTeen, text: string) {
 		throw errors.badRequest('Links are off in teen chats.', 'dm_links_off');
 }
 
-async function loadMembership(db: Db, me: SessionUser, conversationId: string) {
+export async function loadMembership(db: Db, me: SessionUser, conversationId: string) {
 	const row = await db.first<ConversationRow & MemberRow>(
-		`SELECT c.*, m.folder, m.last_read_seq, m.unread, m.cleared_seq, m.muted
+		`SELECT c.*, m.folder, m.last_read_seq, m.unread, m.cleared_seq, m.muted, m.role
 		   FROM dm_members m JOIN dm_conversations c ON c.id = m.conversation_id
 		  WHERE m.conversation_id = ? AND m.user_id = ?`,
 		conversationId,
@@ -163,8 +177,15 @@ async function loadMembership(db: Db, me: SessionUser, conversationId: string) {
 }
 
 /** Can `me` send in this conversation right now? Rechecks blocks, ages and Trusted colleague. */
-async function sendable(db: Db, me: SessionUser, c: ConversationRow) {
+async function sendable(db: Db, me: SessionUser, c: ConversationRow & Partial<MemberRow>) {
 	if (c.state === 'closed') throw new ApiError(403, 'dm_closed', 'This conversation is closed.');
+	if (c.kind === 'group') {
+		// Group members send once they've joined (an invitation waits in Requests until then).
+		if (c.folder === 'requests')
+			throw new ApiError(409, 'dm_waiting', 'Join the group to send messages.');
+		if (me.status !== 'active') throw errors.forbidden();
+		return null;
+	}
 	if (c.state !== 'active')
 		throw new ApiError(
 			409,
@@ -180,8 +201,8 @@ async function sendable(db: Db, me: SessionUser, c: ConversationRow) {
 	return other!;
 }
 
-/** Statements that append one message and update both members. */
-function appendStatements(
+/** Statements that append one message and update every member. */
+export function appendStatements(
 	env: Env,
 	c: { id: string },
 	m: {
@@ -224,7 +245,7 @@ function appendStatements(
 	];
 }
 
-async function bodyEnc(env: Env, text: string) {
+export async function bodyEnc(env: Env, text: string) {
 	return encrypt(text, env.DATA_KEY);
 }
 
@@ -394,7 +415,7 @@ export async function sendMessage(
 	db: Db,
 	me: SessionUser,
 	conversationId: string,
-	input: { text?: unknown; replyTo?: unknown; image?: unknown },
+	input: { text?: unknown; replyTo?: unknown; image?: unknown; gif?: unknown },
 	wait: Wait,
 	now = Date.now()
 ) {
@@ -402,12 +423,37 @@ export async function sendMessage(
 	const c = await loadMembership(db, me, conversationId);
 	await sendable(db, me, c);
 	const text = cleanText(input.text);
-	const image =
+	let image =
 		input.image && typeof input.image === 'object'
 			? (input.image as { sha?: unknown; alt?: unknown })
 			: null;
-	if (image) {
-		if (!dmAllows(c.teen, uploadsEnabled(env)).photos)
+	const gif = input.gif && typeof input.gif === 'object' ? (input.gif as { sha?: unknown }) : null;
+	if (gif) {
+		// GIFs: any chat can send one from the Cleed GIF set. A GIF the sender uploaded counts
+		// as a photo, so it follows the photo rules (off in chats with under-18s).
+		if (!dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)).gifs)
+			throw errors.badRequest('GIFs aren’t available yet.', 'dm_gifs_off');
+		const sha = typeof gif.sha === 'string' ? gif.sha : '';
+		const lib = GIPHY_KEY.test(sha) ? null : await libraryGif(db, sha);
+		if (GIPHY_KEY.test(sha)) {
+			// GIPHY: rated G in any chat with an under-18, up to PG-13 between adults.
+			const g = await verifyGiphy(env, sha, c.teen === 'none' ? 'pg-13' : 'g');
+			image = { sha: g.key, alt: g.title };
+		} else if (lib) image = { sha, alt: lib.title };
+		else {
+			if (!dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)).photos)
+				throw errors.badRequest('Pick a GIF from the Cleed GIF set.', 'dm_gif_library_only');
+			const own = await db.first<{ mime: string }>(
+				'SELECT mime FROM media WHERE sha256 = ? AND uploader_id = ?',
+				sha,
+				me.id
+			);
+			if (!own || own.mime !== 'image/gif')
+				throw errors.badRequest('Upload the GIF again.', 'dm_media');
+			image = { sha, alt: 'GIF' };
+		}
+	} else if (image) {
+		if (!dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)).photos)
 			throw errors.badRequest('Photos are off in this chat.', 'dm_photos_off');
 		const alt = typeof image.alt === 'string' ? image.alt.trim().slice(0, 300) : '';
 		if (!alt)
@@ -424,7 +470,8 @@ export async function sendMessage(
 					)
 				: null;
 		if (!media) throw errors.badRequest('Upload the photo again.', 'dm_media');
-	} else if (!text) throw errors.badRequest('Write a message first.', 'dm_empty');
+	}
+	if (!image && !text) throw errors.badRequest('Write a message first.', 'dm_empty');
 	checkContent(c.teen, text);
 	const replyTo =
 		typeof input.replyTo === 'string' &&
@@ -449,16 +496,17 @@ export async function sendMessage(
 		})
 	);
 	wait(publish(env, c.id, { t: 'changed', v: c.version + 1 }));
-	const other = otherId(c.pair_key, me.id);
-	wait(
-		notifyDm(env, {
-			userId: other,
-			type: 'dm',
-			actorId: me.id,
-			conversationId: c.id,
-			text: `New message from ${me.displayName}`
-		}).catch(() => {})
-	);
+	const other = c.kind === 'group' ? null : otherId(c.pair_key, me.id);
+	if (other)
+		wait(
+			notifyDm(env, {
+				userId: other,
+				type: 'dm',
+				actorId: me.id,
+				conversationId: c.id,
+				text: `New message from ${me.displayName}`
+			}).catch(() => {})
+		);
 	if (text) afterSend(env, db, wait, c, me, { id, text });
 	const [message] = await messagesById(env, db, me, c, [id]);
 	return message;
@@ -761,6 +809,8 @@ async function view(
 			: []
 	]);
 	const mediaUrl = (sha: string) => {
+		const giphy = GIPHY_KEY.exec(sha)?.[1];
+		if (giphy) return giphyUrl(giphy);
 		const key = media.find((m) => m.sha256 === sha)?.r2_key;
 		return key && env.MEDIA_ORIGIN ? `${env.MEDIA_ORIGIN.replace(/\/$/, '')}/${key}` : null;
 	};
@@ -809,6 +859,9 @@ async function view(
 				r.media_sha && !r.deleted_at
 					? { sha: r.media_sha, alt: r.media_alt ?? '', url: mediaUrl(r.media_sha) }
 					: null,
+			expired:
+				r.kind === 'image' && !r.media_sha && !r.deleted_at ? { alt: r.media_alt ?? '' } : null,
+			archived: false,
 			link: r.link_meta && !r.deleted_at ? (JSON.parse(r.link_meta) as LinkMeta) : null,
 			reactions: [...counts].map(([emoji, v]) => ({ emoji, ...v })),
 			version: r.version,
@@ -816,6 +869,53 @@ async function view(
 		});
 	}
 	return out;
+}
+
+/** Archived messages in the same shape as live ones (read-only, no reactions). */
+async function archivedView(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	conversationId: string,
+	packed: ArchivedMessage[]
+): Promise<DmMessage[]> {
+	const gifs = [...new Set(packed.map((m) => m.g).filter((x): x is string => !!x))];
+	const media =
+		gifs.length && uploadsEnabled(env) && env.MEDIA_ORIGIN
+			? await db.all<{ sha256: string; r2_key: string }>(
+					`SELECT sha256, r2_key FROM media WHERE sha256 IN (${gifs.map(() => '?').join(',')})`,
+					...gifs
+				)
+			: [];
+	const origin = env.MEDIA_ORIGIN?.replace(/\/$/, '');
+	const mask = masksSwears(me);
+	return packed
+		.filter((m) => !m.h?.includes(me.id))
+		.map((m) => {
+			const key = m.g ? media.find((x) => x.sha256 === m.g)?.r2_key : undefined;
+			return {
+				id: `arch-${conversationId}-${m.s}`,
+				seq: m.s,
+				senderId: m.u,
+				mine: m.u === me.id,
+				kind: m.k,
+				text: m.d ? null : m.t && mask ? maskText(m.t) : m.t,
+				deleted: !!m.d,
+				edited: !!m.e,
+				editable: false,
+				replyTo: null,
+				image:
+					m.g && !m.d
+						? { sha: m.g, alt: m.a ?? 'GIF', url: key && origin ? `${origin}/${key}` : null }
+						: null,
+				expired: m.k === 'image' && !m.g && !m.d ? { alt: m.a ?? '' } : null,
+				archived: true,
+				link: null,
+				reactions: [],
+				version: 0,
+				createdAt: m.c
+			};
+		});
 }
 
 /** A receiver who hasn't accepted sees only the request's first message (and the safety notice). */
@@ -852,10 +952,21 @@ export async function listMessages(
 	);
 	const more = rows.length > DM_PAGE;
 	const page = rows.slice(0, DM_PAGE).reverse();
+	let messages = await view(env, db, me, page);
+	let olderCursor = more ? (page[0]?.seq ?? null) : null;
+	if (!more) {
+		// Past the live messages: older ones are in compressed archive blocks.
+		const below = page[0]?.seq ?? before ?? null;
+		const block = await archiveBefore(env, db, c.id, below, c.cleared_seq);
+		if (block) {
+			messages = [...(await archivedView(env, db, me, c.id, block.messages)), ...messages];
+			olderCursor = block.fromSeq;
+		}
+	}
 	return {
 		conversation: await conversationView(env, db, me, c),
-		messages: await view(env, db, me, page),
-		olderCursor: more ? (page[0]?.seq ?? null) : null
+		messages,
+		olderCursor
 	};
 }
 
@@ -886,6 +997,7 @@ export async function changes(
 }
 
 async function conversationView(env: Env, db: Db, me: SessionUser, c: ConversationRow & MemberRow) {
+	if (c.kind === 'group') return groupConversationView(env, db, me, c);
 	const otherUser = otherId(c.pair_key, me.id);
 	const [other, theirs, blocked, trusted] = await Promise.all([
 		db.first<{
@@ -941,9 +1053,10 @@ async function conversationView(env: Env, db: Db, me: SessionUser, c: Conversati
 		muted: !!c.muted,
 		version: c.version,
 		lastSeq: c.last_seq,
-		allows: dmAllows(c.teen, uploadsEnabled(env)),
+		allows: dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)),
 		// Read receipts show only when both people have them on.
 		theirReadSeq: readReceipts(me) && theirReceipts ? (theirs?.last_read_seq ?? 0) : null,
+		group: null as GroupInfo | null,
 		other: other
 			? {
 					id: other.id,
@@ -954,6 +1067,70 @@ async function conversationView(env: Env, db: Db, me: SessionUser, c: Conversati
 	};
 }
 export type ConversationView = Awaited<ReturnType<typeof conversationView>>;
+
+export type GroupInfo = {
+	name: string;
+	role: 'owner' | 'mod' | 'member';
+	invited: boolean;
+	access: 'community' | 'invite';
+	community: { slug: string; name: string } | null;
+	memberCount: number;
+	/** Names for message senders (members past and present that appear in the chat). */
+	people: Record<string, { name: string; handle: string | null }>;
+};
+
+/** A group chat's header data. Group chats have no read receipts. */
+async function groupConversationView(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	c: ConversationRow & MemberRow
+) {
+	const [community, people] = await Promise.all([
+		c.community_id
+			? db.first<{ slug: string; name: string }>(
+					'SELECT slug, name FROM communities WHERE id = ?',
+					c.community_id
+				)
+			: null,
+		db.all<{ id: string; handle: string; display_name: string; status: string }>(
+			`SELECT u.id, u.handle, u.display_name, u.status FROM dm_members m INDEXED BY dm_members_conversation
+			   JOIN users u ON u.id = m.user_id WHERE m.conversation_id = ? LIMIT 300`,
+			c.id
+		)
+	]);
+	const group: GroupInfo = {
+		name: c.name ?? 'Group',
+		role: c.role,
+		invited: c.folder === 'requests',
+		access: c.group_access ?? 'invite',
+		community,
+		memberCount: c.member_count,
+		people: Object.fromEntries(
+			people.map((p) => [
+				p.id,
+				{ name: p.status === 'active' ? p.display_name : 'Cleed member', handle: p.handle }
+			])
+		)
+	};
+	return {
+		id: c.id,
+		state: 'active' as 'active' | 'request' | 'closed',
+		waitingOnMe: c.folder === 'requests',
+		waitingOnThem: false,
+		teen: c.teen,
+		trusted: false,
+		blocked: false,
+		closed: c.state === 'closed',
+		muted: !!c.muted,
+		version: c.version,
+		lastSeq: c.last_seq,
+		allows: dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)),
+		theirReadSeq: null as number | null,
+		group: group as GroupInfo | null,
+		other: { id: '', handle: null as string | null, name: group.name }
+	};
+}
 
 export async function inbox(
 	env: Env,
@@ -976,9 +1153,11 @@ export async function inbox(
 		teen: DmTeen;
 		trusted_id: string | null;
 		last_seq: number;
+		kind: 'direct' | 'group';
+		name: string | null;
 	}>(
 		`SELECT m.conversation_id, m.unread, m.last_message_at, m.muted, m.cleared_seq,
-		        c.state, c.requester_id, c.pair_key, c.teen, c.trusted_id, c.last_seq
+		        c.state, c.requester_id, c.pair_key, c.teen, c.trusted_id, c.last_seq, c.kind, c.name
 		   FROM dm_members m INDEXED BY dm_members_folder JOIN dm_conversations c ON c.id = m.conversation_id
 		  WHERE m.user_id = ? AND m.folder = ? ${after ? 'AND (m.last_message_at, m.conversation_id) < (?, ?)' : ''}
 		  ORDER BY m.last_message_at DESC, m.conversation_id DESC LIMIT ?`,
@@ -989,19 +1168,23 @@ export async function inbox(
 	);
 	const page = rows.slice(0, DM_PAGE);
 	if (!page.length) return { items: [], nextCursor: null };
-	const others = page.map((r) => otherId(r.pair_key, me.id));
+	const others = page.filter((r) => r.kind !== 'group').map((r) => otherId(r.pair_key, me.id));
 	const [users, lasts] = await Promise.all([
-		db.all<{ id: string; handle: string; display_name: string; status: string }>(
-			`SELECT id, handle, display_name, status FROM users WHERE id IN (${others.map(() => '?').join(',')})`,
-			...others
-		),
+		others.length
+			? db.all<{ id: string; handle: string; display_name: string; status: string }>(
+					`SELECT id, handle, display_name, status FROM users WHERE id IN (${others.map(() => '?').join(',')})`,
+					...others
+				)
+			: [],
 		db.all<MessageRow & { conversation_id: string }>(
 			`SELECT m.*, m.conversation_id FROM dm_messages m INDEXED BY dm_messages_seq
 			  WHERE ${page.map(() => '(m.conversation_id = ? AND m.seq = ?)').join(' OR ')}`,
 			// A receiver of a request sees the request's own message as the preview.
 			...page.flatMap((r) => [
 				r.conversation_id,
-				r.state !== 'active' && r.requester_id !== me.id ? Math.min(r.last_seq, 2) : r.last_seq
+				r.kind !== 'group' && r.state !== 'active' && r.requester_id !== me.id
+					? Math.min(r.last_seq, 2)
+					: r.last_seq
 			])
 		)
 	]);
@@ -1018,15 +1201,24 @@ export async function inbox(
 					: last.kind === 'image'
 						? 'Photo'
 						: await decryptOrNull(env, last.body_enc);
+		const group = r.kind === 'group';
 		items.push({
 			id: r.conversation_id,
-			name: u?.status === 'active' ? u.display_name : u ? 'Cleed member' : 'Deleted account',
-			handle: u?.handle ?? null,
+			name: group
+				? (r.name ?? 'Group')
+				: u?.status === 'active'
+					? u.display_name
+					: u
+						? 'Cleed member'
+						: 'Deleted account',
+			handle: group ? null : (u?.handle ?? null),
+			group,
 			preview: lastText && mask ? maskText(lastText) : lastText,
 			previewMine: last?.sender_id === me.id,
 			unread: r.unread,
 			muted: !!r.muted,
-			waitingOnThem: r.state !== 'active' && r.state !== 'closed' && r.requester_id === me.id,
+			waitingOnThem:
+				!group && r.state !== 'active' && r.state !== 'closed' && r.requester_id === me.id,
 			teen: r.teen,
 			trusted: !!r.trusted_id,
 			at: r.last_message_at
@@ -1151,7 +1343,7 @@ export async function reportConversation(
 		note,
 		messageIds: ids,
 		priority,
-		subjectId: otherId(c.pair_key, me.id)
+		subjectId: c.kind === 'group' ? null : otherId(c.pair_key, me.id)
 	});
 	wait(p.catch(() => {}));
 	await p;

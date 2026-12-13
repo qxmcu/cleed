@@ -1,6 +1,6 @@
 ---
 title: Data Retention
-version: 1.1
+version: 1.2
 effective: 2026-12-13
 summary: What Cleed keeps, and for how long.
 ---
@@ -12,6 +12,8 @@ summary: What Cleed keeps, and for how long.
 | Sessions                                                          | Until they expire or you sign out                        |
 | Notifications                                                     | 30 days                                                  |
 | Direct messages                                                   | 30 days after both people delete them or close accounts  |
+| Photos and GIFs uploaded in chats                                 | 30 days after they are sent                              |
+| Chat messages older than 90 days                                  | Packed into compressed blocks; same deletion rules       |
 | Reported messages (copies kept with the report)                   | 180 days, or longer if the law requires                  |
 | Security logs                                                     | 180 days                                                 |
 | Records of removed content and moderation actions                 | 180 days                                                 |
@@ -22,5 +24,6 @@ Backups follow the same limits as the data they hold.
 
 ## Changelog
 
+- **1.2 (13 Dec 2026):** Added chat photos (30 days) and compressed old messages.
 - **1.1 (13 Dec 2026):** Added direct messages.
 - **1.0 (13 Dec 2026):** First draft.

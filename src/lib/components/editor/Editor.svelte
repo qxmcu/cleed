@@ -15,6 +15,7 @@
 	import TagInput from '../TagInput.svelte';
 	import FlairChip from '../FlairChip.svelte';
 	import Button from '../Button.svelte';
+	import QuoteEmbed from '../QuoteEmbed.svelte';
 	import Markdown from '../Markdown.svelte';
 	import RelativeTime from '../RelativeTime.svelte';
 	import ContentAckDialog from '../ContentAckDialog.svelte';
@@ -191,6 +192,7 @@
 			link: d.link || null,
 			hubId: d.type === 'build' || d.type === 'devlog' ? d.hubId || null : null,
 			newsItemId: d.type === 'discussion' && d.newsItemId ? d.newsItemId : null,
+			quoteOf: (d.type === 'post' || d.type === 'discussion') && d.quoteOf ? d.quoteOf : null,
 			images: images.map(({ key, alt, ai }) => ({ key, alt, ai })),
 			build:
 				d.type === 'build'
@@ -482,6 +484,14 @@
 			<Button size="sm" variant="ghost" onclick={() => (d.newsItemId = '')}>
 				Remove news card
 			</Button>
+		</div>
+	{/if}
+
+	{#if data.quote && !data.quote.gone && d.quoteOf && (d.type === 'post' || d.type === 'discussion')}
+		<div class="news-attached" aria-label="Quoted post">
+			<span class="muted">Quoting</span>
+			<QuoteEmbed quote={data.quote} />
+			<Button size="sm" variant="ghost" onclick={() => (d.quoteOf = '')}>Remove quote</Button>
 		</div>
 	{/if}
 

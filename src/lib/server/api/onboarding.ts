@@ -7,7 +7,7 @@ import { enforceRateLimit } from '../ratelimit.ts';
 import { clientIp, clearCookie } from '../http.ts';
 import { rotateCsrfOnSignIn } from '../csrf.ts';
 import { handleProblem } from '../../shared/handle.ts';
-import { isInterest } from '../../shared/interests.ts';
+import { INTERESTS_MAX, isInterest } from '../../shared/interests.ts';
 import { consentStatement, latestConsent } from '../consent.ts';
 import { asActor } from '../permissions.ts';
 import {
@@ -90,6 +90,8 @@ export function onboardingRoutes() {
 				throw errors.badRequest('Unknown interest.', 'interests');
 			if (interests.length < 3)
 				throw errors.badRequest('Pick at least 3 interests.', 'interests_min');
+			if (interests.length > INTERESTS_MAX)
+				throw errors.badRequest(`Pick up to ${INTERESTS_MAX} interests.`, 'interests_max');
 			const theme = body.theme;
 			if (theme !== undefined && !(THEMES as readonly unknown[]).includes(theme))
 				throw errors.badRequest('Unknown theme.', 'theme');
@@ -209,6 +211,7 @@ export function onboardingRoutes() {
 							build: null,
 							contentAck: body.contentAck === true,
 							newsItemId: null,
+							quoteOf: null,
 							turnstileToken: readTurnstileToken(body.turnstileToken)
 						},
 						(p) => c.executionCtx.waitUntil(p)

@@ -1,4 +1,5 @@
-// POST /api/upload (CLAUDE.md › Security: auth, ≤ 200 KB, magic bytes, WebP/PNG/JPEG only).
+// POST /api/upload (CLAUDE.md › Security: auth, ≤ 200 KB, magic bytes, WebP/PNG/JPEG only;
+// ?kind=gif also takes a GIF, for GIFs in comments and chat).
 // Behind UPLOADS_ENABLED: while it is not "true" (or R2 is not bound) the endpoint answers
 // 503 uploads_disabled and the UI hides every upload control.
 import { Hono } from 'hono';
@@ -8,6 +9,9 @@ import { enforceRateLimit } from '../ratelimit.ts';
 import { requireWriter } from '../permissions.ts';
 import { sha256Hex } from '../keys.ts';
 import { MAX_UPLOAD_BYTES, sniffImage } from '../content/image.ts';
+import { addGif, listGifs, removeGif } from '../content/gifs.ts';
+import { searchGiphy } from '../content/giphy.ts';
+import { jsonBody } from './app.ts';
 
 export function uploadsEnabled(env: Env): boolean {
 	return env.UPLOADS_ENABLED === 'true' && !!env.MEDIA;
@@ -28,14 +32,26 @@ export function mediaRoutes() {
 		if (bytes.byteLength === 0) throw new ApiError(400, 'empty', 'That file is empty.');
 		if (bytes.byteLength > MAX_UPLOAD_BYTES)
 			throw new ApiError(413, 'too_large', 'Images must be 200 KB or smaller.');
-		const info = sniffImage(bytes);
-		if (!info) throw new ApiError(415, 'unsupported_type', 'Use a WebP, PNG or JPEG image.');
+		const gif = c.req.query('kind') === 'gif';
+		const info = sniffImage(bytes, { gif });
+		if (!info)
+			throw new ApiError(
+				415,
+				'unsupported_type',
+				gif ? 'Use a GIF, WebP, PNG or JPEG image.' : 'Use a WebP, PNG or JPEG image.'
+			);
 		const thumbhash = c.req.header('x-thumbhash') ?? null;
 		if (thumbhash !== null && !/^[A-Za-z0-9+/=_-]{8,64}$/.test(thumbhash))
 			throw new ApiError(400, 'bad_request', 'That request was not valid.');
 		const sha = await sha256Hex(bytes);
 		const key = `${sha}.${info.ext}`;
-		const existing = await c.get('db').first('SELECT 1 FROM media WHERE sha256 = ?', sha);
+		// Chat uploads are scoped 'dm' (deleted after 30 days, never shown on public pages).
+		const scope = c.req.query('purpose') === 'dm' ? 'dm' : 'public';
+		const existing = await c
+			.get('db')
+			.first<{ scope: string }>('SELECT scope FROM media WHERE sha256 = ?', sha);
+		if (existing && existing.scope === 'dm' && scope === 'public')
+			await c.get('db').run("UPDATE media SET scope = 'public' WHERE sha256 = ?", sha);
 		if (!existing) {
 			await c.env.MEDIA!.put(key, bytes, {
 				httpMetadata: {
@@ -46,7 +62,7 @@ export function mediaRoutes() {
 			await c
 				.get('db')
 				.run(
-					'INSERT OR IGNORE INTO media (sha256, r2_key, uploader_id, mime, bytes, width, height, thumbhash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+					'INSERT OR IGNORE INTO media (sha256, r2_key, uploader_id, mime, bytes, width, height, thumbhash, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
 					sha,
 					key,
 					me.id,
@@ -54,10 +70,42 @@ export function mediaRoutes() {
 					bytes.byteLength,
 					info.width,
 					info.height,
-					thumbhash
+					thumbhash,
+					scope
 				);
 		}
 		return c.json({ key: sha, width: info.width, height: info.height, thumbhash }, 201);
 	});
+	// GIPHY search (server-side, so the browser never calls GIPHY's API). G only for under-18s.
+	r.get('/gifs/giphy', async (c) => {
+		const me = c.get('me');
+		if (!me) throw new ApiError(401, 'unauthorized', 'Sign in first.');
+		await enforceRateLimit(c.env.RL_UPLOAD, `giphy:${me.id}`);
+		c.header('cache-control', 'private, max-age=300');
+		const teenChat = c.req.query('teen') === '1';
+		return c.json(
+			await searchGiphy(c.env, {
+				q: c.req.query('q') ?? '',
+				offset: Number(c.req.query('cursor') ?? 0),
+				rating: me.ageBand === '18+' && !teenChat ? 'pg-13' : 'g'
+			})
+		);
+	});
+	// The Cleed-hosted GIF set: anyone signed in browses it; admins curate it.
+	r.get('/gifs', async (c) => {
+		if (!c.get('me')) throw new ApiError(401, 'unauthorized', 'Sign in first.');
+		return c.json(
+			await listGifs(c.env, c.get('db'), {
+				q: c.req.query('q') ?? '',
+				cursor: c.req.query('cursor') ?? null
+			})
+		);
+	});
+	r.post('/admin/gifs', async (c) =>
+		c.json(await addGif(c.env, c.get('db'), c.get('me'), await jsonBody(c.req.raw)), 201)
+	);
+	r.delete('/admin/gifs/:key', async (c) =>
+		c.json(await removeGif(c.env, c.get('me'), c.req.param('key')))
+	);
 	return r;
 }
