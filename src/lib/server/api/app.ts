@@ -21,6 +21,9 @@ import { requireAdmin } from '../moderation/cases.ts';
 import { moderationRoutes } from './moderation.ts';
 import { profileRoutes } from './profile.ts';
 import { searchRoutes } from './search.ts';
+import { consentRoutes } from './consent.ts';
+import { accountRoutes } from './account.ts';
+import { legalRoutes } from './legal.ts';
 
 export type ApiEnv = {
 	Bindings: Env;
@@ -75,6 +78,9 @@ export function createApi() {
 	api.route('/', profileRoutes());
 	api.route('/', moderationRoutes());
 	api.route('/', searchRoutes());
+	api.route('/', consentRoutes());
+	api.route('/', accountRoutes());
+	api.route('/', legalRoutes());
 
 	api.notFound(() => toErrorResponse(errors.notFound(), ulid()));
 	api.onError((err) => toErrorResponse(err, ulid()));

@@ -75,7 +75,7 @@ export function onboardingRoutes() {
 			if (c.get('me')) throw new ApiError(409, 'signed_in', 'You are already signed in.');
 			const result = await submitStep1(env, db, c.req.raw, body as Step1Input);
 			const res = result.ok
-				? Response.json({ next: '/onboarding/2' }, { status: 201 })
+				? Response.json({ next: result.next }, { status: 201 })
 				: Response.json({ error: { code: result.code, message: result.message } }, { status: 403 });
 			for (const cookie of result.cookies) res.headers.append('set-cookie', cookie);
 			return rotateCsrfOnSignIn(res);
@@ -97,6 +97,9 @@ export function onboardingRoutes() {
 				throw errors.badRequest('Choose whether to mask swear words.', 'swear_mask');
 			const personalise = body.personalisation === true;
 			const mature = body.matureContent === true;
+			// Teens: no behavioural personalisation, no Mature, swear masking always on.
+			if (me.ageBand !== '18+' && (personalise || mature || body.swearMask === false))
+				throw errors.forbidden('That setting is for adults only.');
 			const prefs = { ...me.prefs, swearMask: body.swearMask, personalise, showMature: mature };
 			const statements: D1PreparedStatement[] = [
 				env.DB.prepare('DELETE FROM interests WHERE user_id = ?').bind(me.id),

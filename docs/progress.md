@@ -67,6 +67,30 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in Phase 5, legal and teen consent (13 Dec 2026)
+- **Policy pages**: 18 in all. The new Transparency Report (`legal/transparency.md`) is shown at `/transparency` with live monthly counts for the last three months (actions by type, AI-flagged actions and how many were overturned, grievances and notices received and resolved), cached for a day.
+- **Teen path** (Key user flow 2) behind `TEEN_SIGNUP_ENABLED` (`"false"` in production in `wrangler.jsonc`, `"true"` in local dev and tests):
+  - Step 1 asks for a parent or guardian's email when the birth month and year give 14–17. The teen's own email is refused. The account is created as `awaiting_parent` (read-only, with a global banner).
+  - The parent gets a single-use link valid 7 days (dev outbox). The waiting screen at `/consent/waiting` has Resend (3 a day, IST) and Change email; each resend replaces the link.
+  - `/consent/:token` shows what Cleed is, what data is kept and what's different for teens, then checkpoint 6 (two boxes) and the verification step. Approve records `parent_consent` with its method, and the teen continues onboarding. Decline or expiry deletes the account and data; the teen sees "Your account wasn't approved" on the next visit.
+  - Verification is behind `ParentVerifier` (`src/lib/server/consent/verifier.ts`). Only a development stub exists (TODO for the Rule 10 method); it refuses to run when `APP_ENV` is production.
+  - Teen restrictions enforced on the server: no Mature, no personalisation, swear masking on (onboarding step 2 and Preferences), no Builder check at sign-up.
+- **Consents**: Settings › Your data lists every consent with version and date, with Withdraw on optional ones (personalisation, Mature, Telegram, Discord, push, LinkedIn import). Required ones point to Delete account. Preferences now has Show Mature posts and Learn from what I read (adults only), each recorded when turned on or off.
+- **Terms updated** (checkpoint 15): `src/lib/shared/policy.ts` holds the current and required Terms and Privacy versions. A member below the required version sees a blocking dialog with the changelog bullets and Accept, Export my data or Delete account; posting is refused on the server (`policy_update`) until they accept.
+- **Re-sign-in** (checkpoint 16): export and delete need a sign-in with a linked provider on the same session within 10 minutes (`/auth/:provider/start?reauth=data|delete`, `sessions.reauth_at`), recorded as an `account_action` consent row.
+- **Export** (Key user flow 11): a link valid 7 days goes to the bell and email; one a day. Opening `/export/:token` while signed in builds the ZIP in the browser (profile, posts as JSON and Markdown, comments, feedback given and received, settings, consents) from paged JSON (25 per page).
+- **Delete account** (Key user flow 12): type the handle, status `deleting`, signed out everywhere, email; signing in during the 14 days opens `/settings/delete` with Cancel deletion. The daily job wipes accounts after 14 days: posts and builds deleted, comments on other posts become "[deleted]" with the text erased, image references dropped.
+- **Grievances and copyright** (checkpoints 13, 14): forms on `/legal/grievance` and `/legal/copyright` (all boxes unticked), deadlines per the takedown table (2 h, 3 h, 36 h, 72 h, 7 days), complainant email encrypted. Admins get a `legal_alert` by bell, push and Telegram at once (quiet hours ignored), repeated every 15 minutes until acknowledged (`grievance-escalate` job). The admin Grievances page shows acknowledge and deadline countdowns, and Emergency hide works on a pasted `/p/…` link.
+- **Rules reminder** every 3 months: a dismissible banner for visitors, and an email from the daily job for members who haven't visited in 90 days.
+- Migration `0007_legal.sql` (additive). Checks: `pnpm check` 0 errors, `pnpm lint` clean, Vitest 337 passed, Playwright 181 passed and 5 skipped at 360/768/1440.
+
+## Decisions and copy to review (Phase 5, 13 Dec 2026)
+- **Export storage**: the spec says GitHub Actions builds the ZIP into R2. R2 is not enabled, so the ZIP is built in the member's browser from the 7-day link instead; nothing is stored. Switching to Actions + R2 later only changes `/export/:token`.
+- After the parent approves, the teen's status becomes `onboarding` (steps 2–5), then `active` at the end, rather than `active` straight away.
+- Grievance and copyright forms have no Turnstile yet; they are rate-limited per IP.
+- New copy without a spec source: the parent email text, the waiting and parent pages, the verification stub text, the Your data and Delete pages, the rules reminder banner and email, the grievance and copyright form labels, the transparency page labels, the "We updated our terms" dialog.
+- Push on Android: the deploy log shows `VAPID_PRIVATE_KEY` was already set, so the earlier guess (missing key) was wrong. The error codes added in the fixes pass are the next step to find the cause.
+
 ## Done in the fixes pass after Phase 4 (13 Dec 2026)
 - **Moderation queue redesign** (`/admin/queue`): one screen per decision with the content, reports grouped by reason with counts and notes, private AI labels, the member's strikes and history, and a Track A countdown, all on one panel.
   - Filters: All, Reports, AI flagged, Held, Appeals, Track A awaiting (with a countdown), Legal. Reports from teens and urgent reasons (self-harm, doxxing, malware, sexual content, harassment) sort first (`reports.priority`, migration `0006_triage.sql`).
@@ -142,7 +166,8 @@ Updated by the AI coding agent at the end of every task.
 - Tests use the stub server; no localhost OAuth apps.
 
 ## In progress
-- Push on Android Chrome: the likely cause was a missing `VAPID_PRIVATE_KEY` in production (the subscribe route failed with a 500). CI now creates it; real delivery on a phone still needs a check, and `wrangler tail` needs a Cloudflare API token, which the build session does not have.
+- Push on Android Chrome: not solved yet. `VAPID_PRIVATE_KEY` is set in production; the UI now shows a short error code to narrow it down. Real delivery on a phone still needs a check, and `wrangler tail` needs a Cloudflare API token, which the build session does not have.
+- Teen sign-up in production: switch `TEEN_SIGNUP_ENABLED` to `"true"` once email works and the Rule 10 verification provider is chosen and wired into `ParentVerifier`.
 - Phase 4 production checks still open:
   - Cloudflare Access (Zero Trust) application on `/admin` and `/admin/*`.
   - Optional secrets: `SAFE_BROWSING_KEY`, `MODERATION_DISCORD_WEBHOOK` (then check one queue alert arrives), `CF_ANALYTICS_TOKEN` (Account Analytics Read), `CF_ACCOUNT_ID`, `CF_D1_DATABASE_ID`; a Cloudflare usage alert.
@@ -153,10 +178,8 @@ Updated by the AI coding agent at the end of every task.
 
 ## Deferred from Phase 2 (spec items not built yet)
 - The build page's version history.
-- Teen sign-up path (parent consent).
 - Repo sync's "auto-draft devlogs from releases" toggle (Settings › Connections): needs a draft post state or a release job; not built.
 - Signed-in home: the Ship Friday top 3 and "Needs feedback" side blocks.
-- Policy pages still to come in Phase 5: the blocking "Terms updated" dialog, Settings › Your data, the grievance and copyright forms, and the monthly transparency report page.
 - Following merges at most 100 follows per page; above about 35 follows a page costs more than 100 rows. A fan-out timeline table would fix it.
 
 ## Open questions

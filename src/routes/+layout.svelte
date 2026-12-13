@@ -6,6 +6,10 @@
 	import { page } from '$app/state';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
 	import FeedRail from '#lib/components/shell/FeedRail.svelte';
+	import Banner from '#lib/components/Banner.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import PolicyUpdateDialog from '#lib/components/legal/PolicyUpdateDialog.svelte';
+	import { api } from '#lib/client/api.ts';
 	import type { LayoutProps } from './$types';
 
 	// Marks the page as interactive once Svelte has hydrated (used by the Playwright flows).
@@ -20,6 +24,22 @@
 	const RAIL_ROUTES = ['/', '/c/[slug]', '/news'];
 	const showRail = $derived(!!data.user && RAIL_ROUTES.includes(page.route.id ?? ''));
 	const wide = $derived(page.route.id?.startsWith('/admin') ?? false);
+	let rulesDismissed = $state(false);
+	const rulesReminder = $derived(data.rulesReminder && !rulesDismissed);
+	const hasBanner = $derived(
+		!!(
+			data.cooloffUntil ||
+			data.viral ||
+			data.announcement ||
+			data.teenPending ||
+			data.consentOutcome ||
+			rulesReminder
+		)
+	);
+	async function dismissRules() {
+		rulesDismissed = true;
+		await api('/me/rules-reminder/seen', { body: {} });
+	}
 	const bare = $derived(
 		(page.route.id?.startsWith('/dev/') && !page.route.id.startsWith('/dev/error')) ?? false
 	);
@@ -40,15 +60,36 @@
 		{showRail}
 		{wide}
 		rail={showRail ? railCards : undefined}
-		banner={data.cooloffUntil || data.viral || data.announcement ? banner : undefined}
+		banner={hasBanner ? banner : undefined}
 	>
 		{@render children()}
 	</AppShell>
+	{#if data.policyUpdate}<PolicyUpdateDialog pages={data.policyUpdate.pages} />{/if}
 {/if}
 
 {#snippet railCards()}<FeedRail />{/snippet}
 
 {#snippet banner()}
+	{#if data.consentOutcome}
+		<Banner kind="restricted">
+			Your account wasn't approved, so it and its data were deleted. You can read everything without
+			an account.
+		</Banner>
+	{/if}
+	{#if data.teenPending}
+		<Banner kind="teen_pending">
+			Waiting for your parent or guardian to approve your account. Until then you can read
+			everything but can't post.
+			{#snippet actions()}<Button size="sm" href="/consent/waiting">Details</Button>{/snippet}
+		</Banner>
+	{/if}
+	{#if rulesReminder}
+		<Banner kind="terms" ondismiss={dismissRules}>
+			A reminder of Cleed's rules: read the <a href="/legal/guidelines">Community Guidelines</a>
+			and <a href="/legal/moderation">how moderation works</a>. Breaking them can lead to a warning,
+			a mute, a suspension or a ban, and every decision can be appealed.
+		</Banner>
+	{/if}
 	{#if data.cooloffUntil}
 		<p role="status">
 			Your account is read-only until {new Date(data.cooloffUntil)

@@ -30,7 +30,8 @@ const vars: Record<string, string> = {
 	TURNSTILE_SITE_KEY: '',
 	TURNSTILE_SECRET_KEY: 'stub',
 	VAPID_PRIVATE_KEY: vapid,
-	JOBS_HMAC_KEY: randomBytes(32).toString('hex')
+	JOBS_HMAC_KEY: randomBytes(32).toString('hex'),
+	TEEN_SIGNUP_ENABLED: 'true'
 };
 writeFileSync(
 	'.dev.vars',

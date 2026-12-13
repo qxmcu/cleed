@@ -9,7 +9,7 @@ for (const theme of ['dark', 'paper'] as const) {
 		await context.addCookies([{ name: 'cleed_theme', value: theme, url: baseURL! }]);
 		await page.goto('/legal');
 		await expect(page.getByRole('heading', { name: 'Policies', level: 1 })).toBeVisible();
-		expect(await page.locator('main li a[href^="/legal/"]').count()).toBe(16);
+		expect(await page.locator('main li a[href^="/legal/"]').count()).toBe(17);
 		for (const slug of PAGES) {
 			await page.goto(`/legal/${slug}`);
 			await expect(page.getByText('DRAFT — needs legal review')).toBeVisible();

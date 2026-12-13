@@ -44,6 +44,7 @@ export async function createTestEnv(overrides: Partial<Env> = {}) {
 		VAPID_SUBJECT: 'https://cleed.qxmcu.workers.dev',
 		JOBS_HMAC_KEY: 'jobs-secret',
 		UPLOADS_ENABLED: 'false',
+		TEEN_SIGNUP_ENABLED: 'true',
 		RL_WRITE: okLimiter,
 		RL_AUTH: okLimiter,
 		RL_UPLOAD: okLimiter,

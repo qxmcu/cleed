@@ -8,7 +8,7 @@
 		title: string;
 		text?: string;
 		action?: Snippet;
-		headingLevel?: 2 | 3;
+		headingLevel?: 1 | 2 | 3;
 	};
 	let { illustration, title, text, action, headingLevel = 2 }: Props = $props();
 </script>

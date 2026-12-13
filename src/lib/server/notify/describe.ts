@@ -29,6 +29,8 @@ export function describeNotification(type: string, actor: string | null, count: 
 			return 'A moderator made a decision on your account';
 		case 'mod_report':
 			return count > 1 ? `${count} new reports to review` : 'New report to review';
+		case 'legal_alert':
+			return 'A grievance or legal request needs you';
 		case 'digest':
 			return 'This week’s Best of Cleed is ready';
 		case 'provider_linked':

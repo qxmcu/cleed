@@ -5,6 +5,7 @@ import { jsonBody } from './app.ts';
 import { errors } from '../errors.ts';
 import { isProvider, PROVIDER_NAMES, type Provider } from '../auth/providers.ts';
 import { canTurnOffSwearMasking } from '../permissions.ts';
+import { consentStatement } from '../consent.ts';
 import { sendProviderEmail } from '../security-email.ts';
 import { notify } from '../notify/notify.ts';
 import { INTEREST_TOPICS, isInterest } from '../../shared/interests.ts';
@@ -128,13 +129,32 @@ export function meRoutes() {
 			}
 			next.quietHours = { enabled: q.enabled, start: q.start, end: q.end };
 		}
+		// Checkpoints 4 and 5: optional, adults only, recorded when given and when withdrawn.
+		const consentChanges: D1PreparedStatement[] = [];
+		for (const [key, type] of [
+			['showMature', 'mature_content'],
+			['personalise', 'personalisation']
+		] as const) {
+			if (!(key in body)) continue;
+			if (typeof body[key] !== 'boolean') throw errors.badRequest();
+			if (body[key] && me.ageBand !== '18+')
+				throw errors.forbidden('That setting is for adults only.');
+			if ((me.prefs[key] === true) !== body[key])
+				consentChanges.push(
+					await consentStatement(c.env, c.req.raw, me.id, type, body[key] ? 'given' : 'withdrawn')
+				);
+			next[key] = body[key];
+		}
 		if ('bundlePush' in body) {
 			if (typeof body.bundlePush !== 'boolean') throw errors.badRequest();
 			next.bundlePush = body.bundlePush;
 		}
 		sets.push('prefs = ?', 'updated_at = ?');
 		params.push(JSON.stringify(next), Date.now());
-		await c.get('db').run(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, ...params, me.id);
+		await c.env.DB.batch([
+			c.env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...params, me.id),
+			...consentChanges
+		]);
 		return c.json({ prefs: next });
 	});
 

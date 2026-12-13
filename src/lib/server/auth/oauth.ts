@@ -45,7 +45,7 @@ type OAuthState = {
 	s: string; // state
 	v: string; // PKCE verifier
 	n: string; // next
-	m: 'signin' | 'link' | 'repos' | 'appeal';
+	m: 'signin' | 'link' | 'repos' | 'appeal' | 'reauth';
 	u?: string; // user id when linking or checking repos
 };
 
@@ -64,6 +64,8 @@ const signinError = (code: string, extra: Record<string, string> = {}) =>
 const linkResult = (params: Record<string, string>) =>
 	`/settings/sign-in?${new URLSearchParams(params)}`;
 const REPOS_RETURN = { verify: '/verify-builder', sync: '/settings/connections' } as const;
+// ?reauth=data|delete: checkpoint 16, a fresh sign-in with a linked provider before export or delete.
+const REAUTH_RETURN = { data: '/settings/data', delete: '/settings/delete' } as const;
 
 export async function startOAuth(
 	env: Env,
@@ -89,10 +91,12 @@ export async function startOAuth(
 		(provider === 'github' || provider === 'gitlab') && (repos === 'verify' || repos === 'sync')
 			? REPOS_RETURN[repos]
 			: null;
+	const reauth = url.searchParams.get('reauth');
+	const reauthBack = reauth === 'data' || reauth === 'delete' ? REAUTH_RETURN[reauth] : null;
 	let userId: string | undefined;
 
-	if (linking || reposBack) {
-		const back = reposBack ?? '/settings/sign-in';
+	if (linking || reposBack || reauthBack) {
+		const back = reposBack ?? reauthBack ?? '/settings/sign-in';
 		const user = await loadSession(env, new Db(env.DB), sessionTokenFrom(request));
 		if (!user) return redirect(`/signin?next=${encodeURIComponent(back)}`);
 		userId = user.id;
@@ -102,8 +106,16 @@ export async function startOAuth(
 		p: provider,
 		s: randomToken(24),
 		v: randomToken(48),
-		n: appeal ?? reposBack ?? (linking ? '/settings/sign-in' : next),
-		m: appeal ? 'appeal' : reposBack ? 'repos' : linking ? 'link' : 'signin',
+		n: appeal ?? reposBack ?? reauthBack ?? (linking ? '/settings/sign-in' : next),
+		m: appeal
+			? 'appeal'
+			: reposBack
+				? 'repos'
+				: reauthBack
+					? 'reauth'
+					: linking
+						? 'link'
+						: 'signin',
 		u: userId
 	};
 	const cookie = await seal(env.DATA_KEY, OAUTH_COOKIE, state, OAUTH_TTL_MS);
@@ -142,7 +154,7 @@ export async function oauthCallback(
 		redirect(
 			state.m === 'link'
 				? linkResult({ error: code, ...extra })
-				: state.m === 'repos'
+				: state.m === 'repos' || state.m === 'reauth'
 					? `${state.n}?${new URLSearchParams({ error: code, ...extra })}`
 					: signinError(code, extra),
 			clear
@@ -202,6 +214,18 @@ export async function oauthCallback(
 		.first();
 	if (banned || existing?.status === 'banned') return fail('banned');
 
+	if (state.m === 'reauth') {
+		// Only an identity already linked to the signed-in account counts, on this same session.
+		const current = await loadSession(env, new Db(env.DB), sessionTokenFrom(request));
+		const back = (params: Record<string, string>) =>
+			redirect(`${state.n}?${new URLSearchParams(params)}`, clear);
+		if (!current || current.id !== state.u || existing?.user_id !== current.id)
+			return back({ reauth: 'mismatch' });
+		await env.DB.prepare('UPDATE sessions SET reauth_at = ? WHERE id = ?')
+			.bind(Date.now(), current.sessionId)
+			.run();
+		return back({ reauth: 'ok' });
+	}
 	if (state.m === 'link') {
 		return linkIdentity(env, request, state, identity, existing?.user_id ?? null, clear, waitUntil);
 	}

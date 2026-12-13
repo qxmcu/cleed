@@ -9,6 +9,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { api } from '#lib/client/api.ts';
 	import { handleProblem } from '#lib/shared/handle.ts';
+	import { ageBand, ageFromBirthYm } from '#lib/shared/age.ts';
 	import { submitStep } from './steps.ts';
 
 	const PROVIDER_NAMES: Record<string, string> = {
@@ -56,12 +57,20 @@
 	let realDob = $state(false);
 	let handle = $state(untrack(() => prefill.handle));
 	let displayName = $state(untrack(() => prefill.displayName));
+	let parentEmail = $state('');
 	let terms = $state(false);
 	let privacy = $state(false);
 	let busy = $state(false);
 	let errors = $state<Record<string, string>>({});
 	let refusal = $state<{ code: string; message: string } | null>(null);
 	let handleStatus = $state<'idle' | 'checking' | 'available' | 'taken'>('idle');
+
+	// 14–17: the teen path asks for a parent or guardian's email (Teen path and consent).
+	const teen = $derived(
+		!!month &&
+			!!year &&
+			ageBand(ageFromBirthYm({ year: Number(year), month: Number(month) })) === '14-17'
+	);
 
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
@@ -100,6 +109,8 @@
 		handle_taken: 'handle',
 		display_name_required: 'displayName',
 		display_name_too_long: 'displayName',
+		parent_email: 'parentEmail',
+		parent_email_same: 'parentEmail',
 		terms_required: 'terms',
 		privacy_required: 'privacy'
 	};
@@ -111,6 +122,7 @@
 		if (!month || !year) local.dob = 'Pick your birth month and year.';
 		if (!realDob) local.realDob = 'Confirm this is your real date of birth.';
 		if (!displayName.trim()) local.displayName = 'Add a display name.';
+		if (teen && !parentEmail.trim()) local.parentEmail = "Add your parent or guardian's email.";
 		if (!terms) local.terms = 'Agree to the Terms of Service to continue.';
 		if (!privacy) local.privacy = 'Consent to the data use described to continue.';
 		if (Object.keys(local).length) return void (errors = local);
@@ -121,7 +133,8 @@
 			displayName,
 			terms,
 			privacy,
-			realDob
+			realDob,
+			...(teen ? { parentEmail: parentEmail.trim() } : {})
 		});
 		busy = false;
 		if (res.ok) return;
@@ -180,6 +193,18 @@
 				This is my real date of birth
 			</Checkbox>
 		</fieldset>
+
+		{#if teen}
+			<TextField
+				label="Parent or guardian's email"
+				kind="email"
+				bind:value={parentEmail}
+				maxlength={254}
+				required
+				hint="Under-18 accounts need a parent or guardian's approval. We'll email them a link."
+				error={errors.parentEmail}
+			/>
+		{/if}
 
 		<TextField
 			label="Handle"

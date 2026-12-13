@@ -29,6 +29,11 @@ export type SessionUser = {
 	humanCheck: 'passed' | 'unverified' | null;
 	onboardingStep: number;
 	cooloffUntil: number | null;
+	termsVersion: string | null;
+	privacyVersion: string | null;
+	/** When this session last re-confirmed a linked provider (checkpoint 16), or null. */
+	reauthAt: number | null;
+	rulesRemindedAt: number | null;
 	sessionId: string;
 };
 
@@ -63,6 +68,10 @@ type Row = {
 	human_check: 'passed' | 'unverified' | null;
 	onboarding_step: number;
 	cooloff_until: number | null;
+	terms_version: string | null;
+	privacy_version: string | null;
+	reauth_at: number | null;
+	rules_reminded_at: number | null;
 };
 
 export function sessionTokenFrom(request: Request): string | undefined {
@@ -90,7 +99,8 @@ export async function loadSession(
 	const row = await db.first<Row>(
 		`SELECT s.id AS sid, s.last_seen, s.expires_at, u.id, u.handle, u.display_name, u.status, u.role,
 		        u.is_builder, u.karma, u.age_band, u.prefs, u.created_at, u.post_count, u.onboarding_step,
-		        u.cooloff_until, u.human_check
+		        u.cooloff_until, u.human_check, u.terms_version, u.privacy_version, s.reauth_at,
+		        u.rules_reminded_at
 		   FROM sessions s JOIN users u ON u.id = s.user_id
 		  WHERE s.id = ? AND s.expires_at > ?`,
 		sid,
@@ -120,6 +130,10 @@ export async function loadSession(
 		humanCheck: row.human_check,
 		onboardingStep: row.onboarding_step,
 		cooloffUntil: row.cooloff_until,
+		termsVersion: row.terms_version,
+		privacyVersion: row.privacy_version,
+		reauthAt: row.reauth_at,
+		rulesRemindedAt: row.rules_reminded_at,
 		sessionId: sid
 	};
 }
@@ -178,6 +192,12 @@ export async function deleteSession(env: Env, token: string | undefined): Promis
 
 export async function deleteAllSessions(env: Env, userId: string): Promise<void> {
 	await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+}
+
+/** The stored hash for a session token (to look up what happened to a deleted account). */
+export async function sessionHash(env: Env, token: string | undefined): Promise<string | null> {
+	if (!token || token.length > 100) return null;
+	return keyedHash(env.DATA_KEY, 'session', token);
 }
 
 export const clearSessionCookie = () => clearCookie(SESSION_COOKIE);

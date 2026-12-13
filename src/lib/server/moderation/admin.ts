@@ -412,7 +412,8 @@ export async function changeGrievance(
 export function grievances(db: Db, cursor: number) {
 	return db.all<Record<string, string | number | null>>(
 		`SELECT id, type, target_url, description, received_at, ack_at, resolved_at, deadline
-		 FROM grievances WHERE deadline >= ? ORDER BY deadline, id LIMIT 25`,
+		 FROM grievances INDEXED BY grievances_deadline WHERE deadline >= ?
+		 ORDER BY resolved_at IS NOT NULL, deadline, id LIMIT 25`,
 		cursor || Date.now() - 90 * DAY
 	);
 }
