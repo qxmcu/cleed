@@ -355,8 +355,10 @@
 
 	.actions {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-1);
+		min-width: 0;
 		margin-top: var(--space-1);
 		padding-top: var(--space-2);
 		border-top: 1px solid var(--rule);

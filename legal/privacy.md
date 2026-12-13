@@ -1,6 +1,6 @@
 ---
 title: Privacy Notice
-version: 1.1
+version: 1.2
 effective: 2026-12-13
 summary: What Cleed collects, why, who processes it, how long it's kept, and your rights.
 ---
@@ -55,6 +55,16 @@ You can:
 - **Notifications:** push and Telegram alerts say who messaged you, never what they said.
 - **Trusted colleagues:** for members under 18 we store who their Trusted colleagues are, and for adult Trusted colleagues the parent's approval (recorded as consent). The parent who gave consent can see the list (names only, never messages).
 - **Retention:** a message is deleted 30 days after both people delete it (or the conversation), or close their accounts. Reported messages are kept with the report for as long as the law requires (see [Data Retention](/legal/retention)).
+- **Photos and GIFs in messages:** a photo or GIF you upload in a chat is kept for 30 days, then the file is deleted and the chat shows "Photo expired" with its description. Chat uploads can't be reused on public pages. GIFs picked from the Cleed GIF set aren't deleted, because they are shared.
+- **Older messages:** after 90 days, messages are packed into compressed blocks, still encrypted with the same key. They stay readable in the chat but can no longer be edited, reacted to or replied to.
+- **Group chats:** a group stores its name, its members and their roles (owner, moderator, member), and, for a community group, the community it belongs to. Everyone in a group can read its messages from the time they joined. Groups never mix members under 18 and adults.
+
+## Reposts, AI marks, Build discovery and private communities
+
+- **Reposts and quote posts:** when you repost, your followers see it in Following, and the author is told. A quote post is a normal post that shows the original.
+- **"AI slop" marks:** we store who marked which post. Marks are never shown by name; the label appears only after 15 members mark a post. For authors under 18 the label is the gentler "Used AI, needs improvement".
+- **Build discovery:** when you list a build we store the tagline, description, links and logo you give, and who upvoted it. Upvote counts are public; who voted is not.
+- **Private communities:** posts in a private community are shown only to its members, and are left out of search, profiles and the public feeds. Invite links are stored as a one-way hash.
 
 ## Teens
 
@@ -66,5 +76,6 @@ We'll tell you before material changes and show what changed.
 
 ## Changelog
 
+- **1.2 (13 Dec 2026):** Added chat photo expiry, compressed old messages, group chats, reposts, AI marks, Build discovery and private communities.
 - **1.1 (13 Dec 2026):** Added Direct messages: what is stored, encryption, who can read messages, Trusted colleagues and retention.
 - **1.0 (13 Dec 2026):** First draft.

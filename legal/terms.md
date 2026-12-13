@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-version: 1.1
+version: 1.2
 effective: 2026-12-13
 summary: The rules for using Cleed, what you own, and what Cleed is responsible for.
 ---
@@ -51,6 +51,14 @@ The [Community Guidelines](/legal/guidelines) explain these rules in everyday te
 - Don't use messages for spam, harassment, Mature content, or to move someone under 18 to another app, ask for photos, ask them to keep secrets, arrange to meet, or offer gifts or money. Breaking these rules can lead to removal of the messages, strikes or a ban, and we report crimes against children to the authorities.
 - Messages are encrypted at rest but not end-to-end encrypted. Moderators read messages only when they are reported, and each access is logged.
 - Blocking someone stops all messages both ways.
+- Group chats: the owner and moderators of a group can add and remove members and rename it; only the owner chooses moderators. Community owners and moderators can start groups for their community. Groups never mix members under 18 and adults. Photos and GIFs uploaded in chats are deleted after 30 days.
+
+## Reposts, marks and listings
+
+- Reposting shares someone's post with your followers; quote posts must follow the same rules as any post.
+- "AI slop" marks are for posts that are mostly unedited AI output. Don't use them to pile on someone. A label shows only after 15 members mark a post, and for authors under 18 it reads "Used AI, needs improvement". Marks never remove or hide anything.
+- Build discovery listings must be your own builds. Don't ask for, trade or fake upvotes; votes from accounts under 7 days old aren't accepted, and listings that game the board are taken down.
+- Private communities are invite-only. Members must not share invite links publicly or repost private posts outside the community.
 
 ## Cleed's role
 
@@ -93,5 +101,6 @@ Questions and complaints go to the Grievance Officer; see [Grievance Redressal](
 
 ## Changelog
 
+- **1.2 (13 Dec 2026):** Added group chats, reposts, AI marks, Build discovery and private communities.
 - **1.1 (13 Dec 2026):** Added Direct messages.
 - **1.0 (13 Dec 2026):** First draft.

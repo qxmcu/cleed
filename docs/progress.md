@@ -68,6 +68,26 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in the add-ons PR (13 Dec 2026)
+All eleven items in `docs/last-minute-add-ons.md`, in one PR (migration `0011_addons.sql`):
+- **Global interests:** 44 topics in four groups, up to 20 per member; News briefs use the same list.
+- **"AI slop" marks:** post menu, one per member, undoable, accounts 7+ days old, label at 15 marks; "Used AI, needs improvement" with a be-kind tooltip for authors under 18.
+- **Reposts and quote posts** for posts, builds and news: reposts show in Following with "X reposted"; quotes embed the original; authors are notified.
+- **Private communities:** invite-only, hidden from the directory, search, profiles and main feeds; hashed invite links (7 days, 100 uses) from Mod tools; `/c/invite/<token>`.
+- **Photos and GIFs in comments and chats:** one photo (alt text required) or GIF per comment; a GIF button in every chat; the Cleed GIF set curated at Admin › GIFs; GIF uploads through `/api/upload?kind=gif` (≤ 200 KB, magic bytes). Teen chats take GIFs from the Cleed set only. All behind `UPLOADS_ENABLED`.
+- **Build discovery** at `/discover`: listings with tagline, description, repo and live links and a 256 px square logo; upvotes; Today, Week, Month, All time and New boards; anti-gaming limits.
+- **Group chats:** Messages › New group, community groups (open to members with a Join button on the community page, or private), owner and mod roles, invitations through Requests, up to 250 people, no mixing of under-18s and adults.
+- **Chat storage limits:** chat uploads expire after 30 days (file deleted from R2, "Photo expired" in the chat); messages older than 90 days are packed every 15 minutes into gzip-compressed, encrypted blocks of 100 that stay readable (new `dm-compact` job in `scheduled-jobs.yml`).
+- **Legal:** Privacy Notice, Terms, Retention and Teens updated to 1.2 (required version unchanged at 1.0).
+- **Tests:** `tests/api/addons.test.ts`, `addons-media.test.ts`, `groups.test.ts`, `chat-storage.test.ts`; Playwright flows in `tests/e2e/addons.test.ts`.
+
+## Decisions to review (add-ons PR, 13 Dec 2026)
+- The upload rule in CLAUDE.md says WebP, PNG and JPEG only; GIF is now also accepted, but only with `?kind=gif` (comments and chats).
+- Build discovery logos stay at the 200 KB upload cap rather than the 1 MB that was asked for; a 256 × 256 WebP is far smaller.
+- New members of a group see messages from when they joined, not the history before.
+- Archived (90+ day) messages are read-only: no edits, reactions, replies or "delete for me".
+- Uploaded photos in chats can't be reused publicly; uploading the same file on a public page makes it public and it is then kept.
+
 ## Done in Part E, direct messages (13 Dec 2026)
 - Private 1:1 messages at `/messages`, with a chat icon and unread badge next to the bell. Message requests come first: the receiver sees Accept / Decline / Block / Report and nothing more from the sender until they accept. Senders get 5 requests a day. First messages from accounts under 7 days old get an AI spam check.
 - Chat features: text, links with the safe unfurler, 6 reactions, reply-to, edit within 10 minutes, delete for me or for both, read receipts (Settings › Messages, both people must have them on), typing indicator, mute, optimistic sending with a Retry / Delete state, and a list that stays pinned to the bottom and keeps its place when the phone keyboard opens.
