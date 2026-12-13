@@ -48,7 +48,7 @@
 	<title>Shell · cleed. (dev)</title><meta name="robots" content="noindex" />
 </svelte:head>
 
-<AppShell user={signedOut ? null : user} path="/" csrfToken={data.csrfToken} bind:theme>
+<AppShell user={signedOut ? null : user} path="/" csrfToken={data.csrfToken} showRail bind:theme>
 	{#snippet banner()}
 		<Banner kind="terms" ondismiss={() => {}}>
 			<p>Terms updated. <a href="/legal/terms">See what changed</a>.</p>

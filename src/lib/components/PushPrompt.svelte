@@ -41,7 +41,7 @@
 		else if (res.reason === 'denied') step = 'denied';
 		else if (res.reason === 'error') {
 			step = 'error';
-			error = res.message ?? 'Something went wrong. Try again from Settings › Notifications.';
+			error = `${res.message ?? 'Something went wrong. Try again from Settings › Notifications.'} Code: ${res.code}`;
 		}
 	}
 </script>

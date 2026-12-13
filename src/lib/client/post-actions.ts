@@ -2,6 +2,7 @@
 // API, which enforces the rules; the UI only reflects the answer.
 import { goto } from '$app/navigation';
 import { api } from './api.ts';
+import { openModeration } from './moderation.svelte.ts';
 import { toast } from '#lib/components/toast.svelte.ts';
 import type { PostCardData } from '#lib/shared/view-types.ts';
 
@@ -49,6 +50,9 @@ export async function cardAction(action: string, post: PostCardData, hooks: Acti
 				return;
 			}
 		// falls through to copy when the browser has no share sheet
+		case 'moderate':
+			openModeration('post:' + post.id);
+			return;
 		case 'copy':
 			await navigator.clipboard?.writeText(link).catch(() => undefined);
 			toast('success', 'Link copied');

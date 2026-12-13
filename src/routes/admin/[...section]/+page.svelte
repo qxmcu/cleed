@@ -3,50 +3,18 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { enhance } from '$app/forms';
 	import Button from '#lib/components/Button.svelte';
-	import { FLAIRS } from '#lib/shared/catalog.ts';
-	import { REPORT_REASONS } from '#lib/shared/reports.ts';
+	import AdminNav from '#lib/components/mod/AdminNav.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	const nav = [
-		['', 'Dashboard'],
-		['queue', 'Queue'],
-		['users', 'Users'],
-		['communities', 'Communities'],
-		['news-sources', 'News sources'],
-		['grievances', 'Grievances and legal'],
-		['controls', 'Controls']
-	];
 	const sections: Record<string, string> = {
 		dashboard: 'Dashboard',
-		queue: 'Queue',
-		item: 'Queue item',
 		users: 'Users',
 		communities: 'Communities',
 		news: 'News sources',
 		grievances: 'Grievances and legal',
 		controls: 'Controls'
 	};
-	const queueTypes = ['held', 'report', 'ai', 'appeal', 'confirmation', 'legal'];
-	const severe = [
-		['csam', 'Child sexual abuse material'],
-		['credible_threat', 'Credible threat of violence'],
-		['doxxing', 'Doxxing'],
-		['malware', 'Malware'],
-		['non_consensual_intimate_images', 'Non-consensual intimate images'],
-		['impersonation', 'Impersonation']
-	];
-	const actions = [
-		['approve', 'Approve'],
-		['fix_flair', 'Fix flair'],
-		['mark_mature', 'Mark Mature'],
-		['nudge', 'Nudge'],
-		['remove', 'Remove'],
-		['strike', 'Issue next strike'],
-		['lock', 'Lock thread'],
-		['ban_a', 'Track A ban'],
-		['escalate', 'Escalate']
-	];
 	const settings = [
 		['viral_mode', 'Viral mode'],
 		['signup_paused', 'Pause sign-ups'],
@@ -65,7 +33,6 @@
 			timeStyle: 'short',
 			timeZone: 'UTC'
 		}).format(time);
-	const itemUrl = (id: string) => '/admin/items/' + encodeURIComponent(id);
 
 	function next(key: string, value: string) {
 		const params = new SvelteURLSearchParams(page.url.search);
@@ -104,11 +71,13 @@
 
 <section class="admin">
 	<h1>{sections[data.screen]}</h1>
-	<nav aria-label="Admin">
-		{#each nav as [path, title] (path)}
-			<a href={'/admin' + (path ? '/' + path : '')}>{title}</a>
-		{/each}
-	</nav>
+	<AdminNav
+		current={data.screen === 'dashboard'
+			? ''
+			: data.screen === 'news'
+				? 'news-sources'
+				: data.screen}
+	/>
 	{#if form?.message}<p role="status">{form.message}</p>{/if}
 
 	{#if data.screen === 'dashboard'}
@@ -137,134 +106,6 @@
 		</ul>
 		<h2>Queue</h2>
 		{#if data.data.queue}{@render records([data.data.queue as Record<string, number>])}{/if}
-	{:else if data.screen === 'queue'}
-		<form method="GET">
-			<label>
-				Type <select name="type">
-					<option value="">All</option>
-					{#each queueTypes as type (type)}<option
-							value={type}
-							selected={page.url.searchParams.get('type') === type}
-						>
-							{type}
-						</option>{/each}
-				</select>
-			</label>
-			<label>
-				Age <select name="age">
-					<option value="">All</option><option
-						value="day"
-						selected={page.url.searchParams.get('age') === 'day'}
-					>
-						Past 24 hours
-					</option>
-				</select>
-			</label>
-			<Button type="submit">Apply filters</Button>
-		</form>
-		{#if !data.data.items.length}<p>The queue is empty.</p>{/if}
-		<ul class="cards">
-			{#each data.data.items as item (item.kind + item.id)}
-				<li class:high={item.deadline !== null && item.deadline < Date.now()}>
-					<a href={item.kind === 'legal' ? '/admin/grievances#' + item.id : itemUrl(item.target)}>
-						{item.kind} · {item.target}
-					</a>
-					<time datetime={new Date(item.created_at).toISOString()}>{date(item.created_at)}</time>
-					{#if item.deadline && item.deadline < Date.now()}<strong>Overdue</strong>{/if}
-				</li>
-			{/each}
-		</ul>
-		{#if data.data.cursor}<a href={next('cursor', data.data.cursor)}>Next page</a>{/if}
-	{:else if data.screen === 'item'}
-		{@const item = data.data}
-		<a href="/admin/queue">Back to queue</a>
-		{#if item.kind === 'content'}
-			<h2>{item.content.title ?? item.target}</h2>
-			<p>{item.content.status}</p>
-			<p class="body">{item.content.body}</p>
-			<h2>Actions</h2>
-			<form method="POST" use:enhance>
-				<input type="hidden" name="_csrf" value={page.data.csrfToken} />
-				<input type="hidden" name="form" value="moderate" />
-				<input type="hidden" name="target" value={item.target} />
-				<label>
-					Action <select name="action" required>
-						{#each actions.filter(([key]) => item.target.startsWith('post:') || !['fix_flair', 'mark_mature', 'lock'].includes(key ?? '')) as [key, title] (key)}
-							<option value={key}>{title}</option>
-						{/each}
-					</select>
-				</label>
-				<label>
-					Rule <select name="rule">
-						<option value="">Select a rule</option>
-						{#each REPORT_REASONS.filter(({ id }) => !severe.some(([key]) => key === id)) as rule (rule.id)}
-							<option value={rule.id}>{rule.label}</option>
-						{/each}
-						{#each severe as [key, title] (key)}<option value={key}>{title}</option>{/each}
-					</select>
-				</label>
-				<label>
-					Flair <select name="flair">
-						<option value="">Select a flair</option>
-						{#each FLAIRS as flair (flair.id)}<option value={flair.id}>{flair.label}</option>{/each}
-					</select>
-				</label>
-				<label class="check">
-					<input type="checkbox" name="remove" /> Remove content with strike
-				</label>
-				<label>
-					Evidence summary <textarea name="evidenceSummary" rows="2" maxlength="1000"></textarea>
-				</label>
-				{@render reason()}
-				<Button type="submit" variant="primary">Apply action</Button>
-				<Button type="submit" name="action" value="emergency_hide">Emergency hide</Button>
-			</form>
-			<h2>AI labels</h2>
-			{#each item.labels ?? [] as label (label.id)}
-				<p>
-					{label.labels.join(', ')} · {label.confidence ?? 'Needs review'} · {label.reason ?? ''}
-				</p>
-			{:else}<p>No labels.</p>{/each}
-			<h2>Reports</h2>
-			{@render records(item.reports)}
-			<h2>Edit history</h2>
-			{@render records(item.revisions)}
-			{#if item.author}
-				<h2>Author</h2>
-				{@render records([item.author.user])}
-				<h3>Strikes</h3>
-				{@render records(item.author.strikes)}
-				<h3>Past actions</h3>
-				{@render records(item.author.actions)}
-			{/if}
-		{:else if item.kind === 'case'}
-			{@const details = item.decision as Record<string, string | number | null>}
-			{@render records([details])}
-			{#if details.confirm_by && !details.confirmed_at && !details.lifted_at}
-				<form method="POST" use:enhance>
-					<input type="hidden" name="_csrf" value={page.data.csrfToken} />
-					<input type="hidden" name="form" value="confirm" />
-					<input type="hidden" name="id" value={details.id} />
-					{@render reason()}<Button variant="primary" type="submit">Confirm Track A ban</Button>
-				</form>
-			{/if}
-			{#if details.appeal_status === 'open'}
-				<form method="POST" use:enhance>
-					<input type="hidden" name="_csrf" value={page.data.csrfToken} />
-					<input type="hidden" name="form" value="resolve" />
-					<input type="hidden" name="decision" value={details.id} />
-					<label>
-						Outcome <select name="outcome">
-							<option value="upheld">Uphold</option><option value="overturned">Overturn</option>
-						</select>
-					</label>
-					{@render reason()}<Button variant="primary" type="submit">Resolve appeal</Button>
-				</form>
-			{/if}
-		{:else}
-			<h2>{item.target}</h2>
-			{@render records(item.reports)}
-		{/if}
 	{:else if data.screen === 'users'}
 		<form method="GET" action="/admin/users">
 			<label>Handle <input name="q" value={data.data.query} /></label>
@@ -474,13 +315,6 @@
 		width: 100%;
 	}
 
-	nav {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-
-	nav a,
 	summary {
 		display: flex;
 		align-items: center;
@@ -543,11 +377,6 @@
 	dt,
 	.muted {
 		color: var(--muted);
-	}
-
-	.body {
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
 	}
 
 	.high {

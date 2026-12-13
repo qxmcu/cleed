@@ -5,6 +5,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
+	import FeedRail from '#lib/components/shell/FeedRail.svelte';
 	import type { LayoutProps } from './$types';
 
 	// Marks the page as interactive once Svelte has hydrated (used by the Playwright flows).
@@ -15,6 +16,10 @@
 	let { children, data }: LayoutProps = $props();
 	let theme = $state(untrack(() => data.theme));
 	// The dev component gallery renders without the shell so it can use the full width.
+	// The right rail shows only on feed pages for members (home, a community feed, News).
+	const RAIL_ROUTES = ['/', '/c/[slug]', '/news'];
+	const showRail = $derived(!!data.user && RAIL_ROUTES.includes(page.route.id ?? ''));
+	const wide = $derived(page.route.id?.startsWith('/admin') ?? false);
 	const bare = $derived(
 		(page.route.id?.startsWith('/dev/') && !page.route.id.startsWith('/dev/error')) ?? false
 	);
@@ -32,11 +37,16 @@
 		path={page.url.pathname}
 		csrfToken={data.csrfToken}
 		bind:theme
+		{showRail}
+		{wide}
+		rail={showRail ? railCards : undefined}
 		banner={data.cooloffUntil || data.viral || data.announcement ? banner : undefined}
 	>
 		{@render children()}
 	</AppShell>
 {/if}
+
+{#snippet railCards()}<FeedRail />{/snippet}
 
 {#snippet banner()}
 	{#if data.cooloffUntil}

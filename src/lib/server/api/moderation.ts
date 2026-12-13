@@ -17,6 +17,7 @@ import {
 import {
 	appealView,
 	confirmTrackA,
+	liftTrackA,
 	moderate,
 	requireAdmin,
 	resolveAppeal,
@@ -25,6 +26,16 @@ import {
 import { publicModlog, queue, queueItem, userDetail } from '../moderation/queries.ts';
 import { communityAction, communityQueue, communityScope } from '../moderation/community.ts';
 import { suggest } from '../moderation/review.ts';
+import {
+	communityItem,
+	TRIAGE_FILTERS,
+	triageItem,
+	triageQueue,
+	type TriageFilter
+} from '../moderation/triage.ts';
+import { ApiError } from '../errors.ts';
+
+const BULK_MAX = 10;
 
 export function moderationRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -86,6 +97,62 @@ export function moderationRoutes() {
 	r.post('/communities/:slug/mod/actions', async (c) => {
 		const scope = await communityScope(c.get('db'), c.req.param('slug'), c.get('me'));
 		return c.json(await communityAction(c.env, scope, await jsonBody(c.req.raw)), 201);
+	});
+
+	// Triage: the grouped queue, one item's full context, and bulk decisions for spam waves.
+	r.get('/admin/triage', async (c) => {
+		const filter = (c.req.query('filter') ?? 'all') as TriageFilter;
+		if (!TRIAGE_FILTERS.includes(filter)) throw errors.badRequest();
+		return c.json(await triageQueue(c.get('db'), filter, c.req.query('cursor') ?? null));
+	});
+	r.get('/admin/triage/item', async (c) =>
+		c.json(await triageItem(c.get('db'), requireAdmin(c.get('me')), c.req.query('key') ?? ''))
+	);
+	r.post('/admin/actions/bulk', async (c) => {
+		const actor = requireAdmin(c.get('me'));
+		const body = await jsonBody(c.req.raw);
+		const targets = Array.isArray(body.targets) ? body.targets : [];
+		if (
+			!targets.length ||
+			targets.length > BULK_MAX ||
+			!targets.every((t) => typeof t === 'string')
+		)
+			throw errors.badRequest(`Pick between 1 and ${BULK_MAX} items.`);
+		if (!['approve', 'hold', 'remove'].includes(String(body.action))) throw errors.badRequest();
+		const results: { target: string; ok: boolean; message?: string }[] = [];
+		for (const target of targets as string[]) {
+			try {
+				await moderate(c.env, actor, { ...body, target }, (p) => c.executionCtx.waitUntil(p));
+				results.push({ target, ok: true });
+			} catch (problem) {
+				if (!(problem instanceof ApiError)) throw problem;
+				results.push({ target, ok: false, message: problem.message });
+			}
+		}
+		return c.json({ results }, 201);
+	});
+	r.post('/admin/lift/:id', async (c) =>
+		c.json(
+			await liftTrackA(
+				c.env,
+				requireAdmin(c.get('me')),
+				c.req.param('id'),
+				(await jsonBody(c.req.raw)).reason,
+				(p) => c.executionCtx.waitUntil(p)
+			)
+		)
+	);
+	// The ⋯ menu's Moderate sheet on posts, comments and profiles: admins get the full decision
+	// context; community mods get the community view for content in their community.
+	r.get('/mod/item', async (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const key = c.req.query('key') ?? '';
+		c.header('cache-control', 'private, no-store');
+		if (me.role === 'admin' && me.status === 'active')
+			return c.json(await triageItem(c.get('db'), me, key));
+		if (me.status !== 'active') throw errors.forbidden();
+		return c.json(await communityItem(c.get('db'), me, key));
 	});
 
 	r.get('/admin/metrics', async (c) => c.json(await dashboard(c.env, c.get('db'))));

@@ -37,6 +37,7 @@
 	import { toast } from '../toast.svelte.ts';
 	import { api } from '#lib/client/api.ts';
 	import { sendReport } from '#lib/client/post-actions.ts';
+	import { canModerate, openModeration } from '#lib/client/moderation.svelte.ts';
 	import { FLAIRS } from '#lib/shared/catalog.ts';
 	import { REPORT_REASONS } from '#lib/shared/reports.ts';
 	import type { loadPostRoute } from '#lib/server/post-route.ts';
@@ -117,7 +118,10 @@
 						{ id: 'block', label: 'Block user' },
 						{ id: 'report', label: 'Report', danger: true, separatorBefore: true }
 					]
-				: [])
+				: []),
+		...(data.signedIn && canModerate(post.community?.slug)
+			? [{ id: 'moderate', label: 'Moderate', separatorBefore: true }]
+			: [])
 	]);
 
 	async function acceptFlair(label: string) {
@@ -205,6 +209,9 @@
 				reportTarget = { kind: 'post', id: post.id };
 				reportOpen = true;
 				return;
+			case 'moderate':
+				openModeration('post:' + post.id);
+				return;
 		}
 	}
 
@@ -239,6 +246,9 @@
 			case 'report':
 				reportTarget = { kind: 'comment', id: c.id };
 				reportOpen = true;
+				return;
+			case 'moderate':
+				openModeration('comment:' + c.id);
 				return;
 			case 'hide-user': {
 				if (!c.author) return;
@@ -631,6 +641,7 @@
 					canDownvote={data.canDownvote}
 					topAnswerId={post.topAnswerId}
 					viewerIsOp={post.isOwn}
+					community={post.community?.slug ?? null}
 					{editing}
 					onvote={commentVote}
 					onaction={commentAction}

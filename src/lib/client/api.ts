@@ -8,7 +8,14 @@ export type ApiResult<T> =
 
 export async function api<T = Record<string, unknown>>(
 	path: string,
-	opts: { method?: string; body?: unknown; raw?: BodyInit; headers?: Record<string, string> } = {}
+	opts: {
+		method?: string;
+		body?: unknown;
+		raw?: BodyInit;
+		headers?: Record<string, string>;
+		/** Lets the request finish after the page closes (pending moderation actions). */
+		keepalive?: boolean;
+	} = {}
 ): Promise<ApiResult<T>> {
 	const method = opts.method ?? (opts.body !== undefined || opts.raw ? 'POST' : 'GET');
 	const headers: Record<string, string> = { accept: 'application/json', ...opts.headers };
@@ -20,7 +27,13 @@ export async function api<T = Record<string, unknown>>(
 	}
 	let res: Response;
 	try {
-		res = await fetch(`/api${path}`, { method, headers, body, credentials: 'same-origin' });
+		res = await fetch(`/api${path}`, {
+			method,
+			headers,
+			body,
+			credentials: 'same-origin',
+			keepalive: opts.keepalive
+		});
 	} catch {
 		return {
 			ok: false,

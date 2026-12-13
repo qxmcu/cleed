@@ -67,6 +67,27 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in the fixes pass after Phase 4 (13 Dec 2026)
+- **Moderation queue redesign** (`/admin/queue`): one screen per decision with the content, reports grouped by reason with counts and notes, private AI labels, the member's strikes and history, and a Track A countdown, all on one panel.
+  - Filters: All, Reports, AI flagged, Held, Appeals, Track A awaiting (with a countdown), Legal. Reports from teens and urgent reasons (self-harm, doxxing, malware, sexual content, harassment) sort first (`reports.priority`, migration `0006_triage.sql`).
+  - One tap each: Approve, Hold, Warn, Strike (next Track B step shown). Remove and Track A ban ask once in a confirm sheet. Rule, track and member message are pre-filled from the report reason and AI label and stay editable under "Edit details".
+  - Every action except a ban waits 10 seconds with Undo before it is sent (flushed with `keepalive` if the page closes); the next item opens straight after.
+  - Bulk select (10 per request) for spam waves: Approve, Hold, Remove. Desktop shortcuts: A, H, R, S, J/K, X.
+  - The same panel opens in a sheet from the ⋯ menu ("Moderate") on any post, comment or profile for admins and that community's mods.
+  - Taps for "handle a report": before, about 7 plus typing a reason (queue → item → action → rule → reason → Apply → back); after, 2 (Track A ban → Ban now) or 1 (Approve), measured in `tests/e2e/triage.test.ts`.
+- **Track A and member reports**: decisions now accept profile targets (`user:<id>`), so a reported member can be warned, struck or Track A banned. Content-only actions are refused on profiles. A second moderator confirms from the Track A filter or lifts the ban at once (`POST /api/admin/lift/:id`).
+- **Moderation notifications**: admins (and a community's mods for its reports) get a grouped "New report to review" bell plus push and Telegram per their settings (new event `mod_report`, moderators only in Settings). Members get a bell plus push for every warning, strike, hold, removal, ban and appeal outcome, banned members included; ban and suspension emails still go to the outbox.
+- **Push errors**: every failure now shows a short code (for example `PUSH-SUB-ABORT`, `PUSH-SAVE-503`, `PUSH-SEND-403`). The server answers `503 push_not_configured` when `VAPID_PRIVATE_KEY` is missing (previously a 500), logs `push_failed` with the push host and status for `wrangler tail`, deletes subscriptions the push service rejects, and the browser resubscribes once when the VAPID key changed. CI creates `VAPID_PRIVATE_KEY` once if it is missing (never rotated or printed).
+- **Search** (`/search`): Top, Posts, Builds and People tabs over the FTS5 tables, keyset pages of 25, suggestions, recent searches kept on the device, empty and error states, `noindex`. Hidden, removed, unlisted, community-hidden and (unless allowed) Mature items are left out.
+- **Right rail** on Home, community and News pages for signed-in members only: three cards per visit from a feature tip, Ship Friday status, trending posts, latest news and suggested people (none for teens). Shared parts are cached 10 minutes in the Cache API. Hidden on phones; below the feed on tablets.
+- Checks: `pnpm check` 0 errors, `pnpm lint` clean, Vitest 318 passed, Playwright 163 passed at 360/768/1440.
+
+## Decisions and copy to review (fixes pass, 13 Dec 2026)
+- "Warn" records a nudge (no strike, not appealable); "Strike" applies the next Track B step.
+- The undo window is 10 seconds (the spec's toast table says 8 s for undo toasts); bans have a confirm sheet but no undo.
+- New copy without a spec source: the rail's feature tips, "New report to review" / "N new reports to review", "A moderator made a decision on your account", the push error messages and codes, the search empty state ("No results for ‘x’" / "Check spelling or try a broader word.").
+- Urgent report reasons that raise priority: self-harm, doxxing, malware, sexual content, harassment.
+
 ## Done in Phase 4 (13 Dec 2026)
 - **AI review**: a `ModerationProvider` interface with Workers AI adapters for Llama Guard 3 8B and the rubric model (`@cf/meta/llama-3.1-8b-instruct-fast`), deterministic local fixtures, schema validation (invalid output goes to human review), a daily Neuron budget reserved in D1 before each call, and a retry backlog. Groq fallback exists but is off (`GROQ_MODERATION_ENABLED=false`). Hostname blocklist; Google Safe Browsing when `SAFE_BROWSING_KEY` is set.
 - **Labels and suggestions**: private labels for authors and moderators, a flair suggestion the author decides on, the comment tone nudge and the editor's Mature suggestion. Spam can be held. Automatic hiding is limited to malware, CSAM and doxxing; account sanctions are human only.
@@ -121,6 +142,7 @@ Updated by the AI coding agent at the end of every task.
 - Tests use the stub server; no localhost OAuth apps.
 
 ## In progress
+- Push on Android Chrome: the likely cause was a missing `VAPID_PRIVATE_KEY` in production (the subscribe route failed with a 500). CI now creates it; real delivery on a phone still needs a check, and `wrangler tail` needs a Cloudflare API token, which the build session does not have.
 - Phase 4 production checks still open:
   - Cloudflare Access (Zero Trust) application on `/admin` and `/admin/*`.
   - Optional secrets: `SAFE_BROWSING_KEY`, `MODERATION_DISCORD_WEBHOOK` (then check one queue alert arrives), `CF_ANALYTICS_TOKEN` (Account Analytics Read), `CF_ACCOUNT_ID`, `CF_D1_DATABASE_ID`; a Cloudflare usage alert.

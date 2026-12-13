@@ -13,6 +13,7 @@
 	import Menu, { type MenuItem } from '../Menu.svelte';
 	import Markdown from '../Markdown.svelte';
 	import type { CommentView } from '#lib/server/content/comments.ts';
+	import { canModerate } from '#lib/client/moderation.svelte.ts';
 
 	type Props = {
 		comment: CommentView;
@@ -27,6 +28,8 @@
 		onaction: (c: CommentView, action: string) => void;
 		onposted: () => void;
 		editing: string | null;
+		/** The post's community slug, so its mods get Moderate in the menu. */
+		community?: string | null;
 	};
 	let props: Props = $props();
 	const c = $derived(props.comment);
@@ -48,7 +51,10 @@
 							: []),
 						{ id: 'report', label: 'Report', danger: true, separatorBefore: true }
 					]
-				: [])
+				: []),
+		...(props.signedIn && canModerate(props.community)
+			? [{ id: 'moderate', label: 'Moderate', separatorBefore: true }]
+			: [])
 	]);
 </script>
 

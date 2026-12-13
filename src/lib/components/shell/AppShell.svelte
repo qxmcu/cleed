@@ -18,6 +18,7 @@
 	import Toaster from '../Toaster.svelte';
 	import OfflineBar from '../OfflineBar.svelte';
 	import OldBrowserBanner from '../OldBrowserBanner.svelte';
+	import ModSheet from '../mod/ModSheet.svelte';
 
 	type Props = {
 		user: ShellUser | null;
@@ -28,6 +29,10 @@
 		rail?: Snippet;
 		children: Snippet;
 		hideBottomBar?: boolean;
+		/** Feed pages only (home, community feed, news): the right rail of rotating cards. */
+		showRail?: boolean;
+		/** Admin pages: the centre column takes the full width (spec: admin tables full width). */
+		wide?: boolean;
 	};
 	let {
 		user,
@@ -37,7 +42,9 @@
 		banner,
 		rail,
 		children,
-		hideBottomBar = false
+		hideBottomBar = false,
+		showRail = false,
+		wide = false
 	}: Props = $props();
 	// Signed out (landing, sign-in, public pages): no app navigation until the visitor signs in.
 	const bare = $derived(!user);
@@ -48,20 +55,21 @@
 <TopBar {user} {path} {csrfToken} bind:theme />
 <OfflineBar />
 
-<div class="body" class:signed-out={!user} class:bare>
+<div class="body" class:signed-out={!user} class:bare class:no-rail={!showRail} class:wide>
 	{#if !bare}<div class="nav-col"><LeftNav {user} {path} /></div>{/if}
 	<main id="main" tabindex="-1">
 		{#if banner}<div class="banner-slot">{@render banner()}</div>{/if}
 		{@render children()}
 	</main>
-	{#if !bare}
+	{#if !bare && showRail}
 		<div class="rail-col"><RightRail signedIn={!!user} {path} children={rail} /></div>
 	{/if}
 </div>
 
-<div class="footer-wrap" class:always={!user} class:bare><Footer /></div>
+<div class="footer-wrap" class:always={!user || !showRail} class:bare><Footer /></div>
 {#if !bare}<BottomBar {user} {path} hidden={hideBottomBar} />{/if}
 <Toaster />
+{#if user && (user.isAdmin || user.modOf.length)}<ModSheet />{/if}
 
 <style>
 	.skip {
@@ -139,6 +147,16 @@
 			display: block;
 		}
 
+		/* Tablet: the rail's cards sit below the feed. */
+		.rail-col {
+			display: block;
+			grid-column: 2;
+		}
+
+		.body.wide main {
+			max-width: none;
+		}
+
 		.footer-wrap {
 			display: none;
 			padding-bottom: 0;
@@ -161,7 +179,17 @@
 		}
 
 		.rail-col {
-			display: block;
+			grid-column: 3;
+			grid-row: 1;
+		}
+
+		.body.no-rail {
+			grid-template-columns: var(--nav-width) minmax(0, 640px);
+		}
+
+		.body.wide {
+			grid-template-columns: var(--nav-width) minmax(0, 1fr);
+			max-width: none;
 		}
 	}
 </style>

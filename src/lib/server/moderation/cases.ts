@@ -9,7 +9,7 @@ import { keyedHash } from '../keys.ts';
 import { notify } from '../notify/notify.ts';
 import { DAY, nextStrike, SEVERE_RULES, STRIKE_WINDOW } from './policy.ts';
 import { recordBanFlag } from './metrics.ts';
-import { contentTarget } from './review.ts';
+import { contentTarget, decisionTarget } from './review.ts';
 
 const BAN_ACTIONS = ['ban_a', 'ban_b'];
 const APPEALABLE = [
@@ -21,8 +21,11 @@ const APPEALABLE = [
 	'ai_label',
 	...BAN_ACTIONS
 ];
+/** Decisions the member can open at /appeal/:id. A nudge is shown there but can't be appealed. */
+const CASE_ACTIONS = [...APPEALABLE, 'nudge'];
 const ACTIONS = [
 	'approve',
+	'hold',
 	'fix_flair',
 	'mark_mature',
 	'nudge',
@@ -42,6 +45,7 @@ export const MEMBER_DECISIONS: Record<string, string> = {
 	fix_flair: 'A moderator updated the flair on your post.',
 	mark_mature: 'A moderator marked your post Mature.',
 	nudge: 'A moderator sent you a note.',
+	hold: 'Your post was moved to review. A human will check it within 24 h.',
 	remove: 'A moderator removed your content. You can appeal this decision.',
 	emergency_hide: 'A moderator removed your content. You can appeal this decision.',
 	warn: 'A moderator issued a warning. You can appeal this decision.',
@@ -151,7 +155,7 @@ export async function moderate(
 	requireAdmin(actor);
 	const requested = typeof input.action === 'string' ? input.action : '';
 	if (!ACTIONS.includes(requested) || typeof input.target !== 'string') throw errors.badRequest();
-	const target = contentTarget(input.target);
+	const target = decisionTarget(input.target);
 	if (!target) throw errors.badRequest();
 	const reason = reasonText(input.reason);
 	const rule =
@@ -161,11 +165,23 @@ export async function moderate(
 		target.type === 'post'
 			? `SELECT p.author_id, u.role, p.created_at, p.status, p.held_reason, p.moderation_version, p.community_id
 			   FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ?`
-			: `SELECT c.author_id, u.role, c.created_at, c.status, NULL AS held_reason, c.moderation_version, p.community_id
-			   FROM comments c JOIN posts p ON p.id = c.post_id JOIN users u ON u.id = c.author_id WHERE c.id = ?`,
+			: target.type === 'comment'
+				? `SELECT c.author_id, u.role, c.created_at, c.status, NULL AS held_reason, c.moderation_version, p.community_id
+			   FROM comments c JOIN posts p ON p.id = c.post_id JOIN users u ON u.id = c.author_id WHERE c.id = ?`
+				: `SELECT id AS author_id, role, created_at, status, NULL AS held_reason, moderation_version, NULL AS community_id
+			   FROM users WHERE id = ?`,
 		target.id
 	);
 	if (!row || row.status === 'deleted') throw errors.notFound();
+	const profile = target.type === 'user';
+	// A profile has no content to hide, hold or relabel; those actions need a post or comment.
+	if (
+		profile &&
+		['hold', 'remove', 'emergency_hide', 'fix_flair', 'mark_mature', 'lock'].includes(requested)
+	)
+		throw errors.badRequest('That action needs a post or comment.');
+	if (requested === 'hold' && row.status !== 'live')
+		throw new ApiError(409, 'moderation_conflict', 'This item changed. Reload and try again.');
 	const strike = requested === 'strike';
 	const trackA = requested === 'ban_a';
 	if (trackA && !SEVERE_RULES.some((value) => value === rule)) {
@@ -183,12 +199,12 @@ export async function moderate(
 	const banEnd = trackA ? now + DAY : null;
 	const holdEdit = target.type === 'post' ? ', held_reason = NULL' : '';
 	const remove =
-		ban ||
+		(ban && !profile) ||
 		requested === 'remove' ||
 		requested === 'emergency_hide' ||
-		(strike && input.remove === true);
+		(strike && input.remove === true && !profile);
 	const evidence =
-		APPEALABLE.includes(action) &&
+		CASE_ACTIONS.includes(action) &&
 		typeof input.evidenceSummary === 'string' &&
 		input.evidenceSummary.trim()
 			? reasonText(input.evidenceSummary)
@@ -248,6 +264,7 @@ export async function moderate(
 	if (remove) effect = ", status = 'removed'" + holdEdit;
 	if (action === 'approve' && ['held', 'removed'].includes(row.status))
 		effect = ", status = 'live'" + holdEdit;
+	if (action === 'hold') effect = ", status = 'held'";
 	if (action === 'mark_mature') effect = ', is_mature = 1';
 	if (action === 'lock') effect = ', is_locked = 1';
 	if (action === 'fix_flair') {
@@ -263,7 +280,7 @@ export async function moderate(
 			id
 		)
 	);
-	if (APPEALABLE.includes(action)) {
+	if (CASE_ACTIONS.includes(action)) {
 		statements.push(
 			q(
 				`INSERT INTO moderation_cases (id, user_id, evidence_summary, previous_content_status, previous_held_reason, confirm_by)
@@ -404,23 +421,21 @@ export async function moderate(
 
 async function notifyDecision(env: Env, user: string, id: string, target: string, action: string) {
 	const text = MEMBER_DECISIONS[action]!;
-	const url = '/appeal/' + id;
-	if (BAN_ACTIONS.includes(action)) {
-		await decisionEmail(env, user, id, text);
-		return;
-	}
+	// Bell and push for every decision (bans included: the bell shows once the ban lifts and the
+	// push reaches the member's devices); bans and suspensions also send an email (spec).
 	await notify(env, {
 		userId: user,
 		type: 'mod_action',
 		target,
 		text,
-		url: APPEALABLE.includes(action)
-			? url
+		url: CASE_ACTIONS.includes(action)
+			? '/appeal/' + id
 			: target.startsWith('post:')
 				? '/p/' + target.slice(5)
 				: '/notifications'
 	});
-	if (action === 'suspend_7d') await decisionEmail(env, user, id, text);
+	if (BAN_ACTIONS.includes(action) || action === 'suspend_7d')
+		await decisionEmail(env, user, id, text);
 }
 
 async function labelDecision(db: Db, user: string, id: string) {
@@ -467,10 +482,11 @@ export async function appealView(db: Db, userId: string, decision: string) {
 			status: null,
 			createdAt: label.created_at,
 			lifted: false,
-			confirmed: false
+			confirmed: false,
+			appealable: true
 		};
 	}
-	if (row.user_id !== userId || !APPEALABLE.includes(row.action)) throw errors.notFound();
+	if (row.user_id !== userId || !CASE_ACTIONS.includes(row.action)) throw errors.notFound();
 	const appeal = await db.first<{ status: string }>(
 		'SELECT status FROM appeals WHERE action_id = ?',
 		row.id
@@ -484,7 +500,8 @@ export async function appealView(db: Db, userId: string, decision: string) {
 		status: appeal?.status ?? null,
 		createdAt: row.created_at,
 		lifted: row.lifted_at !== null,
-		confirmed: row.confirmed_at !== null
+		confirmed: row.confirmed_at !== null,
+		appealable: APPEALABLE.includes(row.action)
 	};
 }
 
@@ -496,7 +513,8 @@ export async function submitAppeal(
 	now = Date.now()
 ) {
 	const db = new Db(env.DB);
-	await appealView(db, user, decision);
+	if (!(await appealView(db, user, decision)).appealable)
+		throw errors.badRequest('This note can’t be appealed.');
 	const text = reasonText(input.text);
 	let link: string | null = null;
 	if (input.link) {
@@ -626,6 +644,47 @@ export async function confirmTrackA(
 	]);
 	if (!written?.meta.changes)
 		throw new ApiError(409, 'confirmation_closed', 'The confirmation window has closed.');
+	return { ok: true };
+}
+
+/** A moderator decides not to confirm a Track A ban: it lifts now instead of at the deadline. */
+export async function liftTrackA(
+	env: Env,
+	actor: SessionUser,
+	id: string,
+	reason: unknown,
+	waitUntil: (job: Promise<unknown>) => void,
+	now = Date.now()
+) {
+	requireAdmin(actor);
+	const decision = await caseById(new Db(env.DB), id);
+	if (!decision || decision.action !== 'ban_a') throw errors.notFound();
+	const note = reasonText(reason);
+	const auditId = ulid(now);
+	const [written] = await env.DB.batch([
+		env.DB.prepare(
+			`INSERT INTO moderation_actions (id, actor_id, target, action, rule, reason, created_at)
+			 SELECT ?, ?, ?, 'lift_ban_a', ?, ?, ? WHERE EXISTS (
+				SELECT 1 FROM moderation_cases WHERE id = ? AND confirmed_at IS NULL AND lifted_at IS NULL
+			 )`
+		).bind(auditId, actor.id, decision.target, decision.rule, note, now, id),
+		env.DB.prepare(
+			'UPDATE moderation_cases SET lifted_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM moderation_actions WHERE id = ?)'
+		).bind(now, id, auditId),
+		...unban(env, decision, now)
+	]);
+	if (!written?.meta.changes)
+		throw new ApiError(409, 'confirmation_closed', 'This ban was already confirmed or lifted.');
+	waitUntil(recordBanFlag(env, decision.user_id, null));
+	waitUntil(
+		notify(env, {
+			userId: decision.user_id,
+			type: 'mod_action',
+			target: decision.target,
+			text: 'Your ban has been lifted.',
+			url: '/appeal/' + id
+		})
+	);
 	return { ok: true };
 }
 

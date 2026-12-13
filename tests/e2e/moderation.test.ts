@@ -87,20 +87,25 @@ test('flow 8: report, logged human removal, appeal and independent restoration',
 		});
 		expect(reported.status()).toBe(201);
 		await signIn(page.context(), admin);
-		await page.goto('/admin/queue?type=report');
-		await page.getByRole('link', { name: 'report · post:' + post }).click();
-		await page.getByRole('combobox', { name: 'Action', exact: true }).selectOption('remove');
-		await page.getByRole('combobox', { name: 'Rule', exact: true }).selectOption('spam');
+		// The queue opens the reported post with the report, its reason and the suggested rule.
+		await page.goto('/admin/queue?filter=reports&item=' + encodeURIComponent('post:' + post));
+		await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+		await expect(page.getByText('Spam or scam ×1').first()).toBeVisible();
 		await page
-			.getByRole('textbox', { name: 'Reason', exact: true })
-			.fill('Moderator reviewed the report');
-		await page.getByRole('button', { name: 'Apply action' }).click();
-		await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
+			.getByRole('button', { name: /^Remove/ })
+			.first()
+			.click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Remove post' }).click();
+		// The removal is sent once the 10-second undo window closes.
+		const removalId = async () => {
+			const res = await page.request.get('/api/admin/users/' + author.id);
+			const body = (await res.json()) as { actions?: { id: string; action: string }[] };
+			return body.actions?.find((entry) => entry.action === 'remove')?.id ?? null;
+		};
+		await expect.poll(removalId, { timeout: 20_000 }).not.toBeNull();
 		const log = await page.request.get('/api/modlog?action=remove');
 		expect(JSON.stringify(await log.json())).not.toContain(author.handle);
-		const actions = await page.request.get('/api/admin/users/' + author.id);
-		const written = (await actions.json()) as { actions: { id: string; action: string }[] };
-		const id = written.actions.find((entry) => entry.action === 'remove')!.id;
+		const id = (await removalId())!;
 
 		const member = await open(author);
 		const appealPage = await member.context.newPage();

@@ -48,7 +48,12 @@
 
 	async function testPush() {
 		const res = await api('/push/test', { body: {} });
-		toast(res.ok ? 'success' : 'error', res.ok ? 'Test notification sent' : res.message);
+		toast(
+			res.ok ? 'success' : 'error',
+			res.ok
+				? 'Test notification sent'
+				: `${res.message} (Code ${res.status ? 'PUSH-SEND-' + res.status : 'PUSH-NET'})`
+		);
 	}
 </script>
 

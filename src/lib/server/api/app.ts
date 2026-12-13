@@ -20,6 +20,7 @@ import { appealRouteAllowed } from '../moderation/policy.ts';
 import { requireAdmin } from '../moderation/cases.ts';
 import { moderationRoutes } from './moderation.ts';
 import { profileRoutes } from './profile.ts';
+import { searchRoutes } from './search.ts';
 
 export type ApiEnv = {
 	Bindings: Env;
@@ -73,6 +74,7 @@ export function createApi() {
 	api.route('/', buildRoutes());
 	api.route('/', profileRoutes());
 	api.route('/', moderationRoutes());
+	api.route('/', searchRoutes());
 
 	api.notFound(() => toErrorResponse(errors.notFound(), ulid()));
 	api.onError((err) => toErrorResponse(err, ulid()));

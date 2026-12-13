@@ -1,5 +1,5 @@
 import { env, waitUntil } from 'cloudflare:workers';
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { Db } from '#lib/server/db.ts';
 import { ApiError } from '#lib/server/errors.ts';
 import {
@@ -18,14 +18,14 @@ import {
 	requireAdmin,
 	resolveAppeal
 } from '#lib/server/moderation/cases.ts';
-import { queue, queueItem, userDetail } from '#lib/server/moderation/queries.ts';
+import { userDetail } from '#lib/server/moderation/queries.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 type RecordRow = Record<string, string | number | null>;
 
 export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) => {
 	setHeaders({ 'cache-control': 'private, no-store' });
-	const admin = requireAdmin(locals.me);
+	requireAdmin(locals.me);
 	const db = new Db(env.DB, env.APP_ENV === 'development');
 	const [section, id, ...rest] = (params.section ?? '').split('/');
 	if (rest.length) error(404, { code: 'not_found', message: 'This page wandered off.' });
@@ -33,11 +33,11 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) 
 		switch (section) {
 			case '':
 				return { screen: 'dashboard' as const, data: await dashboard(env, db) };
-			case 'queue':
-				return { screen: 'queue' as const, data: await queue(db, url.searchParams) };
 			case 'items':
+				// The queue item view now lives inside the triage queue.
 				if (!id) error(404, { code: 'not_found', message: 'This page wandered off.' });
-				return { screen: 'item' as const, data: await queueItem(db, admin, id) };
+				redirect(303, '/admin/queue?item=' + encodeURIComponent(id));
+				break;
 			case 'users': {
 				const query = (url.searchParams.get('q') ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
 				const after = url.searchParams.get('after') ?? '';

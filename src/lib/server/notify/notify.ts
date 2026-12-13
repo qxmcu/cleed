@@ -23,7 +23,9 @@ export async function notify(env: Env, n: NewNotification, now = Date.now()): Pr
 	const user = await env.DB.prepare('SELECT prefs, status FROM users WHERE id = ?')
 		.bind(n.userId)
 		.first<{ prefs: string; status: string }>();
-	if (!user || user.status === 'deleting' || user.status === 'banned') return;
+	// A banned member still hears about decisions on their account (and appeal outcomes).
+	if (!user || user.status === 'deleting' || (user.status === 'banned' && n.type !== 'mod_action'))
+		return;
 	let prefs: UserPrefs;
 	try {
 		prefs = JSON.parse(user.prefs) as UserPrefs;

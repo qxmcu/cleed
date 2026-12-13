@@ -8,6 +8,10 @@ import { requireWriter } from '../permissions.ts';
 import { enforceWriteLimit } from '../ratelimit.ts';
 import { REPORT_REASONS } from '../../shared/reports.ts';
 import { ulid } from '../../shared/ulid.ts';
+import { notifyModerators } from '../moderation/alerts.ts';
+
+/** Reports that sort to the top of the queue (reporter under 18, or the most harmful kinds). */
+const URGENT_REASONS = new Set(['self_harm', 'doxxing', 'malware', 'sexual', 'harassment']);
 
 export function reportRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -63,8 +67,8 @@ export function reportRoutes() {
 		const now = Date.now();
 		const id = ulid(now);
 		const inserted = c.env.DB.prepare(
-			`INSERT INTO reports (id, reporter_id, target, reason, note, community_id, weight, created_at)
-			 SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
+			`INSERT INTO reports (id, reporter_id, target, reason, note, community_id, weight, priority, created_at)
+			 SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
 				SELECT 1 FROM reports WHERE reporter_id = ? AND target = ? AND status = 'open'
 			 )`
 		).bind(
@@ -77,13 +81,15 @@ export function reportRoutes() {
 			note || null,
 			community?.community_id ?? null,
 			trusted ? 2 : 1,
+			me.ageBand === '14-17' || URGENT_REASONS.has(reason.id) ? 1 : 0,
 			now,
 			me.id,
 			target
 		);
+		let written: D1Result | undefined;
 		if (reason.id === 'spam' && trusted && (m[1] === 'post' || m[1] === 'comment')) {
 			const contentTable = m[1] === 'post' ? 'posts' : 'comments';
-			await c.env.DB.batch([
+			[written] = await c.env.DB.batch([
 				inserted,
 				c.env.DB.prepare(
 					`UPDATE ${contentTable} SET status = 'held', moderation_version = moderation_version + 1
@@ -92,7 +98,20 @@ export function reportRoutes() {
 						WHERE target = ? AND status = 'open' AND reason = 'spam' AND weight >= 2 AND reporter_id != ${contentTable}.author_id) >= 3`
 				).bind(m[2], me.id, id, target)
 			]);
-		} else await inserted.run();
+		} else written = await inserted.run();
+		// Moderators hear about each new report (bell, push, Telegram); repeats aren't re-sent.
+		if (written?.meta.changes)
+			c.executionCtx.waitUntil(
+				notifyModerators(c.env, {
+					target,
+					communityId: community?.community_id ?? null,
+					reporterId: me.id
+				}).catch((e) =>
+					console.error(
+						JSON.stringify({ level: 'error', event: 'report_alert', message: String(e) })
+					)
+				)
+			);
 
 		return c.json({ ok: true }, 201);
 	});
