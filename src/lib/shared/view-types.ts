@@ -63,6 +63,8 @@ export type NewsCardData = {
 	excerpt?: string | null;
 	brief?: string | null;
 	topics: string[];
+	/** Topic ids (topics holds their labels), for the "Learn from what I read" tally. */
+	topicIds?: string[];
 	publishedAt: number;
 	discussionCount: number;
 	read?: boolean;

@@ -138,6 +138,13 @@ it('upgrades the previous D1 schema with already seeded data', () => {
 		);
 		expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
 		expect(db.prepare('SELECT * FROM moderation_cases').all()).toEqual([]);
+		// Later migrations apply on top of seeded data too.
+		for (const file of ['0006_triage', '0007_legal', '0008_news']) {
+			db.exec(readFileSync(`migrations/${file}.sql`, 'utf8'));
+		}
+		expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+		const topics = db.prepare('SELECT count(*) AS n FROM news_topics').get() as { n: number };
+		expect(topics.n).toBeGreaterThan(0);
 	} finally {
 		db.close();
 	}

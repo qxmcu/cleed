@@ -208,6 +208,7 @@ export function onboardingRoutes() {
 							images: [],
 							build: null,
 							contentAck: body.contentAck === true,
+							newsItemId: null,
 							turnstileToken: readTurnstileToken(body.turnstileToken)
 						},
 						(p) => c.executionCtx.waitUntil(p)

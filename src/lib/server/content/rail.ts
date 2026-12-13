@@ -73,7 +73,7 @@ async function shared(
 		),
 		db
 			.all<{ id: string; slug: string | null; title: string; source: string }>(
-				`SELECT n.id, NULL AS slug, n.title, s.name AS source FROM news_items n JOIN news_sources s ON s.id = n.source_id
+				`SELECT n.id, n.slug, n.title, s.name AS source FROM news_items n JOIN news_sources s ON s.id = n.source_id
 				 ORDER BY n.published_at DESC LIMIT 3`
 			)
 			.catch(() => []),

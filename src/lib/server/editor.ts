@@ -11,6 +11,8 @@ import { myHubs } from './content/hubs.ts';
 import type { SessionUser } from './auth/session.ts';
 import type { Flair } from '../shared/catalog.ts';
 import type { PostType } from '../shared/post-rules.ts';
+import type { NewsCardData } from '../shared/view-types.ts';
+import { attachedNews } from './news/feed.ts';
 
 export type EditorDraft = {
 	type: PostType;
@@ -24,6 +26,8 @@ export type EditorDraft = {
 	feedbackMode: string;
 	link: string;
 	hubId: string;
+	/** The news item a discussion is about (Discuss on /news); '' when none. */
+	newsItemId: string;
 	build: {
 		name: string;
 		oneLiner: string;
@@ -52,6 +56,7 @@ export const emptyDraft = (type: PostType = 'post'): EditorDraft => ({
 	feedbackMode: '',
 	link: '',
 	hubId: '',
+	newsItemId: '',
 	build: { name: '', oneLiner: '', status: 'wip', links: {}, stack: [] }
 });
 
@@ -72,6 +77,7 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 	]);
 
 	let draft: EditorDraft;
+	let news: NewsCardData | null = null;
 	if (editId) {
 		const p = await db.first<{
 			author_id: string;
@@ -121,6 +127,7 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 			feedbackMode: p.feedback_mode ?? '',
 			link: p.link_url ?? '',
 			hubId: '',
+			newsItemId: '',
 			build: {
 				name: p.name ?? '',
 				oneLiner: p.one_liner ?? '',
@@ -135,11 +142,21 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 		// "New devlog" on a hub page opens the editor with that hub picked.
 		const hub = url.searchParams.get('hub');
 		if (hub && hubs.some((h) => h.id === hub)) draft.hubId = hub;
+		// Discuss on a news item: a Discussion with the news card attached.
+		const newsId = url.searchParams.get('news');
+		if (newsId && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(newsId)) {
+			news = await attachedNews(db, newsId);
+			if (news) {
+				draft = emptyDraft('discussion');
+				draft.newsItemId = news.id;
+			}
+		}
 	}
 
 	return {
 		editId: editId ?? null,
 		draft,
+		news,
 		communities,
 		hubs,
 		buildMode: buildPosting(actor),

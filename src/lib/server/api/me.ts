@@ -176,10 +176,16 @@ export function meRoutes() {
 			throw errors.badRequest();
 		const topics = [...new Set(list as string[])];
 		if (topics.length < 3) throw errors.badRequest('Pick at least 3 interests.', 'interests_min');
+		// Kept topics keep their learned weight; removed ones go, new ones start at 1.
 		await c.env.DB.batch([
-			c.env.DB.prepare('DELETE FROM interests WHERE user_id = ?').bind(me.id),
+			c.env.DB.prepare(
+				`DELETE FROM interests WHERE user_id = ? AND topic NOT IN (${topics.map(() => '?').join(',')})`
+			).bind(me.id, ...topics),
 			...topics.map((t) =>
-				c.env.DB.prepare('INSERT INTO interests (user_id, topic) VALUES (?, ?)').bind(me.id, t)
+				c.env.DB.prepare('INSERT OR IGNORE INTO interests (user_id, topic) VALUES (?, ?)').bind(
+					me.id,
+					t
+				)
 			)
 		]);
 		return c.json({ interests: topics });

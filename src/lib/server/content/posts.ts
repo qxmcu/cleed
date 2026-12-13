@@ -80,6 +80,8 @@ export type PostInput = {
 	images: ImageInput[];
 	build: BuildInput | null;
 	contentAck: boolean;
+	/** A news item this discussion is about (the Discuss button on news). */
+	newsItemId: string | null;
 	/** Turnstile token for the first-post human check; null when the widget couldn't load. */
 	turnstileToken: string | null;
 };
@@ -203,6 +205,12 @@ export function parsePostInput(raw: Record<string, unknown>, uploadsEnabled: boo
 		images,
 		build,
 		contentAck: raw.contentAck === true,
+		newsItemId:
+			type === 'discussion' &&
+			isStr(raw.newsItemId) &&
+			/^[0-9A-HJKMNP-TV-Z]{26}$/.test(raw.newsItemId)
+				? raw.newsItemId
+				: null,
 		turnstileToken: readTurnstileToken(raw.turnstileToken)
 	};
 }
@@ -373,6 +381,12 @@ export async function createPost(
 	const hash = await contentHash(input, promo);
 	if (await isDuplicate(env, me.id, hash)) throw fail('duplicate', 'Looks like a repeat', 409);
 	await checkReferences(env, me, input);
+	if (input.newsItemId) {
+		const news = await env.DB.prepare('SELECT 1 FROM news_items WHERE id = ?')
+			.bind(input.newsItemId)
+			.first();
+		if (!news) throw fail('news_gone', 'That news item is no longer available.', 404);
+	}
 
 	const id = ulid(now);
 	const slug = slugify(input.build?.name ?? input.title ?? plainExcerpt(input.body, 60));
@@ -383,8 +397,8 @@ export async function createPost(
 			`INSERT INTO posts (id, author_id, type, title, body, body_masked, body_html, body_html_masked, flair,
 			                    community_id, also_main, hub_id, link_url, is_mature, ai_assisted, feedback_mode,
 			                    status, held_reason, last_activity_at, created_at, listed, newcomer, images,
-			                    body_hash, slug)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`
+			                    body_hash, slug, news_item_id)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`
 		).bind(
 			id,
 			me.id,
@@ -409,7 +423,8 @@ export async function createPost(
 			me.postCount < 3 ? 1 : 0,
 			JSON.stringify(input.images),
 			hash,
-			slug
+			slug,
+			input.newsItemId
 		),
 		env.DB.prepare(
 			`INSERT INTO counters (key, value)
@@ -444,6 +459,12 @@ export async function createPost(
 	}
 	if (input.type === 'build' && status === 'live')
 		statements.push(buildCountStatement(env, me.id, 1));
+	if (input.newsItemId)
+		statements.push(
+			env.DB.prepare(
+				'UPDATE news_items SET discussion_count = discussion_count + 1 WHERE id = ?'
+			).bind(input.newsItemId)
+		);
 	const mentioned = buildMentionId(input.link, new URL(request.url).origin);
 	if (mentioned && status === 'live')
 		statements.push(
@@ -687,14 +708,20 @@ export async function editPost(
 /** Deleting leaves a stub; comments stay readable (build-spec › Post page states). */
 export async function deletePost(env: Env, me: Actor, id: string) {
 	const p = await loadOwnPost(env, me, id);
-	const listed = await env.DB.prepare('SELECT listed FROM posts WHERE id = ?')
+	const listed = await env.DB.prepare('SELECT listed, news_item_id FROM posts WHERE id = ?')
 		.bind(p.id)
-		.first<{ listed: number }>();
+		.first<{ listed: number; news_item_id: string | null }>();
 	const statements = [
 		env.DB.prepare(
 			"UPDATE posts SET status = 'deleted', title = NULL, body = '', body_masked = '', body_html = '', body_html_masked = '', images = '[]', link_url = NULL, link_meta = NULL, hub_id = NULL WHERE id = ?"
 		).bind(p.id)
 	];
+	if (listed?.news_item_id)
+		statements.push(
+			env.DB.prepare(
+				'UPDATE news_items SET discussion_count = max(0, discussion_count - 1) WHERE id = ?'
+			).bind(listed.news_item_id)
+		);
 	if (p.type === 'build') {
 		// Featured slots and the feedback queue free up; career entries drop the chip.
 		statements.push(

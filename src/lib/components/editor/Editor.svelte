@@ -190,6 +190,7 @@
 			feedbackMode: d.feedbackMode || null,
 			link: d.link || null,
 			hubId: d.type === 'build' || d.type === 'devlog' ? d.hubId || null : null,
+			newsItemId: d.type === 'discussion' && d.newsItemId ? d.newsItemId : null,
 			images: images.map(({ key, alt, ai }) => ({ key, alt, ai })),
 			build:
 				d.type === 'build'
@@ -474,6 +475,16 @@
 		{#if fieldErrors.images}<p class="error" role="alert">{fieldErrors.images}</p>{/if}
 	{/if}
 
+	{#if data.news && d.type === 'discussion' && d.newsItemId === data.news.id}
+		<div class="news-attached" aria-label="Attached news">
+			<span class="muted">News · {data.news.source}</span>
+			<strong>{data.news.title}</strong>
+			<Button size="sm" variant="ghost" onclick={() => (d.newsItemId = '')}>
+				Remove news card
+			</Button>
+		</div>
+	{/if}
+
 	{#if d.type !== 'build'}
 		<TextField label="Link" kind="url" placeholder="https://" bind:value={d.link} />
 		{#if previewing}
@@ -623,6 +634,15 @@
 
 	.newhub > :global(:first-child) {
 		flex: 1 1 14rem;
+	}
+
+	.news-attached {
+		display: grid;
+		justify-items: start;
+		gap: var(--space-1);
+		padding: var(--space-3);
+		border-radius: var(--radius-input);
+		background: var(--fill);
 	}
 
 	.link-preview {

@@ -1,6 +1,6 @@
 <!-- Settings › Preferences: theme (Dark, Paper or System), applied at once and saved to the
      account; for adults, Show Mature posts and Learn from what I read (Legal checkpoints 4 and 5,
-     each recorded when turned on or off). -->
+     each recorded when turned on or off); interests (at least 3) that rank the News For you tab. -->
 <script lang="ts">
 	import { page } from '$app/state';
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
@@ -8,6 +8,8 @@
 	import { api } from '#lib/client/api.ts';
 	import { toast } from '#lib/components/toast.svelte.ts';
 	import { parseTheme, type Theme } from '#lib/shared/theme.ts';
+	import { INTEREST_TOPICS } from '#lib/shared/interests.ts';
+	import { Check } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -22,6 +24,25 @@
 			toast('error', res.message);
 			if (key === 'showMature') showMature = !value;
 			else personalise = !value;
+		} else toast('success', 'Saved');
+	}
+
+	// svelte-ignore state_referenced_locally
+	let interests = $state<string[]>([...data.interests]);
+	let interestError = $state<string | null>(null);
+	async function toggleInterest(id: string) {
+		const before = interests;
+		const next = interests.includes(id) ? interests.filter((t) => t !== id) : [...interests, id];
+		if (next.length < 3) {
+			interestError = 'Keep at least 3 interests.';
+			return;
+		}
+		interestError = null;
+		interests = next;
+		const res = await api('/me/interests', { method: 'PUT', body: { interests: next } });
+		if (!res.ok) {
+			interests = before;
+			toast('error', res.message);
 		} else toast('success', 'Saved');
 	}
 
@@ -54,6 +75,24 @@
 		<h3 id="theme-h">Theme</h3>
 		<p class="muted">System follows your device’s light or dark setting.</p>
 		<ThemeSwitch bind:theme />
+	</div>
+	<div class="card">
+		<h3 id="interests-h">Interests</h3>
+		<p class="muted">They rank your News For you tab. Pick at least 3.</p>
+		<div class="chips" role="group" aria-labelledby="interests-h">
+			{#each INTEREST_TOPICS as t (t.id)}
+				<button
+					type="button"
+					class="chip"
+					aria-pressed={interests.includes(t.id)}
+					onclick={() => toggleInterest(t.id)}
+				>
+					{#if interests.includes(t.id)}<Check size={14} strokeWidth={2} aria-hidden="true" />{/if}
+					{t.label}
+				</button>
+			{/each}
+		</div>
+		{#if interestError}<p class="error" role="alert">{interestError}</p>{/if}
 	</div>
 	{#if data.adult}
 		<div class="card toggles">
@@ -113,5 +152,52 @@
 	.muted {
 		margin: 0;
 		color: var(--muted);
+	}
+
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.chip {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-height: 36px;
+		padding: 0 var(--space-3);
+		border: 0;
+		border-radius: var(--radius-full);
+		background: var(--fill);
+		color: var(--paper);
+		font: inherit;
+		font-size: var(--text-caption);
+		font-weight: 500;
+		cursor: pointer;
+	}
+
+	.chip::before {
+		content: '';
+		position: absolute;
+		inset: -4px 0;
+	}
+
+	.chip:hover {
+		background: var(--hover);
+	}
+
+	.chip:active {
+		background: var(--pressed);
+	}
+
+	.chip[aria-pressed='true'] {
+		background: var(--selected);
+		font-weight: 600;
+	}
+
+	.error {
+		margin: 0;
+		color: var(--clay-text);
 	}
 </style>
