@@ -10,7 +10,9 @@ const JOBS: Record<string, { name: string; every: number }> = {
 	'hot-scores': { name: 'Top feed scores', every: 60 },
 	'dm-compact': { name: 'Message storage', every: 15 },
 	'daily-reset': { name: 'Daily clean-up', every: 1440 },
-	'news-sources': { name: 'News updates', every: 30 }
+	// News arrives through signed /api/ingest calls, not /api/jobs; its last run is the newest
+	// fetch time across the (few) news sources.
+	'news-ingest': { name: 'News updates', every: 30 }
 };
 
 export const load: PageServerLoad = async ({ setHeaders }) => {
@@ -19,7 +21,28 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	let runs: Awaited<ReturnType<typeof jobRuns>> = [];
 	let dbOk = true;
 	try {
-		runs = await jobRuns(env.DB);
+		const [jobs, news] = await Promise.all([
+			jobRuns(env.DB),
+			env.DB.prepare('SELECT MAX(last_fetch_at) AS at FROM news_sources').first<{
+				at: number | null;
+			}>()
+		]);
+		runs = jobs;
+		if (news?.at)
+			runs = [
+				...runs,
+				{
+					name: 'news-ingest',
+					last_run: news.at,
+					ok: 1,
+					status: 200,
+					ms: 0,
+					summary: '',
+					source: 'actions',
+					last_ok: news.at,
+					runs: 1
+				}
+			];
 	} catch {
 		dbOk = false;
 	}
