@@ -333,7 +333,7 @@
 
 	{#if !hidden}
 		<div class="layout">
-			<main class="main">
+			<div class="main">
 				{#if data.featured.length || data.own}
 					<section class="featured" aria-labelledby="featured-title">
 						<div class="row">
@@ -539,7 +539,7 @@
 						<Career entries={publicCareer} print />
 					</section>
 				{/if}
-			</main>
+			</div>
 
 			<aside class="side" aria-label="About {p.name}">
 				{#if !data.blocks.hidden.includes('shipping')}
@@ -660,6 +660,7 @@
 
 <style>
 	.profile {
+		container: profile / inline-size;
 		display: grid;
 		gap: var(--space-5);
 		padding: var(--space-4) 0 var(--space-7);
@@ -865,12 +866,14 @@
 
 	.layout {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-5);
 		min-width: 0;
 	}
 
 	.main {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
 		min-width: 0;
 		align-content: start;
@@ -883,6 +886,7 @@
 
 	.grid {
 		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
 		gap: var(--space-3);
 	}
 
@@ -916,6 +920,7 @@
 
 	.tab {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-3);
 	}
 
@@ -951,16 +956,19 @@
 
 	.side {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
 		align-content: start;
 	}
 
 	.block {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-2);
 		padding: var(--space-4);
 		border-radius: var(--radius-card);
 		background: var(--surface);
+		overflow-wrap: anywhere;
 	}
 
 	.stamps {
@@ -968,7 +976,7 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(12, 1fr);
+		grid-template-columns: repeat(12, minmax(0, 1fr));
 		gap: 4px;
 	}
 
@@ -1094,22 +1102,14 @@
 	}
 
 	@media (width >= 768px) {
-		.grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-
 		h1 {
 			font-size: var(--text-section);
 		}
 	}
 
-	@media (width >= 1200px) {
+	@container profile (width >= 600px) {
 		.layout {
-			grid-template-columns: minmax(0, 1fr) var(--rail-width);
-		}
-
-		.grid {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
+			grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 		}
 	}
 
