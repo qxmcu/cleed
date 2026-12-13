@@ -41,6 +41,8 @@ export type UserPrefs = {
 	quietHours?: { enabled: boolean; start: string; end: string };
 	bundlePush?: boolean;
 	pushPrompted?: boolean;
+	career?: { show?: boolean; hiddenSections?: string[] };
+	profile?: { hiddenBlocks?: string[] };
 };
 
 type Row = {

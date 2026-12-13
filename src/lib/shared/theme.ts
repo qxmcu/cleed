@@ -1,6 +1,6 @@
-// Theme choice: Dark (default), Paper, or System. Saved per device in a cookie so the server
-// renders the right theme with no flash and no inline script; saved per account through
-// PATCH /api/me/prefs once accounts exist (Phase 2).
+// Theme choice: Dark (members' default), Paper, or System (signed-out visitors' default, with no
+// switch shown). Saved per device in a cookie so the server renders the right theme with no
+// flash and no inline script, and per account through PATCH /api/me/prefs.
 export const THEMES = ['dark', 'paper', 'system'] as const;
 export type Theme = (typeof THEMES)[number];
 export const THEME_COOKIE = 'cleed_theme';

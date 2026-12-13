@@ -1,0 +1,23 @@
+---
+title: Data Retention
+version: 1.0
+effective: 2026-12-13
+summary: What Cleed keeps, and for how long.
+---
+
+| Data                                                              | How long                                                 |
+| ----------------------------------------------------------------- | -------------------------------------------------------- |
+| Your posts, builds, comments, feedback, career entries and images | Until you delete them or your account                    |
+| A deleted account                                                 | Wiped 14 days after you ask, so you can change your mind |
+| Sessions                                                          | Until they expire or you sign out                        |
+| Notifications                                                     | 30 days                                                  |
+| Security logs                                                     | 180 days                                                 |
+| Records of removed content and moderation actions                 | 180 days                                                 |
+| Consent records                                                   | As long as the law requires                              |
+| Data export files                                                 | 7 days after they are made                               |
+
+Backups follow the same limits as the data they hold.
+
+## Changelog
+
+- **1.0 (13 Dec 2026):** First draft.

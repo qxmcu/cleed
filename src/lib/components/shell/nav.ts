@@ -53,7 +53,7 @@ export const RAIL_LINKS = [
 	{ href: '/about', label: 'About' },
 	{ href: '/promises', label: 'Promises' },
 	{ href: '/status', label: 'Status' },
-	{ href: '/legal/terms', label: 'Legal' },
+	{ href: '/legal', label: 'Legal' },
 	{ href: '/legal/grievance', label: 'Grievance' },
 	{ href: 'https://github.com/qxmcu/cleed', label: 'GitHub repo' }
 ] as const;

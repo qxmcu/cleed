@@ -12,9 +12,15 @@
 	import PostCard from '#lib/components/PostCard.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { EXAMPLE_PROFILE as ex } from '#lib/shared/example-profile.ts';
-	import type { PostCardData } from '#lib/shared/view-types.ts';
+	import BuildCard from '#lib/components/BuildCard.svelte';
+	import type { BuildCardData, PostCardData } from '#lib/shared/view-types.ts';
 
-	let { latest, latestError }: { latest: PostCardData[]; latestError: boolean } = $props();
+	type Props = {
+		latest: PostCardData[];
+		latestError: boolean;
+		shipFriday: { week: string; top: { rank: number | null; build: BuildCardData }[] } | null;
+	};
+	let { latest, latestError, shipFriday }: Props = $props();
 
 	const STEPS = [
 		{ ill: 'import', text: 'Import your GitHub' },
@@ -44,15 +50,24 @@
 
 	<section aria-labelledby="sf-title" class="block">
 		<h2 id="sf-title">Ship Friday</h2>
-		<EmptyState
-			illustration="ship-friday"
-			title="First Ship Friday is coming. Be on it."
-			headingLevel={3}
-		>
-			{#snippet action()}
-				<Button href="/signin">Sign in</Button>
-			{/snippet}
-		</EmptyState>
+		{#if shipFriday?.top.length}
+			<ol class="sf-top" aria-label="Ship Friday top 3">
+				{#each shipFriday.top as e (e.build.id)}
+					<li><BuildCard build={e.build} rank={e.rank ?? undefined} /></li>
+				{/each}
+			</ol>
+			<p><a href="/ship-friday/{shipFriday.week}">See all launches</a></p>
+		{:else}
+			<EmptyState
+				illustration="ship-friday"
+				title="First Ship Friday is coming. Be on it."
+				headingLevel={3}
+			>
+				{#snippet action()}
+					<Button href="/signin">Sign in</Button>
+				{/snippet}
+			</EmptyState>
+		{/if}
 	</section>
 
 	<section aria-labelledby="how-title" class="block">
@@ -130,6 +145,21 @@
 </div>
 
 <style>
+	.sf-top {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: var(--space-3);
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	@media (width >= 768px) {
+		.sf-top {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
 	.landing {
 		display: grid;
 		gap: var(--space-7);

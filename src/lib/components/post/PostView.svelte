@@ -41,9 +41,22 @@
 	import { REPORT_REASONS } from '#lib/shared/reports.ts';
 	import type { loadPostRoute } from '#lib/server/post-route.ts';
 	import type { CommentView } from '#lib/server/content/comments.ts';
+	import type { loadBuildExtras } from '#lib/server/build-route.ts';
+	import Illustration from '../Illustration.svelte';
+	import FeedbackPanel from '../build/FeedbackPanel.svelte';
+	import OwnerBar from '../build/OwnerBar.svelte';
+	import CollabInvite from '../build/CollabInvite.svelte';
 
 	type Data = Awaited<ReturnType<typeof loadPostRoute>>;
-	let { data }: { data: Data } = $props();
+	type Extras = Awaited<ReturnType<typeof loadBuildExtras>> | null;
+	let { data, extras = null }: { data: Data; extras?: Extras } = $props();
+	const LINK_LABELS: Record<string, string> = {
+		live: 'Live',
+		repo: 'Repo',
+		store: 'Store',
+		other: 'Link'
+	};
+	const STATUS_LABELS: Record<string, string> = { idea: 'Idea', wip: 'WIP', launched: 'Launched' };
 
 	const post = $derived(data.post);
 	const isDiscussion = $derived(post.type === 'discussion');
@@ -76,7 +89,7 @@
 
 	let shareOpen = $state(false);
 	let reportOpen = $state(false);
-	let reportTarget = $state<{ kind: 'post' | 'comment'; id: string } | null>(null);
+	let reportTarget = $state<{ kind: 'post' | 'comment' | 'feedback'; id: string } | null>(null);
 	let deleteOpen = $state(false);
 	let deleteComment = $state<CommentView | null>(null);
 	let deleting = $state(false);
@@ -337,20 +350,56 @@
 		{#snippet content()}
 			{#if post.build}
 				<section class="build" aria-label="Build">
+					{#if extras}
+						<div class="cover">
+							{#if extras.coverUrl}
+								<img
+									src={extras.coverUrl}
+									alt="Cover for {post.build.name}"
+									width="1200"
+									height="630"
+								/>
+							{:else}
+								<Illustration name="empty-builds" size="sm" />
+							{/if}
+						</div>
+					{/if}
 					<p class="one">{post.build.oneLiner}</p>
-					<p class="muted">
-						<span class="status">{post.build.status}</span>
-						{#if post.build.stack.length}· {post.build.stack.join(' · ')}{/if}
+					<p class="meta">
+						<span class="chip status {post.build.status}">
+							{STATUS_LABELS[post.build.status] ?? post.build.status}
+						</span>
+						{#if extras}<span class="muted">
+								Build score {extras.summary.buildScore.toFixed(1)}
+							</span>{/if}
+						{#if post.build.hub}<a href="/hub/{post.build.hub.slug}">
+								Hub: {post.build.hub.name}
+							</a>{/if}
 					</p>
-					{#if Object.keys(post.build.links).length}
+					{#if post.build.collaborators.length}
+						<p class="muted">
+							With
+							{#each post.build.collaborators as c, i (c.id)}{i ? ', ' : ''}<a href="/@{c.handle}">
+									{c.name}
+								</a>{/each}
+						</p>
+					{/if}
+					{#if Object.values(post.build.links).some(Boolean)}
 						<ul class="links">
-							{#each Object.entries(post.build.links) as [kind, href] (kind)}
+							{#each Object.entries(post.build.links).filter(([, h]) => h) as [kind, href] (kind)}
 								<li>
-									<a {href} rel="noopener noreferrer nofollow ugc" target="_blank">
-										{kind}
+									<a {href} rel="noopener nofollow ugc" target="_blank">
+										{LINK_LABELS[kind] ?? kind}
 										<ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
 									</a>
 								</li>
+							{/each}
+						</ul>
+					{/if}
+					{#if post.build.stack.length}
+						<ul class="stack" aria-label="Stack">
+							{#each post.build.stack as tag (tag)}
+								<li><a href="/stack/{encodeURIComponent(tag)}">{tag}</a></li>
 							{/each}
 						</ul>
 					{/if}
@@ -434,6 +483,68 @@
 		</footer>
 	{/if}
 </article>
+
+{#if extras && post.build && !gone}
+	<div class="build-extras">
+		{#if post.build.invited}<CollabInvite buildId={post.id} />{/if}
+		{#if post.isOwn}
+			<OwnerBar
+				buildId={post.id}
+				status={post.build.status}
+				featured={post.build.featured}
+				feedbackPrivate={post.build.feedbackPrivate}
+				queued={post.build.queued}
+				queueCredits={extras.queueCredits}
+				collaborators={post.build.collaborators}
+				ondelete={() => postAction('delete')}
+			/>
+		{/if}
+		<FeedbackPanel
+			buildId={post.id}
+			buildName={post.build.name}
+			buildUrl={post.url}
+			summary={extras.summary}
+			top={extras.topFeedback}
+			more={extras.moreFeedback}
+			myFeedbackId={extras.myFeedbackId}
+			canReview={extras.canReview}
+			isAuthor={post.isOwn}
+			signedIn={data.signedIn}
+			{signInHref}
+			onreport={(id) => {
+				reportTarget = { kind: 'feedback', id };
+				reportOpen = true;
+			}}
+		/>
+		{#if extras.hubDevlogs.length}
+			<section class="timeline" aria-labelledby="devlogs-title">
+				<h2 id="devlogs-title">Devlogs</h2>
+				<ol>
+					{#each extras.hubDevlogs as d (d.id)}
+						<li>
+							<a href={d.url}>{d.title}</a>
+							<span class="muted"><RelativeTime at={d.createdAt} /></span>
+							{#if d.excerpt}<p>{d.excerpt}</p>{/if}
+						</li>
+					{/each}
+				</ol>
+				{#if post.build.hub}<a href="/hub/{post.build.hub.slug}">See the whole hub</a>{/if}
+			</section>
+		{/if}
+		{#if extras.mentions.length}
+			<section class="timeline" aria-labelledby="mentions-title">
+				<h2 id="mentions-title">Posts that link this build</h2>
+				<ul>
+					{#each extras.mentions as m (m.id)}
+						<li>
+							<a href={m.url}>{m.title || 'A post'}</a> <span class="muted">by {m.authorName}</span>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+	</div>
+{/if}
 
 <section class="comments" id="comments" aria-labelledby="comments-title">
 	<h2 id="comments-title">
@@ -677,6 +788,96 @@
 
 	.links a:active {
 		background: var(--pressed);
+	}
+
+	.cover {
+		aspect-ratio: 1200 / 630;
+		border-radius: var(--radius-card);
+		background: var(--surface);
+		overflow: hidden;
+		display: grid;
+		place-items: center;
+	}
+
+	.cover img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-3);
+		align-items: center;
+		margin: 0;
+	}
+
+	.chip {
+		padding: 2px var(--space-2);
+		border-radius: var(--radius-full);
+		background: var(--raised);
+		font-size: var(--text-caption);
+	}
+
+	.stack {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.stack a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 32px;
+		padding: 0 var(--space-3);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--paper);
+		font-size: var(--text-secondary);
+		text-decoration: none;
+	}
+
+	.stack a:hover {
+		background: var(--hover);
+	}
+
+	.stack a:active {
+		background: var(--pressed);
+	}
+
+	.build-extras {
+		display: grid;
+		gap: var(--space-4);
+		margin-top: var(--space-5);
+	}
+
+	.timeline {
+		display: grid;
+		gap: var(--space-2);
+	}
+
+	.timeline h2 {
+		margin: 0;
+		font-family: var(--font-heading);
+		font-size: var(--text-small-heading);
+	}
+
+	.timeline ol,
+	.timeline ul {
+		margin: 0;
+		padding-left: var(--space-4);
+		display: grid;
+		gap: var(--space-2);
+	}
+
+	.timeline p {
+		margin: 0;
+		color: var(--muted);
+		font-size: var(--text-secondary);
 	}
 
 	.link-card {

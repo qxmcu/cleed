@@ -17,7 +17,10 @@ export const EVENTS = {
 	digest: { bell: true, push: true, chat: true, tab: 'all', group: false },
 	provider_linked: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	provider_unlinked: { bell: true, push: false, chat: false, tab: 'all', group: false },
-	export_ready: { bell: true, push: false, chat: false, tab: 'all', group: false }
+	export_ready: { bell: true, push: false, chat: false, tab: 'all', group: false },
+	collab_invite: { bell: true, push: false, chat: false, tab: 'all', group: false },
+	release_draft: { bell: true, push: false, chat: false, tab: 'all', group: false },
+	builder_status: { bell: true, push: false, chat: false, tab: 'all', group: false }
 } as const satisfies Record<
 	string,
 	{ bell: boolean; push: boolean; chat: boolean; tab: string; group: boolean }

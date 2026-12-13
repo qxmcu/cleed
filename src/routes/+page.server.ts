@@ -5,6 +5,11 @@ import { loadFeed, parseFeedQuery, type FeedQuery } from '#lib/server/content/fe
 import { canSeeMature, DOWNVOTE_KARMA } from '#lib/server/permissions.ts';
 import { suggestions } from '#lib/server/onboarding.ts';
 import type { PostCardData } from '#lib/shared/view-types.ts';
+import {
+	latestScoredWeek,
+	loadWeek,
+	type ShipFridayResult
+} from '#lib/server/content/ship-friday.ts';
 import type { PageServerLoad } from './$types';
 
 /** Following becomes the default tab once a member follows this many people. */
@@ -24,7 +29,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		} catch {
 			latestError = true;
 		}
-		return { view: 'landing' as const, latest, latestError };
+		// Live proof: the latest Ship Friday top 3.
+		let shipFriday: { week: string; top: ShipFridayResult[] } | null = null;
+		try {
+			const week = await latestScoredWeek(db);
+			if (week) shipFriday = { week, top: await loadWeek(db, null, week, 3) };
+		} catch (e) {
+			console.error('landing ship friday failed', e);
+		}
+		return { view: 'landing' as const, latest, latestError, shipFriday };
 	}
 
 	const follows = await db.first<{ c: number }>(

@@ -45,7 +45,7 @@
 					{ id: 'settings', label: 'Settings', href: '/settings', icon: Settings },
 					{ id: 'theme', label: 'Theme', icon: SunMoon },
 					{ id: 'shortcuts', label: 'Keyboard shortcuts', icon: Keyboard },
-					{ id: 'help', label: 'Help and legal', href: '/legal/terms', icon: CircleHelp },
+					{ id: 'help', label: 'Help and legal', href: '/legal', icon: CircleHelp },
 					...(user.isAdmin
 						? [{ id: 'admin', label: 'Admin', href: '/admin', icon: Shield, separatorBefore: true }]
 						: []),

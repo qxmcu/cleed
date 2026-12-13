@@ -300,6 +300,18 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
 				: '2606:2800:220:1::1';
 		return json(res, 200, { Status: 0, Answer: [{ name, type: type === 'A' ? 1 : 28, data: ip }] });
 	}
+	// Builder site check: tests set the page's cleed-verify code with POST /__site?page=…&code=….
+	if (path === '/__site' && req.method === 'POST') {
+		sitePages.set(url.searchParams.get('page') ?? '', url.searchParams.get('code') ?? '');
+		res.writeHead(204);
+		return res.end();
+	}
+	if (path.startsWith('/site.example/')) {
+		const code = sitePages.get(path.slice('/site.example'.length));
+		if (code === undefined) return json(res, 404, { error: 'no page' });
+		res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+		return res.end(`<html><head><meta name="cleed-verify" content="${code}"></head></html>`);
+	}
 	if (path.startsWith('/redirect.example/')) {
 		const to = url.searchParams.get('to') ?? 'https://unfurl.example/page';
 		res.writeHead(302, { location: to });
@@ -316,6 +328,8 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
 
 	json(res, 404, { error: 'stub: no route', path });
 }
+
+const sitePages = new Map<string, string>();
 
 export function startStub(port: number) {
 	const server = createServer((req, res) => {

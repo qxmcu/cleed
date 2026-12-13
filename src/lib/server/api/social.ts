@@ -8,6 +8,17 @@ import { notify } from '../notify/notify.ts';
 
 const TYPES = ['user', 'hub', 'community'] as const;
 
+/** Follower and following counters shown on profiles (no COUNT on read). */
+const followCounts = (env: Env, follower: string, followee: string, d: number) =>
+	env.DB.batch([
+		env.DB.prepare(
+			'UPDATE users SET following_count = MAX(0, following_count + ?) WHERE id = ?'
+		).bind(d, follower),
+		env.DB.prepare(
+			'UPDATE users SET follower_count = MAX(0, follower_count + ?) WHERE id = ?'
+		).bind(d, followee)
+	]);
+
 export function socialRoutes() {
 	const r = new Hono<ApiEnv>();
 
@@ -39,6 +50,7 @@ export function socialRoutes() {
 				type,
 				id
 			);
+			if (type === 'user' && res.meta.changes) await followCounts(c.env, me.id, id, 1);
 			if (type === 'user' && res.meta.changes) {
 				c.executionCtx.waitUntil(
 					notify(c.env, {
@@ -53,12 +65,13 @@ export function socialRoutes() {
 				);
 			}
 		} else {
-			await db.run(
+			const res = await db.run(
 				'DELETE FROM follows WHERE follower_id = ? AND followee_type = ? AND followee_id = ?',
 				me.id,
 				type,
 				id
 			);
+			if (type === 'user' && res.meta.changes) await followCounts(c.env, me.id, id, -1);
 		}
 		return c.json({ following: on });
 	};

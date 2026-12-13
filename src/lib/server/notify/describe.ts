@@ -35,6 +35,12 @@ export function describeNotification(type: string, actor: string | null, count: 
 			return 'A sign-in method was removed from your account';
 		case 'export_ready':
 			return 'Your data export is ready';
+		case 'collab_invite':
+			return `${who} added you as a collaborator on a build`;
+		case 'release_draft':
+			return 'A new release is ready for a devlog';
+		case 'builder_status':
+			return 'Your Builder check has a result';
 		default:
 			return 'New activity';
 	}

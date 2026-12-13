@@ -13,6 +13,15 @@ import { maskText } from './swears.ts';
 import { mentionedHandles, plainExcerpt, renderMarkdown } from './markdown.ts';
 import { labelContent } from '../moderation/llamaguard.ts';
 import { unfurl } from './unfurl.ts';
+import { canPostInHub } from './hubs.ts';
+import {
+	autoQueue,
+	buildCountStatement,
+	buildMentionId,
+	recomputeBuildScore,
+	refreshProgress
+} from './builds.ts';
+import { enterShipFriday } from './ship-friday.ts';
 import { notify } from '../notify/notify.ts';
 import { slugify } from '../../shared/slug.ts';
 
@@ -268,10 +277,8 @@ async function checkReferences(env: Env, me: Actor, input: PostInput) {
 		if (c.banned) throw errors.forbidden('You are banned from that community.');
 	}
 	if (input.hubId) {
-		const h = await env.DB.prepare('SELECT owner_id FROM hubs WHERE id = ? AND archived = 0')
-			.bind(input.hubId)
-			.first<{ owner_id: string }>();
-		if (!h || h.owner_id !== me.id) throw fail('hub', 'Pick one of your own project hubs.');
+		if (!(await canPostInHub(env, me.id, input.hubId)))
+			throw fail('hub', 'Pick one of your project hubs.');
 	}
 	const keys = [
 		...input.images.map((i) => i.key),
@@ -428,6 +435,16 @@ export async function createPost(
 			)
 		);
 	}
+	if (input.type === 'build' && status === 'live')
+		statements.push(buildCountStatement(env, me.id, 1));
+	const mentioned = buildMentionId(input.link, new URL(request.url).origin);
+	if (mentioned && status === 'live')
+		statements.push(
+			env.DB.prepare(
+				`INSERT OR IGNORE INTO build_mentions (build_id, post_id, created_at)
+				 SELECT post_id, ?, ? FROM builds WHERE post_id = ?`
+			).bind(id, now, mentioned)
+		);
 	if (heldReason === 'builder_queue') {
 		statements.push(
 			env.DB.prepare(
@@ -449,6 +466,12 @@ export async function createPost(
 	await env.DB.batch(statements);
 
 	const url = postUrl({ id, slug, type: input.type });
+	if (input.type === 'build' && status === 'live') {
+		await recomputeBuildScore(env, id);
+		await autoQueue(env, me.id, id, now);
+		await enterShipFriday(env, me, id, now);
+		waitUntil(refreshProgress(env, me.id, now));
+	}
 	if (status === 'live') waitUntil(afterPublish(env, me, { id, url, input }));
 	else
 		waitUntil(
@@ -464,7 +487,9 @@ export async function afterPublish(
 	p: {
 		id: string;
 		url: string;
-		input: Pick<PostInput, 'title' | 'body' | 'link' | 'type' | 'build'>;
+		input: Pick<PostInput, 'title' | 'body' | 'link' | 'type' | 'build'> & {
+			hubId?: string | null;
+		};
 	}
 ) {
 	const tasks: Promise<unknown>[] = [
@@ -482,6 +507,28 @@ export async function afterPublish(
 		);
 	}
 	tasks.push(notifyMentions(env, me, p.input.body, `post:${p.id}`, p.url));
+	if (p.input.type === 'devlog' && p.input.hubId) {
+		const hubId = p.input.hubId;
+		tasks.push(
+			(async () => {
+				const followers = await env.DB.prepare(
+					"SELECT follower_id FROM follows INDEXED BY follows_followee WHERE followee_type = 'hub' AND followee_id = ? LIMIT 500"
+				)
+					.bind(hubId)
+					.all<{ follower_id: string }>();
+				for (const f of followers.results) {
+					await notify(env, {
+						userId: f.follower_id,
+						type: 'hub_devlog',
+						actorId: me.id,
+						target: `post:${p.id}`,
+						text: `${me.displayName} posted a devlog in a hub you follow`,
+						url: p.url
+					});
+				}
+			})()
+		);
+	}
 	if (p.input.type === 'build') {
 		tasks.push(
 			(async () => {
@@ -628,10 +675,26 @@ export async function editPost(
 /** Deleting leaves a stub; comments stay readable (build-spec › Post page states). */
 export async function deletePost(env: Env, me: Actor, id: string) {
 	const p = await loadOwnPost(env, me, id);
-	await env.DB.prepare(
-		"UPDATE posts SET status = 'deleted', title = NULL, body = '', body_masked = '', body_html = '', body_html_masked = '', images = '[]', link_url = NULL, link_meta = NULL WHERE id = ?"
-	)
+	const listed = await env.DB.prepare('SELECT listed FROM posts WHERE id = ?')
 		.bind(p.id)
-		.run();
+		.first<{ listed: number }>();
+	const statements = [
+		env.DB.prepare(
+			"UPDATE posts SET status = 'deleted', title = NULL, body = '', body_masked = '', body_html = '', body_html_masked = '', images = '[]', link_url = NULL, link_meta = NULL, hub_id = NULL WHERE id = ?"
+		).bind(p.id)
+	];
+	if (p.type === 'build') {
+		// Featured slots and the feedback queue free up; career entries drop the chip.
+		statements.push(
+			env.DB.prepare(
+				'UPDATE builds SET featured_order = NULL, queued_at = NULL WHERE post_id = ?'
+			).bind(p.id),
+			env.DB.prepare('DELETE FROM career_entry_builds WHERE build_id = ?').bind(p.id),
+			env.DB.prepare('DELETE FROM ship_friday WHERE build_id = ? AND rank IS NULL').bind(p.id)
+		);
+		if (p.status === 'live' && listed?.listed) statements.push(buildCountStatement(env, me.id, -1));
+	}
+	await env.DB.batch(statements);
+	if (p.type === 'build') await refreshProgress(env, me.id);
 	return { ok: true };
 }

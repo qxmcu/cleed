@@ -5,4 +5,4 @@
 	let { data }: PageProps = $props();
 </script>
 
-<PostView {data} />
+<PostView {data} extras={data.extras} />

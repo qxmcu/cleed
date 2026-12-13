@@ -14,7 +14,9 @@ export const CONSENT_VERSIONS = {
 	content_ack: '1.0',
 	connection_telegram: '1.0',
 	connection_discord: '1.0',
-	push: '1.0'
+	push: '1.0',
+	career_import: '1.0',
+	builder_fetch: '1.0'
 } as const;
 export type ConsentType = keyof typeof CONSENT_VERSIONS;
 

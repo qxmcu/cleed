@@ -66,6 +66,29 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in Phase 3 (13 Dec 2026)
+- **Build page** (`/b/:id/:slug`): cover or illustration, status chip, build score, hub link, confirmed collaborators, links and stack chips; owner bar (edit, status, collaborators with invite/accept/decline/leave, delete, pin to profile, private feedback, request feedback); feedback panel (rating bars, "Would use it", top 3, all-feedback page with sort and rating filter); devlog timeline and "Posts that link this build".
+- **Feedback**: quick and full forms, one per person per build, edits within 7 days, Helpful (karma, queue credit, undo within 24 h), one author reply, private feedback, the feedback queue (2 credits queue a build; it leaves after 3 full reviews or 14 days). Bayesian build score `log2(1 + max(0, upvotes)) + (5·siteAvg + Σr)/(5 + n)` with unit tests.
+- **Project hubs** (`/hub/:slug`): create from the editor, follow, add existing posts, archive, timeline with keyset paging.
+- **Editor**: cover image behind the uploads flag, hub picker, live link preview through the safe unfurler.
+- **Portfolio profile** (`/@handle`): header with Craft rank and header picks, featured builds with drag and arrow reorder, tabs Builds · Posts · Career · Skills · Feedback · Marks, side blocks (shipping record, feedback record, stack, communities), customise sheet (accent, motif, blocks), print-CSS PDF, JSON-LD (none for teens), handle history redirects.
+- **Career**: 8 sections with add, edit, delete (undo), reorder, per-entry visibility, header picks, master and section toggles, linked builds, organisation suggestions, "Self-reported" note; work-email verification (domain + HMAC, 12-month expiry; hidden in production while email is the dev outbox).
+- **LinkedIn import**: browser-only ZIP/CSV parsing of the 7 files, review screen, save selected, re-import diffing; unit tests with broken rows.
+- **Skills**: max 5 (the server rejects a 6th), optional level, "used in N builds".
+- **Marks and Craft rank** from builds and helpful reviews; thresholds in `src/lib/shared/progression.ts`.
+- **Ship Friday**: automatic entry (Builders with 2 helpful full reviews that week, first build posted Friday 00:00 – Sunday 23:59 IST, one each), `/ship-friday` board with eligibility progress, `/ship-friday/:week` results, landing top 3, and the Monday 10:00 IST scoring job (`POST /api/jobs/ship-friday`, votes from accounts under 7 days removed, top 5 get the Mark, +25 karma and a bell; idempotent).
+- **Becoming a Builder** (`/verify-builder`): GitHub/GitLab re-check through OAuth (`?repos=verify`; links the account if it belongs to no one), Behance/Dribbble/itch.io bio codes checked by an Actions job (`scripts/builder-checks.ts`, every 15 minutes), personal-site `cleed-verify` meta tag checked at once by the safe fetcher, manual queue status. Legal checkpoint 9 (`builder_fetch`) recorded per check.
+- **Repo sync** on Settings › Connections: re-check (`?repos=sync`), list public repos with imported ones marked, import new ones as builds.
+- **Policy pages**: 16 pages at `/legal/:page` plus `/promises`, from versioned Markdown in `/legal` (version, effective date, changelog, "What changed"), each with a "DRAFT — needs legal review" banner; `/legal` index; `/.well-known/security.txt`.
+- **Theme and landing**: signed-out visitors follow the device theme (System) with no switch; members keep Dark as the default and pick a theme in the avatar menu or Settings › Preferences (saved to the account). The landing page has no left nav, bottom bar or rail.
+- Checks: `pnpm check` 0 errors, `pnpm lint` clean, Vitest and Playwright results in the Phase 3 pull request.
+
+## Decisions (Phase 3, 13 Dec 2026)
+- Craft rank thresholds (builds shipped / helpful reviews given): Apprentice 0/0, Maker 1/2, Craftsperson 5/10, Master 15/40. Marks: First Ship 1, 5 Ships 5, 10 Ships 10, Helpful Critic 10 helpful, Mentor 50, Early Member first 500. All in `src/lib/shared/progression.ts`.
+- Ship Friday entry is automatic for eligible Builders; there is no Enter button.
+- The feedback queue: a build leaves after 3 full reviews or 14 days.
+- Scheduled jobs are now five: notification outbox, ban-list sync, daily reset, Ship Friday scoring, Builder bio checks.
+
 ## Decisions (Phase 1 review, 12 Dec 2026)
 - Report reasons approved; added to the spec's Report dialog row.
 - Badge tooltip and Mark "how to earn" wording in `src/lib/shared/catalog.ts` approved.
@@ -76,21 +99,22 @@ Updated by the AI coding agent at the end of every task.
 - R2 is not enabled yet. The upload pipeline is built behind `UPLOADS_ENABLED=false`; upload controls stay hidden until the flag is on.
 
 ## Decisions (Phase 2 plan, 12 Dec 2026)
-- Karma (as built in `src/lib/server/content/votes.ts`): +1 per upvote received, −1 per downvote received; self-votes and votes from accounts under 24 h earn nothing; upvotes add at most 50 karma a day (IST); never below 0; vote weight `1 + log10(karma + 1)`; downvoting needs 50 karma.
+- Karma (as built in `src/lib/server/content/votes.ts` and `builds.ts`): +1 per upvote received, −1 per downvote received, +10 for a full review marked Helpful, +15 for an accepted answer, +25 for a Ship Friday top 5; self-votes and votes from accounts under 24 h earn nothing; upvotes add at most 50 karma a day (IST); never below 0; vote weight `1 + log10(karma + 1)`; downvoting needs 50 karma.
 - `marked` (56.9 KB) approved; it runs on the server only. highlight.js is self-hosted, lazy and limited to common languages.
 - Llama Guard writes `ai_labels` only and never acts.
 - Phase 2 ships three settings pages: sign-in methods, notifications, connections.
 - Tests use the stub server; no localhost OAuth apps.
 
 ## In progress
-- Phase 3.
+- Phase 3 pull request: CI, merge and deploy check.
 
 ## Deferred from Phase 2 (spec items not built yet)
-- Ship Friday tab and results (no entries exist yet; the landing page shows the spec's empty state).
-- Feedback button, feedback summary and the build page's version history (the feedback phase).
+- The build page's version history.
 - AI tone nudge on comments and the AI Mature suggestion in the editor (need a synchronous model call).
-- Link unfurl preview inside the editor (the post page shows it after posting), project hub picker, collaborators.
-- Teen sign-up path (parent consent) and `/verify-builder`.
+- Teen sign-up path (parent consent).
+- Repo sync's "auto-draft devlogs from releases" toggle (Settings › Connections): needs a draft post state or a release job; not built.
+- Signed-in home: the Ship Friday top 3 and "Needs feedback" side blocks.
+- Policy pages still to come in Phase 5: the blocking "Terms updated" dialog, Settings › Your data, the grievance and copyright forms, and the monthly transparency report page.
 - Following merges at most 100 follows per page; above about 35 follows a page costs more than 100 rows. A fan-out timeline table would fix it.
 
 ## Open questions
@@ -98,8 +122,9 @@ Updated by the AI coding agent at the end of every task.
 - **FTS**: 4 external-content FTS5 tables (posts, builds, users, news) instead of one, so each search tab uses its own index. A `post_revisions` table holds build version history.
 - **To test on the first deploy**: the Cache API on workers.dev, and a Zero Trust Access app on the `/admin` path only.
 - **Avatar menu button**: accessible name "Account menu" while the visible text is the initials; Lighthouse flags this in a non-scoring audit.
-- **Craft rank thresholds** are due in Phase 3.
 - Copy written without a spec source, pending review: the Terms 5-line summary and consent notice text (onboarding step 1, needs legal review), bell texts, the push explainer and iPhone steps, sign-in and link error messages, editor and empty-state lines ("Nothing here yet.", "Couldn’t load the feed"), landing section headings ("Your portfolio", "Our promises"), delete-dialog lines and the Telegram/Discord confirmations.
-- `/legal/terms` and `/legal/privacy` are linked from onboarding but the legal pages don't exist yet.
+- The Grievance Officer's name, email and postal address are needed for `/legal/grievance` (the page says they are published before launch).
+- Cover images need `MEDIA_ORIGIN` set and that origin added to the CSP `img-src` once R2 is on.
+- The mockup's "4.2 / 5" build rating differs from the spec's score formula; the build page shows the spec's score.
 - `JOBS_HMAC_KEY` must hold the same value in the Worker secrets and the GitHub Actions secrets; the session could not set the GitHub secret.
 - Still open from kickoff: official launch communities (5–6); domain/TLD (blocks Resend and the cookie-less media subdomain); the teen consent verification method (Rule 10).

@@ -1,10 +1,13 @@
-// /api/jobs/*: the 3 scheduled jobs (notification outbox, daily counter reset, ban-list sync).
+// /api/jobs/*: scheduled jobs (notification outbox, daily counter reset, ban-list sync and the
+// weekly Ship Friday scoring).
 // Only GitHub Actions calls these, signed with JOBS_HMAC_KEY.
 import { Hono } from 'hono';
 import type { ApiEnv } from './app.ts';
 import { errors } from '../errors.ts';
 import { SIG_HEADER, TS_HEADER, verifyJob } from '../jobs.ts';
 import { flushOutbox } from '../notify/flush.ts';
+import { istWeek, scoreWeek, weekBounds } from '../content/ship-friday.ts';
+import { pendingChecks, recordResults } from '../content/builder-checks.ts';
 
 export function jobRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -20,6 +23,46 @@ export function jobRoutes() {
 		});
 		if (!ok) throw errors.forbidden();
 		await next();
+	});
+
+	// Weekly, Monday 10:00 IST: rank last week's entries. The body may name a week to re-run
+	// (scoring is idempotent; Marks, karma and notifications go out on the first run only).
+	r.post('/jobs/ship-friday', async (c) => {
+		const now = Date.now();
+		const raw = await c.req.text();
+		let week = istWeek(now - 7 * 86_400_000);
+		if (raw) {
+			let picked: unknown;
+			try {
+				picked = (JSON.parse(raw) as { week?: unknown }).week;
+			} catch {
+				picked = null;
+			}
+			if (typeof picked !== 'string' || !weekBounds(picked)) throw errors.notFound();
+			week = picked;
+		}
+		return c.json(await scoreWeek(c.env, week, now));
+	});
+
+	// Builder bio checks (Behance, Dribbble, itch.io): Actions asks for the open checks, fetches
+	// each profile page and posts back what it found.
+	r.post('/jobs/builder-checks', async (c) => c.json({ checks: await pendingChecks(c.env) }));
+	r.post('/jobs/builder-checks/results', async (c) => {
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(await c.req.text());
+		} catch {
+			parsed = null;
+		}
+		const list = (parsed as { results?: unknown } | null)?.results;
+		if (!Array.isArray(list)) throw errors.badRequest('results must be a list', 'results');
+		const results = list.flatMap((x) => {
+			const o = x as { id?: unknown; found?: unknown; reachable?: unknown };
+			return typeof o.id === 'string'
+				? [{ id: o.id, found: o.found === true, reachable: o.reachable === true }]
+				: [];
+		});
+		return c.json(await recordResults(c.env, results));
 	});
 
 	r.post('/jobs/notify-flush', async (c) => c.json(await flushOutbox(c.env)));

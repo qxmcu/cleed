@@ -14,6 +14,8 @@ import { notificationRoutes } from './notifications.ts';
 import { jobRoutes } from './jobs.ts';
 import { builderRoutes } from './builder.ts';
 import { reportRoutes } from './reports.ts';
+import { buildRoutes } from './builds.ts';
+import { profileRoutes } from './profile.ts';
 
 export type ApiEnv = {
 	Bindings: Env;
@@ -50,6 +52,8 @@ export function createApi() {
 	api.route('/', jobRoutes());
 	api.route('/', builderRoutes());
 	api.route('/', reportRoutes());
+	api.route('/', buildRoutes());
+	api.route('/', profileRoutes());
 
 	api.notFound(() => toErrorResponse(errors.notFound(), ulid()));
 	api.onError((err) => toErrorResponse(err, ulid()));

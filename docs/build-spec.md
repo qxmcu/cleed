@@ -114,7 +114,7 @@ The bottom bar hides while scrolling down and reappears on scroll up. It never c
 
 **Footer (phones and signed-out pages)**
 
-About · Promises · Status · Changelog · Terms · Privacy · Guidelines · Grievance · GitHub, plus a theme toggle.
+About · Promises · Status · Changelog · Terms · Privacy · Guidelines · Grievance · GitHub. No theme toggle: signed-out visitors follow their device (System) until they sign in; members pick a theme in the avatar menu or Settings › Preferences (members without a saved choice get Dark).
 
 **Global banners (top of the centre column, one at a time, most important first)**
 
@@ -198,6 +198,8 @@ Accents get darker shades in Paper to keep AA contrast; check each with a contra
 ### Landing (`/`, signed out)
 
 **Goal:** in 5 seconds a visitor knows Cleed is where builders launch projects and get real feedback.
+
+The landing page stands alone: no left nav, bottom bar or right rail (top bar and footer only). Every other signed-out page keeps the navigation.
 
 1. **Hero:** headline "Launch what you build. Get real feedback.", one line underneath ("A portfolio and community for builders. Kind by design, AI-moderated in the open."), a **Sign in to start** button, and a large paper-cut spot illustration.
 2. **Live proof:** this week's Ship Friday top 3 as build cards, with a "See all launches" link.

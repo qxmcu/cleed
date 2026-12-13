@@ -7,6 +7,7 @@ import { asActor, buildPosting } from './permissions.ts';
 import { latestConsent } from './consent.ts';
 import { uploadsEnabled } from './api/media.ts';
 import { turnstileFor } from './turnstile.ts';
+import { myHubs } from './content/hubs.ts';
 import type { SessionUser } from './auth/session.ts';
 import type { Flair } from '../shared/catalog.ts';
 import type { PostType } from '../shared/post-rules.ts';
@@ -22,6 +23,7 @@ export type EditorDraft = {
 	aiAssisted: boolean;
 	feedbackMode: string;
 	link: string;
+	hubId: string;
 	build: {
 		name: string;
 		oneLiner: string;
@@ -49,6 +51,7 @@ export const emptyDraft = (type: PostType = 'post'): EditorDraft => ({
 	aiAssisted: false,
 	feedbackMode: '',
 	link: '',
+	hubId: '',
 	build: { name: '', oneLiner: '', status: 'wip', links: {}, stack: [] }
 });
 
@@ -57,9 +60,10 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 	if (me.status !== 'active')
 		error(403, { code: 'forbidden', message: 'Posting is paused on your account.' });
 	const db = new Db(env.DB);
-	const [actor, ack, communities] = await Promise.all([
+	const [actor, ack, hubs, communities] = await Promise.all([
 		asActor(env, me),
 		latestConsent(env, me.id, 'content_ack'),
+		editId ? [] : myHubs(db, me),
 		db.all<{ id: string; name: string }>(
 			`SELECT c.id, c.name FROM community_members m JOIN communities c ON c.id = m.community_id
 			  WHERE m.user_id = ? AND c.archived = 0 LIMIT 50`,
@@ -116,6 +120,7 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 			aiAssisted: p.ai_assisted === 1,
 			feedbackMode: p.feedback_mode ?? '',
 			link: p.link_url ?? '',
+			hubId: '',
 			build: {
 				name: p.name ?? '',
 				oneLiner: p.one_liner ?? '',
@@ -127,12 +132,16 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 	} else {
 		const t = url.searchParams.get('type');
 		draft = emptyDraft(t === 'discussion' || t === 'devlog' || t === 'build' ? t : 'post');
+		// "New devlog" on a hub page opens the editor with that hub picked.
+		const hub = url.searchParams.get('hub');
+		if (hub && hubs.some((h) => h.id === hub)) draft.hubId = hub;
 	}
 
 	return {
 		editId: editId ?? null,
 		draft,
 		communities,
+		hubs,
 		buildMode: buildPosting(actor),
 		adult: me.ageBand === '18+',
 		needsAck: !ack || ack.action !== 'given',
