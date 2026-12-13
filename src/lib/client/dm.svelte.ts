@@ -45,6 +45,9 @@ export class Chat {
 		}
 	};
 
+	// Highest seq already sent to /read, so polling doesn't repeat the write.
+	#readSent = 0;
+
 	constructor(initial: {
 		conversation: ConversationView;
 		messages: DmMessage[];
@@ -134,7 +137,8 @@ export class Chat {
 	markRead() {
 		if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
 		const last = this.messages.at(-1);
-		if (!last || this.conversation.waitingOnMe) return;
+		if (!last || this.conversation.waitingOnMe || last.seq <= this.#readSent) return;
+		this.#readSent = last.seq;
 		void api(`/dm/${this.#id}/read`, { body: { seq: last.seq } });
 	}
 

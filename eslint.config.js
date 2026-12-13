@@ -38,7 +38,7 @@ export default ts.config(
 			'.svelte-kit/',
 			'build/',
 			'node_modules/',
-			'.wrangler/',
+			'**/.wrangler/',
 			'design/',
 			'playwright-report/',
 			'test-results/',

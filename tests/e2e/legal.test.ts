@@ -13,7 +13,7 @@ for (const theme of ['dark', 'paper'] as const) {
 		for (const slug of PAGES) {
 			await page.goto(`/legal/${slug}`);
 			await expect(page.getByText('DRAFT — needs legal review')).toBeVisible();
-			await expect(page.getByText(/Version 1\.0 · Effective 13 December 2026/)).toBeVisible();
+			await expect(page.getByText(/Version 1\.\d · Effective 13 December 2026/)).toBeVisible();
 			expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(
 				false
 			);

@@ -4,6 +4,7 @@ import { seal } from '#lib/server/keys.ts';
 import { PENDING_COOKIE, type PendingIdentity } from '#lib/server/auth/oauth.ts';
 import { IMPORT_COOKIE } from '#lib/server/onboarding.ts';
 import { ageBand, ageFromBirthYm } from '#lib/shared/age.ts';
+import { POLICY } from '#lib/shared/policy.ts';
 import { createTestEnv, settle, type TestEnv } from '../helpers/env.ts';
 import { count, createUser } from '../helpers/fixtures.ts';
 import { apiClient, type Call } from '../helpers/api.ts';
@@ -163,7 +164,7 @@ describe('step 1', () => {
 			onboarding_step: 2,
 			age_band: '18+',
 			birth_ym: '1995-04',
-			terms_version: '1.0',
+			terms_version: POLICY.terms.current,
 			is_builder: 0
 		});
 		expect(
@@ -183,8 +184,8 @@ describe('step 1', () => {
 			.all();
 		expect(consents.results).toEqual([
 			{ type: 'age_declaration', version: '1.0', action: 'given' },
-			{ type: 'privacy_core', version: '1.0', action: 'given' },
-			{ type: 'terms', version: '1.0', action: 'given' }
+			{ type: 'privacy_core', version: POLICY.privacy_core.current, action: 'given' },
+			{ type: 'terms', version: POLICY.terms.current, action: 'given' }
 		]);
 		expect(await count(env, 'sessions', 'user_id = ?', user!.id)).toBe(1);
 		const set = res.headers.getSetCookie();

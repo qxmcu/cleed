@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config';
 
 // Turnstile is the only third-party origin Cleed allows (see CLAUDE.md).
 const TURNSTILE = 'https://challenges.cloudflare.com';
+// The direct-messages relay (workers/dm). Chats fall back to polling when it can't be reached.
+const DM_SOCKET = 'wss://cleed-dm.qxmcu.workers.dev';
 
 export default defineConfig({
 	plugins: [
@@ -29,7 +31,7 @@ export default defineConfig({
 					],
 					'img-src': ['self', 'data:', 'blob:'],
 					'font-src': ['self'],
-					'connect-src': ['self'],
+					'connect-src': ['self', DM_SOCKET],
 					'frame-src': [TURNSTILE],
 					'worker-src': ['self'],
 					'manifest-src': ['self'],

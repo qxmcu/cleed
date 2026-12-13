@@ -10,6 +10,7 @@ import { expireRequests } from '#lib/server/consent/teen.ts';
 import { wipeDueAccounts, DELETION_GRACE_MS, remindInactive } from '#lib/server/account.ts';
 import { escalateGrievances } from '#lib/server/legal/grievances.ts';
 import { ulid } from '#lib/shared/ulid.ts';
+import { POLICY } from '#lib/shared/policy.ts';
 import { createTestEnv, settle, type TestEnv } from '../helpers/env.ts';
 import { count, createUser, type Fixture } from '../helpers/fixtures.ts';
 import { apiClient, type Call } from '../helpers/api.ts';
@@ -416,7 +417,10 @@ describe('Terms updated (checkpoint 15)', () => {
 		)
 			.bind(me.id)
 			.first();
-		expect(row).toEqual({ terms_version: '1.0', privacy_version: '1.0' });
+		expect(row).toEqual({
+			terms_version: POLICY.terms.current,
+			privacy_version: POLICY.privacy_core.current
+		});
 		expect(await count(env, 'consents', "user_id = ? AND method = 'update_dialog'", me.id)).toBe(2);
 	});
 });
