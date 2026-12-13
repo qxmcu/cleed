@@ -3,6 +3,7 @@
 Updated by the AI coding agent at the end of every task.
 
 ## Done
+- **About Cleed**: the public `/about` page describes the portfolio, feedback and open moderation, and is available from the shell footer and right rail.
 - Repo created; docs uploaded.
 - Kickoff (12 Dec 2026):
   - Stitch screenshots (143 screens) in `design/stitch/screenshots/`, re-encoded as WebP q80, full page: 4.9 MB instead of 56 MB of PNG. The branch was rewritten so the PNGs never land in history.
