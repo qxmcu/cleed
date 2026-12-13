@@ -109,11 +109,12 @@ Updated by the AI coding agent at the end of every task.
 - Tests use the stub server; no localhost OAuth apps.
 
 ## In progress
+- Phase 4 implements private AI labels and advisory suggestions, spam and severe-content review, admin and community moderation, Track A and Track B, restricted appeal sign-in, and the public privacy-filtered modlog.
+- Live verification remains for Workers AI output and usage, Safe Browsing, Discord alerts, Cloudflare Analytics, Zero Trust, and production email. The local provider is deterministic and Groq is disabled by default.
 - Phase 3 pull request: CI, merge and deploy check.
 
 ## Deferred from Phase 2 (spec items not built yet)
 - The build page's version history.
-- AI tone nudge on comments and the AI Mature suggestion in the editor (need a synchronous model call).
 - Teen sign-up path (parent consent).
 - Repo sync's "auto-draft devlogs from releases" toggle (Settings › Connections): needs a draft post state or a release job; not built.
 - Signed-in home: the Ship Friday top 3 and "Needs feedback" side blocks.
