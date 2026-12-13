@@ -1,0 +1,88 @@
+---
+title: Terms of Service
+version: 1.0
+effective: 2026-12-13
+summary: The rules for using Cleed, what you own, and what Cleed is responsible for.
+---
+
+These terms are an agreement between you and Cleed ("Cleed", "we"), an open-source website for builders. By creating an account you agree to them. If you don't agree, you can still read public pages without an account.
+
+## Who can use Cleed
+
+- You must be at least 14 years old.
+- If you are under 18, a parent or guardian must give consent before your account becomes active (see [Teen Safety and Parental Consent](/legal/teens)).
+- You must give your true month and year of birth. Accounts created with a false age may be closed.
+- One person, one account. You may link several sign-in methods (GitHub, Google, Discord, GitLab) to it.
+
+## Your account
+
+- You sign in through a provider you choose. Keep that provider account secure; anyone who controls it can sign in as you.
+- You are responsible for what is posted from your account.
+- Tell us quickly if you think someone else has access: sign out everywhere from Settings › Sign-in methods and contact us.
+
+## Your content
+
+- You own what you post: builds, devlogs, posts, comments, feedback, career entries and images.
+- You give Cleed a non-exclusive, royalty-free, worldwide licence to store, display, format and distribute your content on Cleed (including its feeds, digests, search and social posts about Ship Friday) for as long as it stays on Cleed. The licence ends when you delete the content, except for copies we must keep by law (see [Data Retention](/legal/retention)).
+- You promise that you have the rights to everything you post, including code, images and anything made with AI tools.
+- Cleed does not train AI models on your content and does not sell it.
+
+## What you may not post
+
+You must not host, display, upload, publish, share or send anything that:
+
+- belongs to someone else and you have no right to;
+- is obscene, pornographic, paedophilic, invasive of another person's privacy (including bodily privacy), insulting or harassing on the basis of gender, racially or ethnically objectionable, or encourages money laundering or gambling;
+- is harmful to children;
+- infringes a patent, trademark, copyright or other proprietary right;
+- deceives or misleads about where a message came from, or knowingly spreads false or misleading information;
+- impersonates another person, including through deepfakes or other synthetically generated media of a real person without their consent;
+- threatens the unity, integrity, defence, security or sovereignty of India, friendly relations with foreign states, or public order, or incites any offence;
+- contains malware or any code designed to interrupt, destroy or limit the function of any computer resource;
+- is unlawfully generated or altered with AI, including sexual synthetic content of any person;
+- breaks any law in force.
+
+The [Community Guidelines](/legal/guidelines) explain these rules in everyday terms, with examples.
+
+## Cleed's role
+
+- Cleed is an intermediary under the Information Technology Act, 2000. We host what members post; we don't edit it.
+- An AI system labels some posts so people can moderate quickly. It never bans, mutes or limits anyone; humans make every decision (see [Moderation and AI Transparency](/legal/moderation)).
+- We may remove content or restrict, suspend or close accounts that break these terms or the law. We tell you why and how to appeal, unless the law stops us.
+- We act on valid court orders and government notices within the deadlines the law sets.
+
+## Third-party services
+
+Signing in uses GitHub, Google, Discord or GitLab. If you connect Telegram or a Discord webhook, notifications pass through those services. Each has its own terms and privacy policy.
+
+## Disclaimers
+
+Cleed is free and provided "as is" and "as available". We work to keep it running and safe but don't promise it will always be available, error-free or secure. Builds, links and news belong to their authors and sources; see the [Disclaimer](/legal/disclaimer).
+
+## Limitation of liability
+
+To the extent the law allows, Cleed is not liable for indirect or consequential loss, or for loss caused by content other members post. Nothing in these terms limits liability that cannot be limited by law.
+
+## Indemnity
+
+If someone makes a claim against Cleed because of content you posted or your breach of these terms, you agree to cover Cleed's reasonable costs of that claim.
+
+## Leaving and closing accounts
+
+You can export your data and delete your account at any time from Settings. Deleted accounts are wiped after 14 days.
+
+## Changes to these terms
+
+We will tell you before material changes take effect and show what changed. If you don't accept the new terms, you can export your data and delete your account.
+
+## Law and courts
+
+These terms are governed by the laws of India. Courts in Thiruvananthapuram, Kerala, have exclusive jurisdiction.
+
+## Contact
+
+Questions and complaints go to the Grievance Officer; see [Grievance Redressal](/legal/grievance).
+
+## Changelog
+
+- **1.0 (13 Dec 2026):** First draft.
