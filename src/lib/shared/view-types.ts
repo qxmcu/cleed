@@ -103,6 +103,8 @@ export type ShellUser = {
 		color: 'terracotta' | 'ochre' | 'olive' | 'dusty-blue' | 'clay';
 	}[];
 	unread: number;
+	/** Direct messages: conversations with unread messages, plus requests waiting. */
+	dmUnread: number;
 };
 
 export type NotificationItem = {

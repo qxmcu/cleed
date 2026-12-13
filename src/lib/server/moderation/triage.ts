@@ -165,7 +165,12 @@ async function previewsFor(db: Db, keys: string[]) {
 			params: [cases]
 		}
 	]);
-	return new Map([...posts!, ...comments!, ...users!, ...decisions!].map((r) => [r.key, r.text]));
+	const map = new Map(
+		[...posts!, ...comments!, ...users!, ...decisions!].map((r) => [r.key, r.text])
+	);
+	// Direct messages: no content in the list, only that it is a private conversation.
+	for (const k of keys) if (k.startsWith('dm:')) map.set(k, 'Direct messages (reported)');
+	return map;
 }
 
 function summarise(reasons: string[]) {

@@ -12,6 +12,7 @@
 		{ href: '/settings/profile', label: 'Profile' },
 		{ href: '/settings/sign-in', label: 'Sign-in methods' },
 		{ href: '/settings/notifications', label: 'Notifications' },
+		{ href: '/settings/messages', label: 'Messages' },
 		{ href: '/settings/connections', label: 'Connections' },
 		{ href: '/settings/preferences', label: 'Preferences' },
 		{ href: '/settings/data', label: 'Your data' },

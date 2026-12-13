@@ -13,6 +13,7 @@ import {
 	type ProfileTab
 } from '#lib/server/content/profile.ts';
 import { loadCareer } from '#lib/server/content/career.ts';
+import { messageTarget } from '#lib/server/dm/service.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url, locals }) => {
@@ -35,13 +36,18 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 	const sort = url.searchParams.get('sort') === 'newest' ? 'newest' : 'score';
 	const hidden = page.profile.suspended || page.blocked;
 	const prefs = JSON.parse(u.prefs || '{}') as Record<string, unknown>;
-	const [builds, posts, feedback, career] = await Promise.all([
+	const [builds, posts, feedback, career, message] = await Promise.all([
 		!hidden && tab === 'builds' ? profileBuilds(db, me, u, sort, null) : null,
 		!hidden && tab === 'posts' ? profilePosts(db, me, u.id, null) : null,
 		!hidden && tab === 'feedback' ? profileFeedback(db, me, u.id, null) : null,
 		// Career and Skills tabs, and the own profile's print-only PDF (Public sections only).
 		!hidden && (tab === 'career' || tab === 'skills' || page.own)
 			? loadCareer(db, me, { id: u.id, prefs })
+			: null,
+		// The Message button shows only when the DM rules allow it (never on a teen's profile for an
+		// adult who isn't their Trusted colleague).
+		!hidden && me && !page.own
+			? messageTarget(db, me, { id: u.id, status: u.status, age_band: u.age_band })
 			: null
 	]);
 	if (env.APP_ENV === 'development') console.log(`[rows_read] profile ${db.rowsRead}`);
@@ -54,6 +60,7 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 		feedback,
 		career,
 		signedIn: !!me,
+		message,
 		// Own profile: every build for the Customise sheet's featured picker.
 		ownBuilds:
 			page.own && tab !== 'builds' ? (await profileBuilds(db, me, u, 'newest', null)).items : null

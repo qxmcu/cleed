@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-version: 1.0
+version: 1.1
 effective: 2026-12-13
 summary: The rules for using Cleed, what you own, and what Cleed is responsible for.
 ---
@@ -44,6 +44,14 @@ You must not host, display, upload, publish, share or send anything that:
 
 The [Community Guidelines](/legal/guidelines) explain these rules in everyday terms, with examples.
 
+## Direct messages
+
+- Your first message to someone is a request. They decide whether to accept it. You can send up to 5 requests a day.
+- Adults may not message members under 18, and members under 18 may not message adults, except through a Trusted colleague: the teen creates a single-use invite, and for an adult, the teen's parent or guardian approves it first. Teens can message other teens who follow them back.
+- Don't use messages for spam, harassment, Mature content, or to move someone under 18 to another app, ask for photos, ask them to keep secrets, arrange to meet, or offer gifts or money. Breaking these rules can lead to removal of the messages, strikes or a ban, and we report crimes against children to the authorities.
+- Messages are encrypted at rest but not end-to-end encrypted. Moderators read messages only when they are reported, and each access is logged.
+- Blocking someone stops all messages both ways.
+
 ## Cleed's role
 
 - Cleed is an intermediary under the Information Technology Act, 2000. We host what members post; we don't edit it.
@@ -85,4 +93,5 @@ Questions and complaints go to the Grievance Officer; see [Grievance Redressal](
 
 ## Changelog
 
+- **1.1 (13 Dec 2026):** Added Direct messages.
 - **1.0 (13 Dec 2026):** First draft.

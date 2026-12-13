@@ -1,6 +1,6 @@
 ---
 title: Data Retention
-version: 1.0
+version: 1.1
 effective: 2026-12-13
 summary: What Cleed keeps, and for how long.
 ---
@@ -11,6 +11,8 @@ summary: What Cleed keeps, and for how long.
 | A deleted account                                                 | Wiped 14 days after you ask, so you can change your mind |
 | Sessions                                                          | Until they expire or you sign out                        |
 | Notifications                                                     | 30 days                                                  |
+| Direct messages                                                   | 30 days after both people delete them or close accounts  |
+| Reported messages (copies kept with the report)                   | 180 days, or longer if the law requires                  |
 | Security logs                                                     | 180 days                                                 |
 | Records of removed content and moderation actions                 | 180 days                                                 |
 | Consent records                                                   | As long as the law requires                              |
@@ -20,4 +22,5 @@ Backups follow the same limits as the data they hold.
 
 ## Changelog
 
+- **1.1 (13 Dec 2026):** Added direct messages.
 - **1.0 (13 Dec 2026):** First draft.

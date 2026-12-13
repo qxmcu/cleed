@@ -24,7 +24,8 @@
 			{ slug: 'indic', name: 'Indic Type & Tools', color: 'ochre' },
 			{ slug: 'ai', name: 'AI Workflows', color: 'dusty-blue' }
 		],
-		unread: 12
+		unread: 12,
+		dmUnread: 2
 	};
 	const NOW = Date.now();
 	const posts: PostCardData[] = [1, 2, 3].map((n) => ({

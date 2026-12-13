@@ -4,6 +4,7 @@
 import { DM_RETENTION_MS } from '../../shared/dm.ts';
 
 const BATCH = 500;
+const REPORT_COPY_MS = 180 * 86_400_000;
 
 export async function pruneDms(env: Env, now = Date.now()) {
 	const cutoff = now - DM_RETENTION_MS;
@@ -31,6 +32,12 @@ export async function pruneDms(env: Env, now = Date.now()) {
 			   SELECT c.id FROM dm_conversations c WHERE NOT EXISTS (SELECT 1 FROM dm_members m WHERE m.conversation_id = c.id)
 			   LIMIT ${BATCH})`
 		),
+		// Copies kept with closed reports: 180 days, like other moderation records.
+		env.DB.prepare(
+			`DELETE FROM dm_report_evidence WHERE report_id IN (
+			   SELECT id FROM reports INDEXED BY reports_status_created
+			    WHERE status IN ('actioned', 'dismissed') AND created_at < ? AND target LIKE 'dm:%' LIMIT ${BATCH})`
+		).bind(now - REPORT_COPY_MS),
 		env.DB.prepare('DELETE FROM trusted_invites WHERE expires_at < ?').bind(cutoff),
 		env.DB.prepare('DELETE FROM trusted_parent_links WHERE expires_at < ?').bind(now)
 	]);

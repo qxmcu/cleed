@@ -137,7 +137,13 @@ export function moderationRoutes() {
 	);
 	r.post('/admin/dm/:id/decision', async (c) =>
 		c.json(
-			await decideDm(c.env, c.get('db'), requireAdmin(c.get('me')), c.req.param('id'), await jsonBody(c.req.raw)),
+			await decideDm(
+				c.env,
+				c.get('db'),
+				requireAdmin(c.get('me')),
+				c.req.param('id'),
+				await jsonBody(c.req.raw)
+			),
 			201
 		)
 	);

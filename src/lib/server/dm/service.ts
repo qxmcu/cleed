@@ -109,7 +109,7 @@ export type DmMessage = {
 	edited: boolean;
 	editable: boolean;
 	replyTo: { id: string; text: string | null; senderId: string | null } | null;
-	image: { sha: string; alt: string } | null;
+	image: { sha: string; alt: string; url: string | null } | null;
 	link: LinkMeta | null;
 	reactions: { emoji: string; count: number; mine: boolean }[];
 	version: number;
@@ -730,7 +730,8 @@ async function view(
 	const ids = rows.map((r) => r.id);
 	const marks = ids.map(() => '?').join(',');
 	const replyIds = [...new Set(rows.map((r) => r.reply_to).filter((x): x is string => !!x))];
-	const [reactions, replies, hidden] = await Promise.all([
+	const shas = [...new Set(rows.map((r) => r.media_sha).filter((x): x is string => !!x))];
+	const [reactions, replies, hidden, media] = await Promise.all([
 		db.all<{ message_id: string; emoji: string; user_id: string }>(
 			`SELECT message_id, emoji, user_id FROM dm_reactions WHERE message_id IN (${marks})`,
 			...ids
@@ -751,8 +752,18 @@ async function view(
 			`SELECT message_id FROM dm_hidden WHERE user_id = ? AND message_id IN (${marks})`,
 			me.id,
 			...ids
-		)
+		),
+		shas.length && uploadsEnabled(env) && env.MEDIA_ORIGIN
+			? db.all<{ sha256: string; r2_key: string }>(
+					`SELECT sha256, r2_key FROM media WHERE sha256 IN (${shas.map(() => '?').join(',')})`,
+					...shas
+				)
+			: []
 	]);
+	const mediaUrl = (sha: string) => {
+		const key = media.find((m) => m.sha256 === sha)?.r2_key;
+		return key && env.MEDIA_ORIGIN ? `${env.MEDIA_ORIGIN.replace(/\/$/, '')}/${key}` : null;
+	};
 	const hiddenSet = new Set(hidden.map((h) => h.message_id));
 	const mask = masksSwears(me);
 	const show = (t: string | null) => (t && mask ? maskText(t) : t);
@@ -794,7 +805,10 @@ async function view(
 			replyTo: r.reply_to
 				? { id: r.reply_to, ...(replyText.get(r.reply_to) ?? { text: null, senderId: null }) }
 				: null,
-			image: r.media_sha && !r.deleted_at ? { sha: r.media_sha, alt: r.media_alt ?? '' } : null,
+			image:
+				r.media_sha && !r.deleted_at
+					? { sha: r.media_sha, alt: r.media_alt ?? '', url: mediaUrl(r.media_sha) }
+					: null,
 			link: r.link_meta && !r.deleted_at ? (JSON.parse(r.link_meta) as LinkMeta) : null,
 			reactions: [...counts].map(([emoji, v]) => ({ emoji, ...v })),
 			version: r.version,

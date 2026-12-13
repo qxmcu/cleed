@@ -15,7 +15,8 @@
 		LogOut,
 		Shield,
 		Gavel,
-		SunMoon
+		SunMoon,
+		MessageCircle
 	} from '@lucide/svelte';
 	import type { ShellUser } from '#lib/shared/view-types.ts';
 	import { badgeCount } from '#lib/shared/format.ts';
@@ -91,6 +92,19 @@
 					{#snippet trigger()}<Plus size={16} strokeWidth={1.5} /> New{/snippet}
 				</Menu>
 			</span>
+			<a
+				class="icon-btn chat"
+				href="/messages"
+				aria-current={path.startsWith('/messages') ? 'page' : undefined}
+			>
+				<MessageCircle size={20} strokeWidth={1.5} aria-hidden="true" />
+				{#if user.dmUnread}<span class="count" aria-hidden="true">
+						{badgeCount(user.dmUnread)}
+					</span>{/if}
+				<span class="visually-hidden">
+					Messages{user.dmUnread ? `, ${user.dmUnread} unread` : ''}
+				</span>
+			</a>
 			<span class="bell-wrap bell-wide">
 				<button
 					type="button"

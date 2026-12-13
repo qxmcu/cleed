@@ -321,6 +321,16 @@
 					<Button size="sm" variant={following ? 'secondary' : 'primary'} onclick={follow}>
 						{following ? 'Following' : 'Follow'}
 					</Button>
+					{#if data.message}
+						<Button
+							size="sm"
+							href={data.message.conversationId
+								? `/messages/${data.message.conversationId}`
+								: `/messages/new?to=${encodeURIComponent(p.handle)}`}
+						>
+							Message
+						</Button>
+					{/if}
 				{:else}
 					<Button size="sm" variant="primary" href="/signin?next={encodeURIComponent(base)}">
 						Follow

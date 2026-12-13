@@ -1,6 +1,6 @@
 ---
 title: Privacy Notice
-version: 1.0
+version: 1.1
 effective: 2026-12-13
 summary: What Cleed collects, why, who processes it, how long it's kept, and your rights.
 ---
@@ -46,6 +46,16 @@ You can:
 - **nominate** someone to act for you if you die or can't act;
 - **complain** to our Grievance Officer (see [Grievance Redressal](/legal/grievance)), and then to the Data Protection Board of India if you're not satisfied.
 
+## Direct messages
+
+- **What we store:** the messages you send and receive, reactions, when messages were read (if read receipts are on for both of you), and who you message. Photos in messages, when photos are switched on, are stored like other images.
+- **Encryption:** messages are encrypted at rest with a key only Cleed's servers hold. They are **not end-to-end encrypted**. Cleed could technically read them; we don't, except as described here.
+- **Who can read them:** only the people in the conversation. Moderators can read messages only when someone reports them, and only the reported messages plus up to 10 before them, which are copied into the report. Every time a moderator opens them is written to the public modlog, without any message text. Automatic safety checks (Workers AI) read messages in conversations that include someone under 18, and the first message from a new account. They only flag messages for a human; they never ban or mute anyone.
+- **Live delivery:** a small relay tells your browser when something changed in a conversation. It never sees message text.
+- **Notifications:** push and Telegram alerts say who messaged you, never what they said.
+- **Trusted colleagues:** for members under 18 we store who their Trusted colleagues are, and for adult Trusted colleagues the parent's approval (recorded as consent). The parent who gave consent can see the list (names only, never messages).
+- **Retention:** a message is deleted 30 days after both people delete it (or the conversation), or close their accounts. Reported messages are kept with the report for as long as the law requires (see [Data Retention](/legal/retention)).
+
 ## Teens
 
 For members under 18 we get a parent's or guardian's consent, turn off personalisation, hide Mature content, force swear masking on and keep profiles out of search engines. See [Teen Safety and Parental Consent](/legal/teens).
@@ -56,4 +66,5 @@ We'll tell you before material changes and show what changed.
 
 ## Changelog
 
+- **1.1 (13 Dec 2026):** Added Direct messages: what is stored, encryption, who can read messages, Trusted colleagues and retention.
 - **1.0 (13 Dec 2026):** First draft.

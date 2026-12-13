@@ -41,6 +41,19 @@ export const LEGAL_ORDER = [
 	'transparency'
 ] as const;
 
+/** Gives each section heading an id ("Direct messages" → #direct-messages) so pages can link to it. */
+function anchorHeadings(html: string): string {
+	return html.replace(/<h([234])>(.*?)<\/h\1>/g, (_, d: string, inner: string) => {
+		const id = inner
+			.replace(/<[^>]+>/g, '')
+			.replace(/&[a-z#0-9]+;/gi, '')
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, '-')
+			.replace(/^-|-$/g, '');
+		return `<h${d} id="${id}">${inner}</h${d}>`;
+	});
+}
+
 export function parseLegal(slug: string, raw: string): LegalDoc {
 	const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw.replace(/\r\n/g, '\n'));
 	if (!m) throw new Error(`legal/${slug}.md has no front matter`);
@@ -63,7 +76,7 @@ export function parseLegal(slug: string, raw: string): LegalDoc {
 		version: head.version!,
 		effective: head.effective!,
 		summary: head.summary!,
-		html: renderMarkdown(body!.trim(), { mask: false }),
+		html: anchorHeadings(renderMarkdown(body!.trim(), { mask: false })),
 		changelog,
 		// Every page carries the draft banner until a lawyer has reviewed it.
 		draft: head.reviewed !== 'yes'
