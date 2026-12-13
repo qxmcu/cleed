@@ -48,6 +48,7 @@ export type PostPage = {
 			following: boolean;
 		} | null;
 		community: { slug: string; name: string } | null;
+		hubId: string | null;
 		build: {
 			name: string;
 			oneLiner: string;
@@ -262,6 +263,7 @@ export async function loadPostPage(
 						following: !!following
 					},
 			community: community ?? null,
+			hubId: p.hub_id,
 			build:
 				build && !gone
 					? {

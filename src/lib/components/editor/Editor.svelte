@@ -52,6 +52,14 @@
 	});
 	let d = $state<EditorDraft>(untrack(() => withLinkSlots(structuredClone(data.draft))));
 	let images = $state<UploadedImage[]>([]);
+	let cover = $state<UploadedImage[]>([]);
+	let hubs = $state(untrack(() => data.hubs));
+	let newHub = $state('');
+	let hubBusy = $state(false);
+	let hubError = $state<string | null>(null);
+	type Preview = { title: string | null; description: string | null; site: string | null };
+	let linkPreview = $state<Preview | null>(null);
+	let previewing = $state(false);
 	let mode = $state<'write' | 'preview'>('write');
 	let previewHtml = $state('');
 	let previewError = $state<string | null>(null);
@@ -177,6 +185,7 @@
 			aiAssisted: d.aiAssisted,
 			feedbackMode: d.feedbackMode || null,
 			link: d.link || null,
+			hubId: d.type === 'build' || d.type === 'devlog' ? d.hubId || null : null,
 			images: images.map(({ key, alt, ai }) => ({ key, alt, ai })),
 			build:
 				d.type === 'build'
@@ -185,7 +194,8 @@
 							oneLiner: d.build.oneLiner,
 							status: d.build.status,
 							links: d.build.links,
-							stack: d.build.stack
+							stack: d.build.stack,
+							coverKey: cover[0]?.key ?? null
 						}
 					: undefined,
 			contentAck
@@ -198,6 +208,40 @@
 		return h ? `${h}h ${mins % 60}m` : `${mins}m`;
 	}
 
+	const hubOptions = $derived([
+		{ value: '', label: 'No project hub' },
+		...hubs.map((h) => ({ value: h.id, label: h.name }))
+	]);
+
+	async function createHub() {
+		const name = newHub.trim();
+		if (!name) return void (hubError = 'Give the hub a name.');
+		hubBusy = true;
+		hubError = null;
+		const res = await api<{ id: string; name: string }>('/hubs', { body: { name } });
+		hubBusy = false;
+		if (!res.ok) return void (hubError = res.message);
+		hubs = [{ id: res.data.id, name: res.data.name }, ...hubs];
+		d.hubId = res.data.id;
+		newHub = '';
+	}
+
+	// Link preview with the same safe unfurler the server uses after posting.
+	let linkTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		const url = d.link.trim();
+		clearTimeout(linkTimer);
+		linkPreview = null;
+		if (d.type === 'build' || !/^https:\/\/[^\s]+\.[^\s]+/.test(url)) return;
+		linkTimer = setTimeout(async () => {
+			previewing = true;
+			const res = await api<{ preview: Preview | null }>('/unfurl', { body: { url } });
+			previewing = false;
+			if (res.ok && d.link.trim() === url) linkPreview = res.data.preview;
+		}, 800);
+		return () => clearTimeout(linkTimer);
+	});
+
 	function check(): boolean {
 		const e: Record<string, string> = {};
 		if (!d.flair) e.flair = 'Pick a flair.';
@@ -207,6 +251,7 @@
 			if (!d.build.oneLiner.trim()) e.oneLiner = 'Add a one-liner.';
 		} else if (!d.body.trim()) e.body = 'Write something first.';
 		if (length > max) e.body = `That's over ${max.toLocaleString('en-IN')} characters.`;
+		if (cover.some((i) => !i.alt.trim())) e.cover = 'Add alt text to the cover.';
 		if (images.some((i) => !i.alt.trim())) e.images = 'Add alt text to every image.';
 		fieldErrors = e;
 		return Object.keys(e).length === 0;
@@ -308,6 +353,34 @@
 			{/each}
 		</fieldset>
 		<TagInput label="Stack" bind:tags={d.build.stack} max={MAX_STACK} />
+		{#if data.uploadsEnabled && !data.editId}
+			<div class="cover">
+				<p class="label">Cover image (optional)</p>
+				<ImageUploader bind:images={cover} max={1} />
+				{#if fieldErrors.cover}<p class="error" role="alert">{fieldErrors.cover}</p>{/if}
+			</div>
+		{/if}
+	{/if}
+
+	{#if (d.type === 'build' || d.type === 'devlog') && !data.editId}
+		<fieldset class="hub">
+			<legend>Project hub</legend>
+			<p class="muted">A hub groups a build and its devlogs into one timeline.</p>
+			{#if hubs.length}
+				<Select label="Hub" options={hubOptions} bind:value={d.hubId} />
+			{/if}
+			<div class="newhub">
+				<TextField
+					label="New hub name"
+					bind:value={newHub}
+					maxlength={60}
+					error={hubError ?? undefined}
+				/>
+				<Button size="sm" variant="secondary" loading={hubBusy} onclick={createHub}>
+					Create hub
+				</Button>
+			</div>
+		</fieldset>
 	{/if}
 
 	{#if d.type !== 'post' && d.type !== 'build'}
@@ -382,6 +455,15 @@
 
 	{#if d.type !== 'build'}
 		<TextField label="Link" kind="url" placeholder="https://" bind:value={d.link} />
+		{#if previewing}
+			<p class="muted" role="status">Loading link preview…</p>
+		{:else if linkPreview && (linkPreview.title || linkPreview.description)}
+			<div class="link-preview" aria-label="Link preview">
+				{#if linkPreview.site}<span class="muted">{linkPreview.site}</span>{/if}
+				{#if linkPreview.title}<strong>{linkPreview.title}</strong>{/if}
+				{#if linkPreview.description}<span>{linkPreview.description}</span>{/if}
+			</div>
+		{/if}
 	{/if}
 
 	<fieldset class="flairs">
@@ -471,6 +553,40 @@
 	.grid2 {
 		display: grid;
 		gap: var(--space-3);
+	}
+
+	.cover {
+		display: grid;
+		gap: var(--space-2);
+	}
+
+	.label {
+		margin: 0;
+		font-weight: 600;
+	}
+
+	.hub p {
+		margin: 0;
+	}
+
+	.newhub {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		align-items: end;
+	}
+
+	.newhub > :global(:first-child) {
+		flex: 1 1 14rem;
+	}
+
+	.link-preview {
+		display: grid;
+		gap: var(--space-1);
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-card);
+		background: var(--surface);
+		overflow-wrap: anywhere;
 	}
 
 	.restore {

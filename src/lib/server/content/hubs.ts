@@ -66,7 +66,7 @@ export async function createHub(
 	)
 		.bind(id, slug, me.id, f.name, f.description ?? null, now)
 		.run();
-	return { id, slug, url: `/hub/${slug}` };
+	return { id, slug, name: f.name!, url: `/hub/${slug}` };
 }
 
 async function loadHubRow(env: Env, id: string): Promise<HubRow> {

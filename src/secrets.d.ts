@@ -22,6 +22,8 @@ interface __BaseEnv_Env {
 	VAPID_SUBJECT: string;
 	/** R2 bucket for images; bound once R2 is enabled on the account. */
 	MEDIA?: R2Bucket;
+	/** Cookie-less origin that serves MEDIA objects (e.g. https://media.example). Unset: covers show the placeholder. */
+	MEDIA_ORIGIN?: string;
 	/**
 	 * Development and tests only: every outside service (OAuth providers, GitHub/GitLab APIs,
 	 * Turnstile, Telegram, Discord, push services) is reached through this local stub server.
