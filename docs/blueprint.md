@@ -124,6 +124,7 @@ Cleed's pitch is **glass-box moderation**. AI reads every post and comment withi
 2. **AI check, right after the post is saved:** two calls run in `ctx.waitUntil`, so the author never waits.
    - Llama Guard 3 8B for safety categories (violence, sexual content involving minors, self-harm, hate, etc.).
    - A small Llama with a Cleed rubric that returns strict JSON: `{spam, zero_effort, self_promo, personal_attack, wrong_flair, mature, doxxing, confidence, reason}`.
+     - `self_promo` means off-topic promotion, ad-like copy, referral or affiliate links, or repeated link drops without engagement. Sharing your own build in Show & Tell or a devlog, including "I shipped X" posts, is normal and is not self-promo. The model sees one submission, so repeated drops are caught by the Show & Tell cooldown and reports rather than by the rubric.
 3. **Action, by fixed rules:** see the table below.
 4. **Human review** in /admin, with a Discord ping for anything held.
 

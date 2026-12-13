@@ -174,10 +174,6 @@
 			gap: var(--space-7);
 		}
 
-		.body.bare {
-			grid-template-columns: minmax(0, 960px);
-		}
-
 		.rail-col {
 			grid-column: 3;
 			grid-row: 1;
@@ -190,6 +186,13 @@
 		.body.wide {
 			grid-template-columns: var(--nav-width) minmax(0, 1fr);
 			max-width: none;
+		}
+
+		/* Signed out there is no nav column. Kept last so it wins over .no-rail and .wide,
+		   which have the same specificity; otherwise the page lands in the 240 px nav track. */
+		.body.bare {
+			grid-template-columns: minmax(0, 1fr);
+			max-width: calc(960px + 2 * var(--space-5));
 		}
 	}
 </style>

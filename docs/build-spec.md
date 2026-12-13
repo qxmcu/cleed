@@ -205,10 +205,12 @@ Signed-out pages (the landing page, sign-in and public pages) show no left nav, 
 2. **Live proof:** this week's Ship Friday top 3 as build cards, with a "See all launches" link.
 3. **How it works:** 3 steps with small illustrations: "Import your GitHub" → "Post your build" → "Get structured feedback".
 4. **Portfolio preview:** a sample profile screenshot (from a real seeded member who agreed).
-5. **Glass-box moderation:** 3 short points (AI labels with reasons, humans decide, public modlog), linking to `/modlog`.
-6. **Promises:** never sell your data, never train AI on your work, export anytime, open source.
+5. **Glass-box moderation and safety:** the 3 glass-box points (AI labels with reasons, humans decide, public modlog) first, then appeals, teen accounts, Trusted colleagues, report and block, personal filters (swear masking, Mature, mute) and spam checks, linking to `/modlog`.
+6. **Promises:** never sell your data, never train AI on your work, export anytime, open source, no ads or trackers.
 7. **Latest from the community:** 5 recent posts.
 8. Footer.
+
+Between How it works and the portfolio preview sits a **feature story**: one chapter per feature (portfolio and career profile, structured feedback, devlogs and project hubs, Ship Friday and Marks, communities, News, messages, notifications). On tablet and desktop the chapters scroll beside a sticky cut-paper scene that swaps and redraws for each chapter; on phones each chapter shows its own scene. A "small things" grid (search, themes, phones, keyboard, bookmarks, collaborators) and a closing sign-in prompt follow the promises. Motion: the hero collage drifts, a feature marquee scrolls, and sections fade up on scroll. Without JavaScript all content is visible; with reduced motion nothing moves.
 
 States: if Ship Friday has no entries yet, show "First Ship Friday is coming. Be on it." with a sign-in button.
 
