@@ -106,10 +106,11 @@ describe('step 1', () => {
 		const { cookie } = await pendingCookie();
 		const before = await count(env, 'users');
 		const year = new Date().getUTCFullYear() - 16;
+		env.TEEN_SIGNUP_ENABLED = 'false';
 		const res = await api('POST', '/onboarding/1', {
 			cookie,
 			body: step1({ birthYm: `${year}-01` })
-		});
+		}).finally(() => (env.TEEN_SIGNUP_ENABLED = 'true'));
 		expect(res.status).toBe(403);
 		expect((await res.data()).error.code).toBe('teen_closed');
 		expect(await count(env, 'users')).toBe(before);

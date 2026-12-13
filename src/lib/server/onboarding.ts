@@ -14,6 +14,7 @@ import { verifiedEmail, type Provider } from './auth/providers.ts';
 import { consentStatement, CONSENT_VERSIONS } from './consent.ts';
 import { importable, listRepos, passesBuilderCheck, type Repo } from './builder.ts';
 import type { Db } from './db.ts';
+import { openRequest, parseParentEmail, teenSignupOpen } from './consent/teen.ts';
 
 import { IMPORT_COOKIE, importGrantCookie, readImportGrant } from './repo-grant.ts';
 export { IMPORT_COOKIE };
@@ -30,6 +31,7 @@ export type Step1Input = {
 	terms: unknown;
 	privacy: unknown;
 	realDob: unknown;
+	parentEmail?: unknown;
 };
 
 export async function handleAvailable(db: Db, handle: string, now = Date.now()): Promise<boolean> {
@@ -45,12 +47,14 @@ export async function handleAvailable(db: Db, handle: string, now = Date.now()):
 }
 
 export type Step1Result =
-	| { ok: true; userId: string; cookies: string[] }
+	| { ok: true; userId: string; cookies: string[]; next: string }
 	| { ok: false; code: 'under_14' | 'teen_closed'; message: string; cookies: string[] };
 
 /**
- * Validates step 1. Under 14 and 14–17 clear the pending cookie and write nothing (the teen path
- * is switched off until an email provider is connected). 18+ creates everything in one batch.
+ * Validates step 1. Under 14 clears the pending cookie and writes nothing. 14–17 does the same
+ * while TEEN_SIGNUP_ENABLED is off (production until an email provider is connected); with it on,
+ * the account is created read-only as `awaiting_parent` and the parent is emailed. 18+ creates
+ * everything in one batch.
  */
 export async function submitStep1(
 	env: Env,
@@ -71,7 +75,8 @@ export async function submitStep1(
 	const clearPending = [clearCookie(PENDING_COOKIE)];
 	if (band === 'under14')
 		return { ok: false, code: 'under_14', message: 'Cleed is for ages 14+', cookies: clearPending };
-	if (band === '14-17') {
+	const teen = band === '14-17';
+	if (teen && !teenSignupOpen(env)) {
 		return {
 			ok: false,
 			code: 'teen_closed',
@@ -80,6 +85,8 @@ export async function submitStep1(
 			cookies: clearPending
 		};
 	}
+
+	const parentEmail = teen ? parseParentEmail(raw.parentEmail, verifiedEmail(pending)) : null;
 
 	const handle = typeof raw.handle === 'string' ? raw.handle.trim() : '';
 	const problem = handleProblem(handle);
@@ -112,12 +119,13 @@ export async function submitStep1(
 
 	// Builder check at sign-up (Key user flow 4). A provider error never blocks sign-up.
 	let repos: Repo[] = [];
-	if (pending.token && (pending.provider === 'github' || pending.provider === 'gitlab')) {
+	if (!teen && pending.token && (pending.provider === 'github' || pending.provider === 'gitlab')) {
 		repos = await listRepos(env, pending.provider, pending.token, pending.providerUserId).catch(
 			() => []
 		);
 	}
-	const builder = passesBuilderCheck(repos, now);
+	// Teens can't post builds, so the Builder check doesn't apply to them.
+	const builder = !teen && passesBuilderCheck(repos, now);
 
 	const userId = ulid(now);
 	const email = verifiedEmail(pending);
@@ -126,18 +134,21 @@ export async function submitStep1(
 	const statements: D1PreparedStatement[] = [
 		env.DB.prepare(
 			`INSERT INTO users (id, handle, display_name, birth_ym, age_band, status, is_builder, builder_method,
-			                    terms_version, privacy_version, onboarding_step, prefs, created_at)
-			 VALUES (?, ?, ?, ?, '18+', 'onboarding', ?, ?, ?, ?, 2, ?, ?)`
+			                    terms_version, privacy_version, onboarding_step, prefs, rules_reminded_at, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 2, ?, ?, ?)`
 		).bind(
 			userId,
 			handle,
 			displayName,
 			birthYm,
+			teen ? '14-17' : '18+',
+			teen ? 'awaiting_parent' : 'onboarding',
 			builder ? 1 : 0,
 			builder ? pending.provider : null,
 			CONSENT_VERSIONS.terms,
 			CONSENT_VERSIONS.privacy_core,
 			JSON.stringify({ swearMask: true }),
+			now,
 			now
 		),
 		env.DB.prepare(
@@ -164,15 +175,20 @@ export async function submitStep1(
 			session.deviceHash
 		)
 	];
+	const parent = parentEmail
+		? await openRequest(env, { id: userId, handle }, parentEmail, now)
+		: null;
+	if (parent) statements.push(parent.statement);
 	try {
 		await env.DB.batch(statements);
 	} catch (e) {
 		if (/UNIQUE/i.test(String(e))) throw fail(409, 'handle_taken', 'That handle is taken.');
 		throw e;
 	}
+	if (parent) await parent.send();
 
 	const cookies = [...clearPending, ...session.cookies];
-	if (pending.token && importable(repos).length) {
+	if (!teen && pending.token && importable(repos).length) {
 		cookies.push(
 			await importGrantCookie(env, {
 				p: pending.provider,
@@ -182,7 +198,7 @@ export async function submitStep1(
 			})
 		);
 	}
-	return { ok: true, userId, cookies };
+	return { ok: true, userId, cookies, next: teen ? '/consent/waiting' : '/onboarding/2' };
 }
 
 /** Public, non-fork repos for step 3, or null when there is no import grant for this member. */
