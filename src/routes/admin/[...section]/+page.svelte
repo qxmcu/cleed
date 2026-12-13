@@ -15,6 +15,7 @@
 	}
 	const ACK_MS = 24 * 3_600_000;
 	import type { PageProps } from './$types';
+	import { fullTime } from '#lib/shared/format.ts';
 
 	let { data, form }: PageProps = $props();
 	const sections: Record<string, string> = {
@@ -113,6 +114,20 @@
 						></meter>{/if}
 				</li>
 			{/each}
+		</ul>
+		<h2>Scheduled jobs</h2>
+		<ul class="cards">
+			{#each data.data.jobs as job (job.name)}
+				<li>
+					<strong>{job.name}</strong>
+					<span>
+						{job.ok ? 'OK' : `Failed (${job.status})`}{job.late ? ' · Late' : ''} · {fullTime(
+							job.last_run
+						)} · {job.source} · {job.ms} ms
+					</span>
+					{#if job.summary}<code class="summary">{job.summary}</code>{/if}
+				</li>
+			{:else}<li>No job has run yet.</li>{/each}
 		</ul>
 		<h2>Queue</h2>
 		{#if data.data.queue}{@render records([data.data.queue as Record<string, number>])}{/if}
@@ -377,6 +392,12 @@
 	.cards {
 		list-style: none;
 		padding: 0;
+	}
+
+	.summary {
+		font-family: var(--font-code);
+		font-size: var(--text-caption);
+		color: var(--muted);
 	}
 
 	li,

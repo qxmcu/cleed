@@ -9,6 +9,7 @@
 		"src",
 		"tests",
 		"scripts",
+		"workers",
 		"vite.config.ts",
 		"playwright.config.ts",
 		"worker-configuration.d.ts"

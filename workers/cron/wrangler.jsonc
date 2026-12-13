@@ -1,0 +1,15 @@
+{
+	"$schema": "../../node_modules/wrangler/config-schema.json",
+	// Cron Triggers for Cleed's time-critical jobs (workers/cron/schedule.ts). Calls the main
+	// `cleed` Worker over a service binding; JOBS_HMAC_KEY is set as a secret by the deploy job.
+	"name": "cleed-cron",
+	"account_id": "6589515d021b1082a7305ec9f7ff963b",
+	"main": "index.ts",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"preview_urls": false,
+	"observability": { "enabled": true },
+	"services": [{ "binding": "CLEED", "service": "cleed" }],
+	// The free plan allows 5 Cron Triggers per account; Cleed uses 3.
+	"triggers": { "crons": ["*/5 * * * *", "35 18 * * *", "30 4 * * 1"] }
+}

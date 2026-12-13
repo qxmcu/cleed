@@ -1,6 +1,7 @@
 // /api/jobs/*: scheduled jobs (notification outbox, daily counter reset, ban-list sync and the
 // weekly Ship Friday scoring).
-// Only GitHub Actions calls these, signed with JOBS_HMAC_KEY.
+// The cleed-cron Worker (Cron Triggers) calls the time-critical ones and GitHub Actions the rest
+// (news ingest, builder checks, manual runs), all signed with JOBS_HMAC_KEY.
 import { pruneDms } from '../dm/retention.ts';
 import { compactDms, pruneDmMedia } from '../dm/storage.ts';
 import { clearBacklog } from '../moderation/review.ts';
@@ -18,6 +19,8 @@ import { remindInactive, wipeDueAccounts } from '../account.ts';
 import { escalateGrievances } from '../legal/grievances.ts';
 import { enabledSources, pruneNews } from '../news/ingest.ts';
 import { sendSecurityTestEmail } from '../security-email.ts';
+import { JOB_SOURCE_HEADER, jobRuns, recordJobRun } from '../job-runs.ts';
+import { recomputeHotScores } from '../content/hot-scores.ts';
 
 export function jobRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -32,8 +35,31 @@ export function jobRoutes() {
 			body
 		});
 		if (!ok) throw errors.forbidden();
+		const started = Date.now();
 		await next();
+		// Last run per job for the admin card. A failed write here never fails the job.
+		try {
+			const res = c.res.clone();
+			await recordJobRun(c.env.DB, {
+				name: new URL(c.req.url).pathname.replace(/^\/api\/jobs\//, '').slice(0, 40),
+				ok: res.ok,
+				status: res.status,
+				ms: Date.now() - started,
+				summary: (await res.text()).slice(0, 300),
+				source: c.req.header(JOB_SOURCE_HEADER) ?? 'actions'
+			});
+		} catch (err) {
+			console.log(
+				JSON.stringify({ level: 'warn', event: 'job_run_record_failed', error: String(err) })
+			);
+		}
 	});
+
+	// Last run and result of every job (Run workflow › job-status), for checks from Actions.
+	r.post('/jobs/job-status', async (c) => c.json({ jobs: await jobRuns(c.env.DB) }));
+
+	// Hourly: Top scores for posts from the last 30 days.
+	r.post('/jobs/hot-scores', async (c) => c.json(await recomputeHotScores(c.env)));
 
 	// News ingest (every 30 minutes): the allowlist to fetch, then the 30-day clean-up.
 	r.post('/jobs/news-sources', async (c) => c.json({ sources: await enabledSources(c.env) }));

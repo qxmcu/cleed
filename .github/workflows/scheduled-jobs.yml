@@ -1,17 +1,14 @@
-# Cleed's scheduled jobs (build-spec › Notifications › Web Push step 5, Key user flow 7). Each calls an
-# HMAC-signed Worker endpoint; JOBS_HMAC_KEY must hold the same value as the Worker secret.
+# Cleed's scheduled jobs run from GitHub Actions. Each calls an HMAC-signed Worker endpoint;
+# JOBS_HMAC_KEY must hold the same value as the Worker secret.
 name: Scheduled jobs
 
+# Time-critical jobs (notification outbox, ban sync, moderation recheck and Track A auto-lift,
+# daily reset with retention and account deletion, DM compaction, grievance escalation, Top
+# scores, Ship Friday) run on Cloudflare Cron Triggers in the cleed-cron Worker (workers/cron).
+# Actions keeps the Builder bio checks, which fetch outside pages, and manual runs of any job.
 on:
   schedule:
-    - cron: '*/10 * * * *' # notification outbox
-    - cron: '17 * * * *' # ban-list sync
-    - cron: '7,27,47 * * * *' # moderation recheck
-    - cron: '35 18 * * *' # daily counter reset (00:05 IST)
-    - cron: '30 4 * * 1' # Ship Friday scoring (Monday 10:00 IST)
     - cron: '5,20,35,50 * * * *' # Builder bio checks
-    - cron: '1,16,31,46 * * * *' # grievance escalation (repeats until acknowledged)
-    - cron: '9,24,39,54 * * * *' # pack 90-day-old chat messages into compressed blocks
   workflow_dispatch:
     inputs:
       job:
@@ -28,7 +25,9 @@ on:
             moderation-recheck,
             grievance-escalate,
             dm-compact,
-            email-test
+            hot-scores,
+            email-test,
+            job-status
           ]
       week:
         description: Ship Friday week to re-score (e.g. 2026-W50); empty = last week
@@ -58,14 +57,7 @@ jobs:
           INPUT: ${{ inputs.job }}
         run: |
           case "$SCHEDULE" in
-            '*/10 * * * *') job=notify-flush ;;
-            '17 * * * *') job=ban-sync ;;
-            '7,27,47 * * * *') job=moderation-recheck ;;
-            '35 18 * * *') job=daily-reset ;;
-            '30 4 * * 1') job=ship-friday ;;
             '5,20,35,50 * * * *') job=builder-checks ;;
-            '1,16,31,46 * * * *') job=grievance-escalate ;;
-            '9,24,39,54 * * * *') job=dm-compact ;;
             *) job="$INPUT" ;;
           esac
           echo "job=$job" >> "$GITHUB_OUTPUT"

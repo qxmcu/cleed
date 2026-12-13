@@ -1,4 +1,5 @@
 import { ulid } from '../../shared/ulid.ts';
+import { jobRuns } from '../job-runs.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { testFeedFetch, urlAllowed } from '../content/unfurl.ts';
 import { Db } from '../db.ts';
@@ -36,6 +37,19 @@ function text(raw: unknown, max: number) {
 }
 
 const ANALYTICS_KEYS = new Set(['worker_requests', 'd1_rows_read', 'd1_rows_written']);
+
+// How often each scheduled job runs, in minutes (workers/cron/schedule.ts, news-ingest.yml).
+const JOB_EVERY_MIN: Record<string, number> = {
+	'notify-flush': 10,
+	'grievance-escalate': 15,
+	'dm-compact': 15,
+	'moderation-recheck': 20,
+	'ban-sync': 60,
+	'hot-scores': 60,
+	'daily-reset': 1440,
+	'ship-friday': 10080,
+	'news-sources': 30
+};
 
 export async function dashboard(env: Env, db: Db, now = Date.now()) {
 	const date = new Date(now).toISOString().slice(0, 10);
@@ -103,9 +117,15 @@ export async function dashboard(env: Env, db: Db, now = Date.now()) {
 		 (SELECT count(*) FROM ai_labels WHERE needs_human = 1 AND overturned = 0) AS ai_flags,
 		 (SELECT count(*) FROM appeals WHERE status = 'open') AS appeals`
 	);
+	const jobs = (await jobRuns(env.DB)).map((j) => ({
+		...j,
+		// Late: no run for over twice the job's interval (only for jobs on a fixed schedule).
+		late: JOB_EVERY_MIN[j.name] ? now - j.last_run > 2 * JOB_EVERY_MIN[j.name]! * 60_000 : false
+	}));
 	return {
 		date,
 		queue,
+		jobs,
 		usage: limits.map(([key, name, limit]) => ({
 			name,
 			limit,

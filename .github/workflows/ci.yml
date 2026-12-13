@@ -76,6 +76,18 @@ jobs:
         run: pnpm exec wrangler deploy -c workers/dm/wrangler.jsonc
       - name: Deploy Worker
         run: pnpm exec wrangler deploy
+      # Cron Triggers for the time-critical jobs; binds the main Worker, so it deploys after it.
+      - name: Deploy cron Worker (cleed-cron)
+        run: pnpm exec wrangler deploy -c workers/cron/wrangler.jsonc
+      - name: Give cleed-cron the jobs signing key (never printed)
+        env:
+          JOBS_HMAC_KEY: ${{ secrets.JOBS_HMAC_KEY }}
+        run: |
+          if [ -z "$JOBS_HMAC_KEY" ]; then
+            echo "::warning::JOBS_HMAC_KEY is not set in GitHub secrets; cleed-cron calls will be refused"
+            exit 0
+          fi
+          printf '%s' "$JOBS_HMAC_KEY" | pnpm exec wrangler secret put JOBS_HMAC_KEY -c workers/cron/wrangler.jsonc
       - name: Create DATA_KEY once if it is missing (never rotated here, never printed)
         run: |
           if pnpm exec wrangler secret list --format json | grep -q '"DATA_KEY"'; then
