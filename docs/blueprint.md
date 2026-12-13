@@ -51,7 +51,7 @@ The whole stack fits in free tiers if you follow one rule: request handlers only
 | AI moderation | Workers AI: Llama Guard 3 8B + a small Llama | 10,000 Neurons/day | \~2–3 Neurons per short post check, so roughly 3,000+ checks/day. Measure in the dashboard. |
 | AI fallback | Groq free tier | Per model; Llama 3.1 8B currently 14,400 requests/day | Fallback only. A third-party guide says free caps drop to 100/model/day from 14 Dec 2026, so check the console before relying on it. |
 | Background jobs | GitHub Actions, public repo | Standard runners free and unlimited for public repos | News ingest every 30 min, AI news briefs, sitemap, digest |
-| Bot shield | Turnstile + WAF + AI Crawl Control | Free | Turnstile on sign-up and first post |
+| Bot shield | Turnstile + WAF + AI Crawl Control | Free | Turnstile on the first post only, fail-open (sign-in relies on the OAuth provider and a rate limit) |
 | Admin | Cloudflare Zero Trust Access | Free up to 50 seats | /admin locked at the edge |
 | Alerts | Discord webhook | Free | Mod queue pings to your phone |
 
@@ -72,7 +72,7 @@ Apple sign-in is left out because it needs a paid Apple developer account ($99/y
 
 | Tier | How you get it | What you can do |
 | --- | --- | --- |
-| Member | Sign in with any provider + Turnstile | Read, comment, vote, give feedback, join communities, post in Discussion, Ask and News |
+| Member | Sign in with any provider | Read, comment, vote, give feedback, join communities, post in Discussion, Ask and News |
 | Builder | Any one of: an active GitHub or GitLab account with a public non-fork repo (auto-checked); a Behance, Dribbble or itch.io profile with a verification code in the bio; a personal site with a `<meta name="cleed-verify">` tag; or 1 build approved from the manual queue | Everything Members can do, plus post Show & Tell and Devlog builds, appear on Ship Friday, and create communities (with 100+ karma) |
 
 **Account rules**
@@ -120,7 +120,7 @@ Cleed's pitch is **glass-box moderation**. AI reads every post and comment withi
 
 **How a post flows through**
 
-1. **Instant rules (0 AI calls):** rate limit, Turnstile on first post, duplicate check against the author's last 10 posts, link checked against a blocklist and Google Safe Browsing.
+1. **Instant rules (0 AI calls):** rate limit, Turnstile on first post (fail-open: with no valid token the post is held for review and the account gets stricter new-account limits for 7 days), duplicate check against the author's last 10 posts, link checked against a blocklist and Google Safe Browsing.
 2. **AI check, right after the post is saved:** two calls run in `ctx.waitUntil`, so the author never waits.
    - Llama Guard 3 8B for safety categories (violence, sexual content involving minors, self-harm, hate, etc.).
    - A small Llama with a Cleed rubric that returns strict JSON: `{spam, zero_effort, self_promo, personal_attack, wrong_flair, confidence, reason}`.
@@ -483,7 +483,7 @@ AI-written code needs these checked by hand. Pair-programming tools often get ex
 - [ ] Link unfurler: https on port 443 only, private and loopback IPs blocked, 3 s timeout, 100 KB read cap, max 2 redirects re-checked
 - [ ] `/api/ingest`: HMAC signature + 5-minute timestamp window; secret stored only in GitHub Actions secrets and Worker secrets
 - [ ] /admin behind Cloudflare Zero Trust **and** a server-side role check; every mod action written to an append-only `moderation_actions` table
-- [ ] Rate Limiting binding on login, post, comment, vote and upload; Turnstile on sign-up and first post
+- [ ] Rate Limiting binding on login, post, comment, vote and upload; fail-open Turnstile on the first post (none on sign-in)
 - [ ] AI prompts treat user text as data; model output schema-validated; invalid output = "needs human review"
 - [ ] Ban = sessions deleted + `banned:{user_id}` in KV + HMAC fingerprints of every linked provider ID
 - [ ] CSAM Scanning Tool on, $1 billing alert set, Dependabot and secret scanning on in the repo

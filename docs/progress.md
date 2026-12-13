@@ -60,6 +60,11 @@ Updated by the AI coding agent at the end of every task.
   - `pnpm check`: 0 errors. `pnpm lint`: clean.
   - Unit and API tests: 206 passed (permissions, karma, votes, consent, onboarding, posting, uploads, notifications, Web Push crypto, feeds and their `rows_read`).
   - Playwright: 114 passed and 3 skipped (width-specific). Key user flows 1, 3, 5 and 10 pass at 360, 768 and 1440 px against the stub server (`tests/stub/server.ts`); `scripts/test-dev-vars.ts` writes test-only `.dev.vars`.
+- Fixes after the Phase 2 deploy (13 Dec 2026):
+  - **Sign-in works with ad blockers.** Ad blockers block `challenges.cloudflare.com`, so every sign-in failed the Turnstile check. Turnstile is gone from sign-in; the OAuth provider is the bot check and the RL_AUTH limit stays.
+  - **Fail-open human check on the first post** (editor and onboarding step 5). The widget loads in the background and gets 5 s. With no valid token the post is still accepted, held for review (`posts.held_reason = 'human_check'`), and the account is marked `users.human_check = 'unverified'`: for 7 days its posts, comments and reports also go through `RL_WRITE_NEW` (5 a minute) and links stay blocked. A calm note appears when the widget is blocked. Migration `0003_human_check.sql`; tests in `tests/api/human-check.test.ts`, `tests/api/auth.test.ts` and `tests/e2e/flows/human-check.test.ts` (a stand-in widget at `/dev/turnstile-stub`, development only).
+  - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
+  - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
 ## Decisions (Phase 1 review, 12 Dec 2026)
 - Report reasons approved; added to the spec's Report dialog row.
@@ -78,7 +83,7 @@ Updated by the AI coding agent at the end of every task.
 - Tests use the stub server; no localhost OAuth apps.
 
 ## In progress
-- Phase 2 review.
+- Phase 3.
 
 ## Deferred from Phase 2 (spec items not built yet)
 - Ship Friday tab and results (no entries exist yet; the landing page shows the spec's empty state).
