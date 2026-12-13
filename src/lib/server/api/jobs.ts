@@ -14,6 +14,7 @@ import { pendingChecks, recordResults } from '../content/builder-checks.ts';
 import { expireRequests } from '../consent/teen.ts';
 import { remindInactive, wipeDueAccounts } from '../account.ts';
 import { escalateGrievances } from '../legal/grievances.ts';
+import { enabledSources, pruneNews } from '../news/ingest.ts';
 
 export function jobRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -30,6 +31,10 @@ export function jobRoutes() {
 		if (!ok) throw errors.forbidden();
 		await next();
 	});
+
+	// News ingest (every 30 minutes): the allowlist to fetch, then the 30-day clean-up.
+	r.post('/jobs/news-sources', async (c) => c.json({ sources: await enabledSources(c.env) }));
+	r.post('/jobs/news-prune', async (c) => c.json(await pruneNews(c.env)));
 
 	// Weekly, Monday 10:00 IST: rank last week's entries. The body may name a week to re-run
 	// (scoring is idempotent; Marks, karma and notifications go out on the first run only).
