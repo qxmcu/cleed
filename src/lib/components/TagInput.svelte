@@ -263,6 +263,10 @@
 		background: var(--hover);
 	}
 
+	.suggestions li:active {
+		background: var(--pressed);
+	}
+
 	.status {
 		margin: 0;
 		color: var(--muted);

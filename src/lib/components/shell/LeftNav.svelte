@@ -106,6 +106,10 @@
 		background: var(--hover);
 	}
 
+	.item:active {
+		background: var(--pressed);
+	}
+
 	.item.active {
 		background: var(--selected);
 		font-weight: 600;
@@ -129,6 +133,10 @@
 
 	.toggle:hover {
 		background: var(--hover);
+	}
+
+	.toggle:active {
+		background: var(--pressed);
 	}
 
 	.joined {

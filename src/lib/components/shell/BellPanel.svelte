@@ -138,6 +138,11 @@
 		background: var(--hover);
 	}
 
+	.link:active,
+	.all:active {
+		background: var(--pressed);
+	}
+
 	.link:focus-visible,
 	.all:focus-visible {
 		outline: 2px solid var(--focus-ring);

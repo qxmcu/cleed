@@ -7,6 +7,9 @@
 
 html {
 	text-size-adjust: 100%;
+
+	/* No blue tap box on mobile; controls show the tonal --pressed fill on :active instead. */
+	-webkit-tap-highlight-color: transparent;
 }
 
 body {

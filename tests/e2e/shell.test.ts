@@ -107,3 +107,30 @@ test('feed card titles sit at heading level 2 under the page h1', async ({ page 
 		page.getByRole('heading', { level: 2, name: 'Monsoon Alerts CLI' }).first()
 	).toBeVisible();
 });
+
+test('taps show no blue highlight box; the bottom bar uses the tonal pressed fill', async ({
+	page,
+	viewport
+}) => {
+	test.skip(viewport!.width >= 768, 'the bottom bar is phone-only');
+	await page.goto('/dev/shell', { waitUntil: 'networkidle' });
+	const tap = await page.evaluate(() =>
+		getComputedStyle(document.documentElement).getPropertyValue('-webkit-tap-highlight-color')
+	);
+	expect(tap.replace(/\s/g, '')).toBe('rgba(0,0,0,0)');
+	const tab = page.locator('nav.bottombar a').first();
+	const box = (await tab.boundingBox())!;
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.down();
+	const pressed = await tab.evaluate((el) => getComputedStyle(el).backgroundColor);
+	const token = await page.evaluate(() => {
+		const probe = document.createElement('div');
+		probe.style.background = 'var(--pressed)';
+		document.body.appendChild(probe);
+		const c = getComputedStyle(probe).backgroundColor;
+		probe.remove();
+		return c;
+	});
+	await page.mouse.up();
+	expect(pressed).toBe(token);
+});

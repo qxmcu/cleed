@@ -178,6 +178,10 @@
 		background: var(--hover);
 	}
 
+	.line:active {
+		background: var(--pressed);
+	}
+
 	.line:focus-visible {
 		outline: 2px solid var(--focus-ring);
 		outline-offset: 2px;

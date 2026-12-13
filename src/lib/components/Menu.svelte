@@ -227,6 +227,10 @@
 		background: var(--hover);
 	}
 
+	.item:active {
+		background: var(--pressed);
+	}
+
 	.item.danger {
 		color: var(--clay-text);
 	}

@@ -204,6 +204,10 @@
 		background: var(--hover);
 	}
 
+	.icon-btn:active {
+		background: var(--pressed);
+	}
+
 	button.icon-btn {
 		border: 0;
 		background: transparent;

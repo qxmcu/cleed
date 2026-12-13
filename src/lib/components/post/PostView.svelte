@@ -675,6 +675,10 @@
 		background: var(--hover);
 	}
 
+	.links a:active {
+		background: var(--pressed);
+	}
+
 	.link-card {
 		display: grid;
 		gap: var(--space-1);
@@ -688,6 +692,10 @@
 
 	.link-card:hover {
 		background: var(--hover);
+	}
+
+	.link-card:active {
+		background: var(--pressed);
 	}
 
 	.labels {

@@ -141,6 +141,10 @@
 		background: var(--hover);
 	}
 
+	.drop:active {
+		background: var(--pressed);
+	}
+
 	.drop:focus-visible,
 	.remove:focus-visible {
 		outline: 2px solid var(--focus-ring);
@@ -192,5 +196,9 @@
 
 	.remove:hover {
 		background: var(--hover);
+	}
+
+	.remove:active {
+		background: var(--pressed);
 	}
 </style>

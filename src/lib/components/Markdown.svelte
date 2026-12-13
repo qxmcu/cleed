@@ -132,6 +132,10 @@
 		background: var(--hover);
 	}
 
+	.md :global(:where(.code-copy, .code-more):active) {
+		background: var(--pressed);
+	}
+
 	.md :global(.tok-kw) {
 		color: var(--terracotta-text);
 	}
@@ -172,6 +176,10 @@
 
 	.md :global(.embed:hover) {
 		background: var(--hover);
+	}
+
+	.md :global(.embed:active) {
+		background: var(--pressed);
 	}
 
 	.md :global(.masked) {

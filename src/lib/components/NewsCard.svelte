@@ -199,6 +199,10 @@
 		background: var(--hover);
 	}
 
+	.ext:active {
+		background: var(--pressed);
+	}
+
 	.icon {
 		display: grid;
 		place-items: center;

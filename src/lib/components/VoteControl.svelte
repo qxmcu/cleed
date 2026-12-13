@@ -224,4 +224,8 @@
 	.reasons button:hover {
 		background: var(--hover);
 	}
+
+	.reasons button:active {
+		background: var(--pressed);
+	}
 </style>

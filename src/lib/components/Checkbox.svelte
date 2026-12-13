@@ -86,6 +86,10 @@
 		background: var(--hover);
 	}
 
+	.check:active .box {
+		background: var(--pressed);
+	}
+
 	input:checked + .box {
 		background: var(--selected);
 	}

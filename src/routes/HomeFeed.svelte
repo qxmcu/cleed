@@ -369,6 +369,10 @@
 		background: var(--hover);
 	}
 
+	.composer:active {
+		background: var(--pressed);
+	}
+
 	.composer:focus-visible {
 		outline: 2px solid var(--focus-ring);
 		outline-offset: 2px;

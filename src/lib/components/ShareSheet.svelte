@@ -89,6 +89,10 @@
 		background: var(--hover);
 	}
 
+	.item:active {
+		background: var(--pressed);
+	}
+
 	.url {
 		margin: var(--space-3) 0 0;
 		color: var(--muted);

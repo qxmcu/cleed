@@ -94,6 +94,10 @@
 		background: var(--hover);
 	}
 
+	.radio:active .dot {
+		background: var(--pressed);
+	}
+
 	input:checked + .dot {
 		background: var(--selected);
 	}
