@@ -33,11 +33,13 @@
 		<h2 id="trust-title">How Cleed is run</h2>
 		<p>
 			AI labels show why a post was flagged, and people make the final moderation decisions. Cleed’s
-			code is open source.
+			code is open source. Built by one student with AI pair-programming, every change reviewed.
 		</p>
 		<ul>
 			<li><a href="/legal/moderation">Moderation and AI transparency</a></li>
 			<li><a href="/promises">Promises</a></li>
+			<li><a href="/status">Status</a></li>
+			<li><a href="/changelog">Changelog</a></li>
 			<li><a href="https://github.com/qxmcu/cleed">GitHub</a></li>
 		</ul>
 	</section>

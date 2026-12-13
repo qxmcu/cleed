@@ -1,3 +1,13 @@
-# allow crawling everything by default
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /api/
+Disallow: /settings
+Disallow: /messages
+Disallow: /search
+Disallow: /notifications
+Disallow: /appeal
+Disallow: /consent/
+Disallow: /trusted/
+Disallow: /dev/
+
+Sitemap: https://cleed.fyi/sitemap.xml

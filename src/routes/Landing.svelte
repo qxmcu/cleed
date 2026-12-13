@@ -1023,13 +1023,16 @@
 		.chapter {
 			min-height: 72vh;
 			padding: var(--space-6) 0;
-			opacity: 0.35;
-			transition: opacity 0.4s var(--ease);
+
+			/* Inactive chapters step back to the muted text colour, not transparency, so every
+			   chapter keeps AA contrast. */
+			color: var(--muted);
+			transition: color 0.4s var(--ease);
 		}
 
 		.chapter.current,
 		.landing:not(.js) .chapter {
-			opacity: 1;
+			color: var(--paper);
 		}
 
 		.inline-scene {
