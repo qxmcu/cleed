@@ -54,3 +54,38 @@ CREATE TABLE community_invites (
 	revoked_at INTEGER
 ) STRICT;
 CREATE INDEX community_invites_community ON community_invites (community_id, created_at);
+
+-- 8–9. Photos and GIFs in comments and chat. Uploads also take small GIFs (still ≤ 200 KB,
+-- magic bytes checked). gif_library is the Cleed-hosted GIF set admins curate: the only GIFs
+-- allowed in chats with under-18s. A comment carries at most one photo or GIF.
+CREATE TABLE media_new (
+	sha256 TEXT PRIMARY KEY,
+	r2_key TEXT NOT NULL,
+	uploader_id TEXT REFERENCES users (id) ON DELETE SET NULL,
+	mime TEXT NOT NULL CHECK (mime IN ('image/webp', 'image/png', 'image/jpeg', 'image/gif')),
+	bytes INTEGER NOT NULL CHECK (bytes <= 204800),
+	ai_generated INTEGER NOT NULL DEFAULT 0 CHECK (ai_generated IN (0, 1)),
+	ref_count INTEGER NOT NULL DEFAULT 0,
+	width INTEGER NOT NULL,
+	height INTEGER NOT NULL,
+	thumbhash TEXT,
+	created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER))
+) STRICT;
+INSERT INTO media_new SELECT sha256, r2_key, uploader_id, mime, bytes, ai_generated, ref_count,
+	width, height, thumbhash, created_at FROM media;
+DROP TABLE media;
+ALTER TABLE media_new RENAME TO media;
+CREATE INDEX media_uploader ON media (uploader_id);
+
+CREATE TABLE gif_library (
+	seq INTEGER PRIMARY KEY,
+	sha256 TEXT NOT NULL UNIQUE REFERENCES media (sha256),
+	title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 80),
+	tags TEXT NOT NULL DEFAULT '' CHECK (length(tags) <= 200),
+	added_by TEXT REFERENCES users (id) ON DELETE SET NULL,
+	removed INTEGER NOT NULL DEFAULT 0 CHECK (removed IN (0, 1)),
+	created_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX gif_library_live ON gif_library (removed, seq);
+
+ALTER TABLE comments ADD COLUMN media TEXT CHECK (media IS NULL OR json_valid(media));

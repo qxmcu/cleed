@@ -27,6 +27,7 @@
 	import ReportDialog from '../ReportDialog.svelte';
 	import TextField from '../TextField.svelte';
 	import RelativeTime from '../RelativeTime.svelte';
+	import GifPicker, { type PickedGif } from '../GifPicker.svelte';
 	import { api } from '#lib/client/api.ts';
 	import { compressImage } from '#lib/client/compress.ts';
 	import { toast } from '../toast.svelte.ts';
@@ -58,6 +59,11 @@
 	let photo = $state<{ sha: string; preview: string } | null>(null);
 	let photoAlt = $state('');
 	let photoOpen = $state(false);
+	let gifOpen = $state(false);
+	async function sendGif(g: PickedGif) {
+		const res = await chat.sendGif(g.key);
+		if (!res.ok) toast('error', res.message);
+	}
 	let busy = $state(false);
 
 	onMount(() => {
@@ -525,6 +531,12 @@
 						<input type="file" accept="image/png,image/jpeg,image/webp" onchange={pickPhoto} />
 					</label>
 				{/if}
+				{#if c.allows.gifs}
+					<button type="button" class="icon-btn gif-btn" onclick={() => (gifOpen = true)}>
+						<span aria-hidden="true">GIF</span>
+						<span class="visually-hidden">Add a GIF</span>
+					</button>
+				{/if}
 				<label class="visually-hidden" for="dm-input">Message</label>
 				<textarea
 					id="dm-input"
@@ -578,6 +590,10 @@
 		30 days after you both delete them.
 	</p>
 </Dialog>
+
+{#if c.allows.gifs}
+	<GifPicker bind:open={gifOpen} allowUpload={c.allows.photos} onpick={sendGif} />
+{/if}
 
 <Dialog
 	bind:open={photoOpen}
@@ -960,6 +976,11 @@
 
 	.icon-btn:hover {
 		background: var(--hover);
+	}
+
+	.gif-btn {
+		font-size: var(--text-caption);
+		font-weight: 600;
 	}
 
 	.icon-btn:active {

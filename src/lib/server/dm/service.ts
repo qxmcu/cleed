@@ -32,6 +32,7 @@ import {
 import { eligibility, ELIGIBILITY_MESSAGE, pairKey, type Person } from './rules.ts';
 import { checkDmMessage } from './safety.ts';
 import { publish, kick } from './relay.ts';
+import { libraryGif } from '../content/gifs.ts';
 
 type Wait = (p: Promise<unknown>) => void;
 
@@ -394,7 +395,7 @@ export async function sendMessage(
 	db: Db,
 	me: SessionUser,
 	conversationId: string,
-	input: { text?: unknown; replyTo?: unknown; image?: unknown },
+	input: { text?: unknown; replyTo?: unknown; image?: unknown; gif?: unknown },
 	wait: Wait,
 	now = Date.now()
 ) {
@@ -402,11 +403,33 @@ export async function sendMessage(
 	const c = await loadMembership(db, me, conversationId);
 	await sendable(db, me, c);
 	const text = cleanText(input.text);
-	const image =
+	let image =
 		input.image && typeof input.image === 'object'
 			? (input.image as { sha?: unknown; alt?: unknown })
 			: null;
-	if (image) {
+	const gif =
+		input.gif && typeof input.gif === 'object' ? (input.gif as { sha?: unknown }) : null;
+	if (gif) {
+		// GIFs: any chat can send one from the Cleed GIF set. A GIF the sender uploaded counts
+		// as a photo, so it follows the photo rules (off in chats with under-18s).
+		if (!dmAllows(c.teen, uploadsEnabled(env)).gifs)
+			throw errors.badRequest('GIFs aren’t available yet.', 'dm_gifs_off');
+		const sha = typeof gif.sha === 'string' ? gif.sha : '';
+		const lib = await libraryGif(db, sha);
+		if (lib) image = { sha, alt: lib.title };
+		else {
+			if (!dmAllows(c.teen, uploadsEnabled(env)).photos)
+				throw errors.badRequest('Pick a GIF from the Cleed GIF set.', 'dm_gif_library_only');
+			const own = await db.first<{ mime: string }>(
+				'SELECT mime FROM media WHERE sha256 = ? AND uploader_id = ?',
+				sha,
+				me.id
+			);
+			if (!own || own.mime !== 'image/gif')
+				throw errors.badRequest('Upload the GIF again.', 'dm_media');
+			image = { sha, alt: 'GIF' };
+		}
+	} else if (image) {
 		if (!dmAllows(c.teen, uploadsEnabled(env)).photos)
 			throw errors.badRequest('Photos are off in this chat.', 'dm_photos_off');
 		const alt = typeof image.alt === 'string' ? image.alt.trim().slice(0, 300) : '';
@@ -424,7 +447,8 @@ export async function sendMessage(
 					)
 				: null;
 		if (!media) throw errors.badRequest('Upload the photo again.', 'dm_media');
-	} else if (!text) throw errors.badRequest('Write a message first.', 'dm_empty');
+	}
+	if (!image && !text) throw errors.badRequest('Write a message first.', 'dm_empty');
 	checkContent(c.teen, text);
 	const replyTo =
 		typeof input.replyTo === 'string' &&

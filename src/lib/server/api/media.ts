@@ -1,4 +1,5 @@
-// POST /api/upload (CLAUDE.md › Security: auth, ≤ 200 KB, magic bytes, WebP/PNG/JPEG only).
+// POST /api/upload (CLAUDE.md › Security: auth, ≤ 200 KB, magic bytes, WebP/PNG/JPEG only;
+// ?kind=gif also takes a GIF, for GIFs in comments and chat).
 // Behind UPLOADS_ENABLED: while it is not "true" (or R2 is not bound) the endpoint answers
 // 503 uploads_disabled and the UI hides every upload control.
 import { Hono } from 'hono';
@@ -8,6 +9,8 @@ import { enforceRateLimit } from '../ratelimit.ts';
 import { requireWriter } from '../permissions.ts';
 import { sha256Hex } from '../keys.ts';
 import { MAX_UPLOAD_BYTES, sniffImage } from '../content/image.ts';
+import { addGif, listGifs, removeGif } from '../content/gifs.ts';
+import { jsonBody } from './app.ts';
 
 export function uploadsEnabled(env: Env): boolean {
 	return env.UPLOADS_ENABLED === 'true' && !!env.MEDIA;
@@ -28,8 +31,14 @@ export function mediaRoutes() {
 		if (bytes.byteLength === 0) throw new ApiError(400, 'empty', 'That file is empty.');
 		if (bytes.byteLength > MAX_UPLOAD_BYTES)
 			throw new ApiError(413, 'too_large', 'Images must be 200 KB or smaller.');
-		const info = sniffImage(bytes);
-		if (!info) throw new ApiError(415, 'unsupported_type', 'Use a WebP, PNG or JPEG image.');
+		const gif = c.req.query('kind') === 'gif';
+		const info = sniffImage(bytes, { gif });
+		if (!info)
+			throw new ApiError(
+				415,
+				'unsupported_type',
+				gif ? 'Use a GIF, WebP, PNG or JPEG image.' : 'Use a WebP, PNG or JPEG image.'
+			);
 		const thumbhash = c.req.header('x-thumbhash') ?? null;
 		if (thumbhash !== null && !/^[A-Za-z0-9+/=_-]{8,64}$/.test(thumbhash))
 			throw new ApiError(400, 'bad_request', 'That request was not valid.');
@@ -59,5 +68,21 @@ export function mediaRoutes() {
 		}
 		return c.json({ key: sha, width: info.width, height: info.height, thumbhash }, 201);
 	});
+	// The Cleed-hosted GIF set: anyone signed in browses it; admins curate it.
+	r.get('/gifs', async (c) => {
+		if (!c.get('me')) throw new ApiError(401, 'unauthorized', 'Sign in first.');
+		return c.json(
+			await listGifs(c.env, c.get('db'), {
+				q: c.req.query('q') ?? '',
+				cursor: c.req.query('cursor') ?? null
+			})
+		);
+	});
+	r.post('/admin/gifs', async (c) =>
+		c.json(await addGif(c.env, c.get('db'), c.get('me'), await jsonBody(c.req.raw)), 201)
+	);
+	r.delete('/admin/gifs/:key', async (c) =>
+		c.json(await removeGif(c.env, c.get('me'), c.req.param('key')))
+	);
 	return r;
 }

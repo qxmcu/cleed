@@ -8,7 +8,8 @@
 		['communities', 'Communities'],
 		['news-sources', 'News sources'],
 		['grievances', 'Grievances and legal'],
-		['controls', 'Controls']
+		['controls', 'Controls'],
+		['gifs', 'GIFs']
 	] as const;
 </script>
 

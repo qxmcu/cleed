@@ -88,6 +88,8 @@ export type PostPage = {
 	canComment: boolean;
 	canDownvote: boolean;
 	comments: Awaited<ReturnType<typeof loadComments>>;
+	/** Photo and GIF uploads are switched on (R2 bound and UPLOADS_ENABLED). */
+	uploads: boolean;
 };
 
 type Row = {
@@ -363,6 +365,8 @@ export async function loadPostPage(
 		matureMode,
 		canComment: !!me && me.status === 'active' && p.status === 'live' && !p.is_locked,
 		canDownvote: !!me && (isAdmin(me) || me.karma >= 50),
+		/** Photo and GIF buttons in the comment box. */
+		uploads: env.UPLOADS_ENABLED === 'true' && !!env.MEDIA,
 		comments
 	};
 }

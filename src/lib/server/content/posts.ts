@@ -599,6 +599,7 @@ export async function afterPublish(
 		id: string;
 		url: string;
 		input: Pick<PostInput, 'title' | 'body' | 'link' | 'type' | 'build'> & {
+			quoteOf?: string | null;
 			hubId?: string | null;
 		};
 	}

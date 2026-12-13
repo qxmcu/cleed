@@ -29,6 +29,8 @@ export type DmTeen = 'none' | 'teen' | 'mixed';
 export function dmAllows(teen: DmTeen, uploadsEnabled: boolean) {
 	return {
 		photos: uploadsEnabled && teen === 'none',
+		/** GIFs from the Cleed GIF set work in every chat, teen chats included. */
+		gifs: uploadsEnabled,
 		/** Teen ↔ teen: links are off. Teen ↔ adult: links show only as safe previews. */
 		links: teen !== 'teen',
 		linkPreviewOnly: teen === 'mixed'

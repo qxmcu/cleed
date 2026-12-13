@@ -648,6 +648,7 @@
 			label={isDiscussion ? 'Join the discussion' : 'Add a comment'}
 			placeholder={isDiscussion ? 'Join the discussion' : 'Add a comment'}
 			onposted={refreshComments}
+			uploads={data.uploads}
 		/>
 	{:else if !data.signedIn && !gone && !post.isLocked}
 		<p class="muted"><a href={signInHref}>Sign in</a> to comment.</p>
