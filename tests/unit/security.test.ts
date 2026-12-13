@@ -5,7 +5,7 @@ import { API_CSP, applySecurityHeaders } from '#lib/server/headers.ts';
 import { enforceRateLimit } from '#lib/server/ratelimit.ts';
 import { decrypt, encrypt } from '#lib/server/crypto.ts';
 
-const ORIGIN = 'https://cleed.qxmcu.workers.dev';
+const ORIGIN = 'https://cleed.fyi';
 
 describe('CSRF', () => {
 	const token = newCsrfToken();

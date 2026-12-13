@@ -52,9 +52,9 @@ test('feature story and safety section render and reveal on scroll', async ({ pa
 		await h.scrollIntoViewIfNeeded();
 		await expect(h).toBeVisible();
 	}
-	const safety = page.getByRole('heading', { name: 'Glass-box moderation' });
+	const safety = page.getByRole('heading', { name: 'Moderation you can see' });
 	await safety.scrollIntoViewIfNeeded();
-	await expect(page.getByRole('heading', { name: 'Humans decide' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'People decide' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Teen accounts' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'AI slop marks' })).toBeVisible();
 	const card = page.locator('.safety-grid li').first();

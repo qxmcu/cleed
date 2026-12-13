@@ -444,7 +444,7 @@ describe('grievances and copyright notices (checkpoints 13, 14)', () => {
 				kind: 'intimate_or_impersonation',
 				name: 'A',
 				email: 'a@example.com',
-				url: 'https://cleed.qxmcu.workers.dev/p/01ABCDEFGHJKMNPQRSTVWXYZ12',
+				url: 'https://cleed.fyi/p/01ABCDEFGHJKMNPQRSTVWXYZ12',
 				description: 'Someone posted a fake of me',
 				accurate: true
 			}
@@ -480,7 +480,7 @@ describe('grievances and copyright notices (checkpoints 13, 14)', () => {
 			email: 'o@example.com',
 			address: '1 Road, Kochi',
 			work: 'My photograph of the backwaters',
-			url: 'https://cleed.qxmcu.workers.dev/p/01ABCDEFGHJKMNPQRSTVWXYZ12',
+			url: 'https://cleed.fyi/p/01ABCDEFGHJKMNPQRSTVWXYZ12',
 			proof: 'Original RAW file',
 			notFairDealing: 'It is copied in full without credit',
 			accurate: true,

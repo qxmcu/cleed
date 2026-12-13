@@ -18,6 +18,7 @@ import { requestUsers } from '#lib/server/api/context.ts';
 import { loadAppealSession } from '#lib/server/auth/appeal-session.ts';
 import { appealRouteAllowed } from '#lib/server/moderation/policy.ts';
 import { loadShellUser } from '#lib/server/shell.ts';
+import { legacyRedirect } from '#lib/server/legacy-host.ts';
 
 // Paths a member who hasn't finished onboarding may still open.
 const ONBOARDING_OPEN = /^\/(onboarding|auth|api|legal|signin|consent|appeal|_app|dev)(\/|$)/;
@@ -34,6 +35,9 @@ const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.requestId = ulid();
 	const { request, url, cookies } = event;
+
+	const moved = legacyRedirect(url, request.method, env.PUBLIC_ORIGIN);
+	if (moved) return moved;
 
 	let token = cookies.get(CSRF_COOKIE);
 	if (!token) {

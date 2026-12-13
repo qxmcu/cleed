@@ -52,7 +52,7 @@ export function postRoutes() {
 			throw new ApiError(
 				400,
 				'body_too_long',
-				`That's over ${BODY_MAX.toLocaleString('en-IN')} characters.`
+				`That's over ${BODY_MAX.toLocaleString('en-GB')} characters.`
 			);
 		const words = await moderationWordLists(c.env);
 		const mask = masksSwears(me);

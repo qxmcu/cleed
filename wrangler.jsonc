@@ -1,6 +1,7 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	// Served at https://cleed.qxmcu.workers.dev until the custom domain exists.
+	// Served at https://cleed.fyi (custom domain attached in the Cloudflare dashboard). Requests to the
+	// old https://cleed.qxmcu.workers.dev address get a 301 to cleed.fyi in src/lib/server/legacy-host.ts.
 	"name": "cleed",
 	"account_id": "6589515d021b1082a7305ec9f7ff963b",
 	"compatibility_date": "2026-12-01",
@@ -9,9 +10,9 @@
 	"assets": { "binding": "ASSETS" },
 	"observability": { "enabled": true },
 	"vars": {
-		"PUBLIC_ORIGIN": "https://cleed.qxmcu.workers.dev",
-		// dev_outbox until the domain is bought and Resend is connected
-		"EMAIL_MODE": "dev_outbox",
+		"PUBLIC_ORIGIN": "https://cleed.fyi",
+		// Resend (RESEND_API_KEY secret) from noreply@cleed.fyi; falls back to the dev outbox if it fails.
+		"EMAIL_MODE": "resend",
 		"APP_ENV": "production",
 		"GROQ_MODERATION_ENABLED": "false",
 		// Image uploads stay off until R2 is enabled and bound as MEDIA.
@@ -19,7 +20,7 @@
 		"TEEN_SIGNUP_ENABLED": "false",
 		"COMMUNITY_CREATE_OPEN": "false",
 		"DM_SOCKET_ORIGIN": "wss://cleed-dm.qxmcu.workers.dev",
-		"VAPID_SUBJECT": "https://cleed.qxmcu.workers.dev"
+		"VAPID_SUBJECT": "https://cleed.fyi"
 	},
 	"d1_databases": [
 		{

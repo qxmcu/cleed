@@ -1,11 +1,11 @@
 ---
 title: Terms of Service
-version: 1.2
+version: 1.3
 effective: 2026-12-13
 summary: The rules for using Cleed, what you own, and what Cleed is responsible for.
 ---
 
-These terms are an agreement between you and Cleed ("Cleed", "we"), an open-source website for builders. By creating an account you agree to them. If you don't agree, you can still read public pages without an account.
+These terms are an agreement between you and Cleed ("Cleed", "we"), an open-source website for builders at [cleed.fyi](https://cleed.fyi). By creating an account you agree to them. If you don't agree, you can still read public pages without an account.
 
 ## Who can use Cleed
 
@@ -101,6 +101,7 @@ Questions and complaints go to the Grievance Officer; see [Grievance Redressal](
 
 ## Changelog
 
+- **1.3 (13 Dec 2026):** Cleed's address is now cleed.fyi.
 - **1.2 (13 Dec 2026):** Added group chats, reposts, AI marks, Build discovery and private communities.
 - **1.1 (13 Dec 2026):** Added Direct messages.
 - **1.0 (13 Dec 2026):** First draft.

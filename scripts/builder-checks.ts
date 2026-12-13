@@ -8,7 +8,7 @@ if (!secret) {
 	console.error('JOBS_HMAC_KEY is not set');
 	process.exit(2);
 }
-const origin = process.argv[2] ?? 'https://cleed.qxmcu.workers.dev';
+const origin = process.argv[2] ?? 'https://cleed.fyi';
 const PROFILE = /^https:\/\/((www\.)?behance\.net|dribbble\.com|[a-z0-9-]{2,40}\.itch\.io)(\/|$)/;
 const MAX_BYTES = 1024 * 1024;
 

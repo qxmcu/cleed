@@ -257,7 +257,7 @@
 			if (!d.build.name.trim()) e.name = 'Give your build a name.';
 			if (!d.build.oneLiner.trim()) e.oneLiner = 'Add a one-liner.';
 		} else if (!d.body.trim()) e.body = 'Write something first.';
-		if (length > max) e.body = `That's over ${max.toLocaleString('en-IN')} characters.`;
+		if (length > max) e.body = `That's over ${max.toLocaleString('en-GB')} characters.`;
 		if (cover.some((i) => !i.alt.trim())) e.cover = 'Add alt text to the cover.';
 		if (images.some((i) => !i.alt.trim())) e.images = 'Add alt text to every image.';
 		fieldErrors = e;
@@ -577,7 +577,7 @@
 
 	<footer class="submit">
 		<span class="muted" aria-live="polite">
-			{length.toLocaleString('en-IN')}/{max.toLocaleString('en-IN')}
+			{length.toLocaleString('en-GB')}/{max.toLocaleString('en-GB')}
 			{#if saved}· Draft saved{/if}
 		</span>
 		<Button type="submit" variant="primary" loading={busy} needsNetwork>

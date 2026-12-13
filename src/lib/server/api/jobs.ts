@@ -17,6 +17,7 @@ import { expireRequests } from '../consent/teen.ts';
 import { remindInactive, wipeDueAccounts } from '../account.ts';
 import { escalateGrievances } from '../legal/grievances.ts';
 import { enabledSources, pruneNews } from '../news/ingest.ts';
+import { sendSecurityTestEmail } from '../security-email.ts';
 
 export function jobRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -77,6 +78,10 @@ export function jobRoutes() {
 		});
 		return c.json(await recordResults(c.env, results));
 	});
+
+	// Run by hand: sends a test security email to each admin and reports Resend's delivery
+	// status (never the addresses), to confirm the email provider works end to end.
+	r.post('/jobs/email-test', async (c) => c.json(await sendSecurityTestEmail(c.env)));
 
 	r.post('/jobs/notify-flush', async (c) => c.json(await flushOutbox(c.env)));
 

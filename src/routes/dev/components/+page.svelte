@@ -913,7 +913,7 @@
 />
 <ShareSheet
 	bind:open={share}
-	url="https://cleed.qxmcu.workers.dev/p/p1/monsoon-alerts-cli"
+	url="https://cleed.fyi/p/p1/monsoon-alerts-cli"
 	title="Monsoon Alerts CLI"
 />
 <Toaster />

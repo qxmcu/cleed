@@ -1,7 +1,7 @@
 // Account and security emails (build-spec › Notifications: new device, provider linked/unlinked).
 // Sent to the member's most recently linked verified address; nothing is sent if there is none.
 import { decrypt } from './crypto.ts';
-import { sendEmail } from './email.ts';
+import { resendStatus, sendEmail } from './email.ts';
 import { PROVIDER_NAMES, type Provider } from './auth/providers.ts';
 
 export async function primaryEmail(env: Env, userId: string): Promise<string | null> {
@@ -70,4 +70,42 @@ export async function sendProviderEmail(
 			`If you didn't do this, sign out everywhere and review your sign-in methods: ${settingsUrl(env)}`
 		].join('\n')
 	});
+}
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * A test security email to every admin with a verified address, then Resend's delivery status
+ * for each (polled for up to ~9 s). Returns no addresses.
+ */
+export async function sendSecurityTestEmail(env: Env) {
+	const { results: admins } = await env.DB.prepare(
+		"SELECT id FROM users WHERE role = 'admin' AND status = 'active' LIMIT 3"
+	).all<{ id: string }>();
+	const sent: { provider: string; providerId?: string; status: string | null }[] = [];
+	for (const a of admins) {
+		const to = await primaryEmail(env, a.id);
+		if (!to) continue;
+		const res = await sendEmail(env, {
+			to,
+			userId: a.id,
+			template: 'security_test',
+			subject: 'Cleed security email test',
+			body: [
+				'This is a test of Cleed account and security emails.',
+				'',
+				'It was sent by the email-test job to check that email delivery works. There is nothing to do.',
+				`Sign-in settings: ${settingsUrl(env)}`
+			].join('\n')
+		});
+		sent.push({ provider: res.provider, providerId: res.providerId, status: null });
+	}
+	for (let i = 0; i < 3 && sent.some((s) => s.providerId && s.status !== 'delivered'); i++) {
+		await pause(3000);
+		for (const s of sent) {
+			if (s.providerId && s.status !== 'delivered')
+				s.status = await resendStatus(env, s.providerId);
+		}
+	}
+	return { admins: admins.length, sent };
 }

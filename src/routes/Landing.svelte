@@ -61,7 +61,7 @@
 		'Messages',
 		'Trusted colleagues',
 		'Teen accounts',
-		'Glass-box moderation',
+		'Open moderation',
 		'Appeals',
 		'Telegram and Discord alerts',
 		'Search',
@@ -152,7 +152,7 @@
 				<span class="w">feedback.</span>
 			</h1>
 			<p class="sub">
-				A portfolio and community for builders. Kind by design, AI-moderated in the open.
+				A portfolio and community for builders. Kind by design, every decision explained.
 			</p>
 			<div class="cta"><Button variant="primary" href="/signin">Sign in to start</Button></div>
 		</div>
@@ -281,9 +281,9 @@
 			<Illustration name="glass-box" size="sm" />
 			<div>
 				<p class="kicker">Safety</p>
-				<h2 id="glass-title">Glass-box moderation</h2>
+				<h2 id="glass-title">Moderation you can see</h2>
 				<p class="muted lead">
-					Safe by design and moderated in the open. You can always see what happened and why.
+					People make the calls, and you can always see what happened and why.
 				</p>
 			</div>
 		</div>

@@ -29,7 +29,7 @@ Every screen, state, flow, table and endpoint is listed in the build spec: Build
 
 Cleed is one Cloudflare Worker serving pages and the API, plus a GitHub Actions workflow for scheduled and CPU-heavy jobs.
 
-The Worker is named `cleed`. Until Cleed has its own domain it is served at `https://cleed.qxmcu.workers.dev`, and the OAuth apps' callback URLs are registered there as `/auth/<provider>/callback` (`github`, `google`, `discord`, `gitlab`). Moving to the custom domain later means adding the new callback URLs at each provider first.
+The Worker is named `cleed` and served at `https://cleed.fyi` (registered at Hostinger, DNS on Cloudflare, attached to the Worker as a custom domain). The OAuth apps' callback URLs are registered as `https://cleed.fyi/auth/<provider>/callback` (`github`, `google`, `discord`, `gitlab`); the old `https://cleed.qxmcu.workers.dev` callbacks stay registered, and that address now 301-redirects to cleed.fyi in Worker code (except `/api/health`).
 
 &#91;embedded content: Cleed v2 architecture · Cloudflare edge + GitHub Actions\]
 
@@ -340,7 +340,7 @@ Members can fill in a full career profile themselves, like LinkedIn: work experi
 
 Members hear about activity through 4 free, unlimited channels: the in-site bell, Web Push, a Telegram bot and a Discord webhook. Email is used only for account, security and legal messages, a handful a day, so Resend's free plan (100/day) covers it with Brevo as a fallback.
 
-**Until the domain is bought, no email provider is connected.** Every account, security and legal email is written to a dev outbox instead of being sent: a row in the `email_outbox` table (recipient encrypted) and a line in the Worker log. Resend, with Brevo as fallback, is connected after the domain is bought and verified for sending; the same table then becomes the send log.
+**Email goes through Resend** from `noreply@cleed.fyi` (domain verified in Resend, `RESEND_API_KEY` Worker secret). Each send is logged in the `email_outbox` table (recipient encrypted, body not kept once sent). If the key is missing or Resend fails, the email is written to the dev outbox instead (a row with the body, plus a line in the Worker log), so an outage never blocks the action that sent it. Brevo remains the planned fallback provider.
 
 | Channel | Used for | Cost |
 | --- | --- | --- |
@@ -348,7 +348,7 @@ Members hear about activity through 4 free, unlimited channels: the in-site bell
 | Web Push | Feedback, replies, mentions, Ship Friday results, mod actions, the weekly "Best of Cleed"; bundled to at most 1 per 10 minutes, with quiet hours | ₹0, unlimited |
 | Telegram bot | The same as push, for people who prefer it or are on iPhone without home-screen install | ₹0 |
 | Discord webhook | The same, into the member's own server channel | ₹0 |
-| Email | New-device sign-in, provider linked/unlinked, parent consent, data export ready, account deletion, bans and suspensions, Terms or Privacy changes | ₹0 (well under 100/day). Dev outbox only until the domain is bought. |
+| Email | New-device sign-in, provider linked/unlinked, parent consent, data export ready, account deletion, bans and suspensions, Terms or Privacy changes | ₹0 (well under 100/day). Resend free tier (3,000/month, 100/day). |
 
 Cleed has no passwords because sign-in is OAuth only, so there are no password-reset emails. A member who loses access to one provider signs in with another linked provider; onboarding nudges everyone to link 2.
 
@@ -565,8 +565,8 @@ With AI pair-programming, the full scope reaches public launch in about 15 weeks
 
 | Phase | What "done" means |
 | --- | --- |
-| Setup + design system | Worker `cleed` live at `https://cleed.qxmcu.workers.dev` (custom domain later), Worker deploys from GitHub, D1/R2/KV bound, Zero Trust on /admin, CSP + headers, billing alert. Design tokens, Fraunces + Inter, grain overlay, first 16 illustrations, Stylelint bans in place. |
-| Core, sign-ins, email | 4 OAuth providers (GitHub, Google, Discord, GitLab) with account linking, Member/Builder tiers, posts, flairs, Latest/Following, comments, votes, WebP uploads, notification bell, Web Push, Telegram bot, security emails (to the dev outbox until the domain and Resend are set up) |
+| Setup + design system | Worker `cleed` live at `https://cleed.fyi`, Worker deploys from GitHub, D1/R2/KV bound, Zero Trust on /admin, CSP + headers, billing alert. Design tokens, Fraunces + Inter, grain overlay, first 16 illustrations, Stylelint bans in place. |
+| Core, sign-ins, email | 4 OAuth providers (GitHub, Google, Discord, GitLab) with account linking, Member/Builder tiers, posts, flairs, Latest/Following, comments, votes, WebP uploads, notification bell, Web Push, Telegram bot, security emails (Resend, dev outbox as fallback) |
 | Portfolios + feedback | Portfolio profile with pinned builds, build score sorting, Marks, Craft rank, Feedback button and the review-to-feature loop, PDF export |
 | AI moderation + filters | Llama Guard + rubric labels, swear masking, Mature labels, speech-policy nudges, held queue, public /modlog, appeals |
 | Legal + teen consent | All 18 legal pages, every consent checkbox with records, grievance inbox, consent records, teen read-only flow, parent verification method chosen |
@@ -602,7 +602,7 @@ The biggest risk is still too few active posters, not technology. Each risk belo
 
 **Open questions for you**
 
-- [ ] Domain: which TLD (`.dev`, `.so`, `.in`)? Until then: `https://cleed.qxmcu.workers.dev`. Buying it unblocks Resend.
+- [x] Domain: `cleed.fyi` (live; Resend verified).
 - [ ] Who legally operates Cleed (must be 18+ to sign the provider contracts)?
 - [ ] Which 5–6 official communities to launch with?
 - [ ] Which news interests matter most to your first users?
