@@ -14,6 +14,8 @@ export const EVENTS = {
 	hub_devlog: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	community_post: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	mod_action: { bell: true, push: true, chat: false, tab: 'mod', group: false },
+	// Moderators only: new reports to review (the emergency runbook pings phones via push and Telegram).
+	mod_report: { bell: true, push: true, chat: true, tab: 'mod', group: true },
 	digest: { bell: true, push: true, chat: true, tab: 'all', group: false },
 	provider_linked: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	provider_unlinked: { bell: true, push: false, chat: false, tab: 'all', group: false },
@@ -31,7 +33,12 @@ export const NOTIFICATION_TABS = ['all', 'feedback', 'replies', 'mentions', 'mod
 export type NotificationTab = (typeof NOTIFICATION_TABS)[number];
 
 /** Events a member can switch per channel in Settings › Notifications, in display order. */
-export const SETTINGS_EVENTS: { type: EventType; label: string; channels: Channel[] }[] = [
+export const SETTINGS_EVENTS: {
+	type: EventType;
+	label: string;
+	channels: Channel[];
+	moderatorsOnly?: boolean;
+}[] = [
 	{
 		type: 'feedback',
 		label: 'Feedback on your build',
@@ -53,6 +60,12 @@ export const SETTINGS_EVENTS: { type: EventType; label: string; channels: Channe
 	},
 	{ type: 'hub_devlog', label: 'New devlogs in hubs you follow', channels: ['bell'] },
 	{ type: 'mod_action', label: 'Mod actions and appeal results', channels: ['bell', 'push'] },
+	{
+		type: 'mod_report',
+		label: 'New reports to review (moderators)',
+		channels: ['bell', 'push', 'telegram', 'discord'],
+		moderatorsOnly: true
+	},
 	{
 		type: 'digest',
 		label: 'Weekly "Best of Cleed"',

@@ -26,7 +26,9 @@ export function describeNotification(type: string, actor: string | null, count: 
 		case 'ship_friday':
 			return 'Ship Friday results are in for your build';
 		case 'mod_action':
-			return 'A moderator acted on your content';
+			return 'A moderator made a decision on your account';
+		case 'mod_report':
+			return count > 1 ? `${count} new reports to review` : 'New report to review';
 		case 'digest':
 			return 'This week’s Best of Cleed is ready';
 		case 'provider_linked':

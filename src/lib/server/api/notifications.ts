@@ -17,7 +17,7 @@ import {
 } from '../notify/events.ts';
 import { describeNotification } from '../notify/describe.ts';
 import { DEFAULT_QUIET } from '../notify/deliver.ts';
-import { pushEndpointAllowed, sendPush, vapidPublicKey } from '../notify/webpush.ts';
+import { pushEndpointAllowed, sendPush, vapidPublicKeyOrNull } from '../notify/webpush.ts';
 import {
 	DISCORD_WEBHOOK,
 	registerTelegramWebhook,
@@ -160,10 +160,13 @@ export function notificationRoutes() {
 				me.id
 			)
 		]);
+		const moderator =
+			me.role === 'admin' ||
+			!!(await db.first('SELECT 1 FROM community_mods WHERE user_id = ? LIMIT 1', me.id));
 		const connected = (k: string) =>
 			connections.some((x) => x.kind === k && x.active === 1 && x.target_enc);
 		return c.json({
-			events: SETTINGS_EVENTS.map((e) => ({
+			events: SETTINGS_EVENTS.filter((e) => moderator || !e.moderatorsOnly).map((e) => ({
 				type: e.type,
 				label: e.label,
 				channels: Object.fromEntries(
@@ -180,7 +183,8 @@ export function notificationRoutes() {
 			})),
 			telegram: connected('telegram'),
 			discord: connected('discord'),
-			vapidPublicKey: vapidPublicKey(c.env.VAPID_PRIVATE_KEY)
+			// null when push isn't set up on the server; the browser then shows code PUSH-CONFIG.
+			vapidPublicKey: vapidPublicKeyOrNull(c.env.VAPID_PRIVATE_KEY)
 		});
 	});
 
@@ -241,6 +245,12 @@ export function notificationRoutes() {
 		const endpoint = typeof body.endpoint === 'string' ? body.endpoint : '';
 		const p256dh = typeof body.keys?.p256dh === 'string' ? body.keys.p256dh : '';
 		const auth = typeof body.keys?.auth === 'string' ? body.keys.auth : '';
+		if (!vapidPublicKeyOrNull(c.env.VAPID_PRIVATE_KEY))
+			throw new ApiError(
+				503,
+				'push_not_configured',
+				'Push notifications aren’t set up on Cleed yet.'
+			);
 		if (!pushEndpointAllowed(endpoint, c.env.APP_ENV === 'development'))
 			throw errors.badRequest('That push service is not supported.', 'push_endpoint');
 		try {
@@ -319,18 +329,52 @@ export function notificationRoutes() {
 				me.id
 			);
 		if (!subs.length) throw new ApiError(409, 'no_devices', 'Turn on push on this device first.');
+		const body = await jsonBody<{ endpoint?: unknown }>(c.req.raw).catch(
+			() => ({}) as { endpoint?: unknown }
+		);
+		// With an endpoint, only this device is tested (the explainer sheet); otherwise every device.
+		const only = typeof body.endpoint === 'string' ? body.endpoint : null;
+		const targets = only ? subs.filter((s) => s.endpoint === only) : subs;
+		if (!targets.length)
+			throw new ApiError(409, 'push_resubscribe', 'This device needs to turn on push again.');
 		let sent = 0;
-		for (const s of subs) {
+		const failures: { status: number; reason: string }[] = [];
+		for (const s of targets) {
 			const res = await sendPush(c.env, s, {
 				title: 'Cleed',
 				body: "Test notification. You're all set.",
 				url: '/settings/notifications',
 				tag: 'test'
 			});
-			if (res.ok) sent++;
-			else if (res.gone) await c.get('db').run('DELETE FROM push_subscriptions WHERE id = ?', s.id);
+			if (res.ok) {
+				sent++;
+				await c
+					.get('db')
+					.run('UPDATE push_subscriptions SET last_ok = ? WHERE id = ?', Date.now(), s.id);
+				continue;
+			}
+			failures.push({ status: res.status, reason: res.reason ?? 'rejected' });
+			// Gone, or made with an older VAPID key: drop it so the browser subscribes again.
+			if (res.gone || res.reason === 'credentials')
+				await c.get('db').run('DELETE FROM push_subscriptions WHERE id = ?', s.id);
 		}
-		return c.json({ sent, devices: subs.length });
+		if (!sent && failures.length) {
+			const f = failures[0]!;
+			if (f.reason === 'not_configured')
+				throw new ApiError(
+					503,
+					'push_not_configured',
+					'Push notifications aren’t set up on Cleed yet.'
+				);
+			if (only && (f.reason === 'credentials' || f.status === 404 || f.status === 410))
+				throw new ApiError(409, 'push_resubscribe', 'This device needs to turn on push again.');
+			throw new ApiError(
+				502,
+				'push_send_failed',
+				`The push service refused the test (${f.status || f.reason}). Try again in a minute.`
+			);
+		}
+		return c.json({ sent, devices: targets.length });
 	});
 
 	// Settings › Connections › Telegram: Connect returns a one-time t.me link; Disconnect removes it.

@@ -5,7 +5,7 @@ import { outboundFetch } from '../outbound.ts';
 
 export type PushTarget = { endpoint: string; p256dh: string; auth: string };
 export type PushResult =
-	{ ok: true } | { ok: false; gone: boolean; retry: boolean; status: number };
+	{ ok: true } | { ok: false; gone: boolean; retry: boolean; status: number; reason?: string };
 
 /** Push services Cleed sends to. Subscriptions to any other host are refused. */
 const PUSH_HOSTS = [
@@ -124,6 +124,16 @@ export function vapidPublicKey(secret: string): string {
 	return b64url.encode(concat(new Uint8Array([4]), b64url.decode(jwk.x), b64url.decode(jwk.y)));
 }
 
+/** The public key, or null when VAPID_PRIVATE_KEY is missing or isn't a valid P-256 JWK. */
+export function vapidPublicKeyOrNull(secret: string | undefined): string | null {
+	if (!secret) return null;
+	try {
+		return vapidPublicKey(secret);
+	} catch {
+		return null;
+	}
+}
+
 export async function vapidAuthorization(
 	secret: string,
 	subject: string,
@@ -154,7 +164,10 @@ export async function sendPush(
 	target: PushTarget,
 	msg: PushMessage
 ): Promise<PushResult> {
+	if (!vapidPublicKeyOrNull(env.VAPID_PRIVATE_KEY))
+		return { ok: false, gone: false, retry: false, status: 0, reason: 'not_configured' };
 	const body = await encryptPayload(target, enc.encode(JSON.stringify(msg)));
+	let failure = 'network';
 	const res = await outboundFetch(
 		env,
 		target.endpoint,
@@ -174,13 +187,34 @@ export async function sendPush(
 			body
 		},
 		5000
-	).catch(() => null);
-	if (!res) return { ok: false, gone: false, retry: true, status: 0 };
+	).catch((e: unknown) => {
+		failure = e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'network';
+		return null;
+	});
+	if (!res) {
+		logPushFailure(target.endpoint, 0, failure);
+		return { ok: false, gone: false, retry: true, status: 0, reason: failure };
+	}
 	if (res.ok) return { ok: true };
+	// The push service's error text says why (for FCM, e.g. a VAPID key mismatch); it's logged
+	// for `wrangler tail`, never shown to members.
+	const detail = (await res.text().catch(() => '')).slice(0, 200);
+	logPushFailure(target.endpoint, res.status, detail);
 	return {
 		ok: false,
 		gone: res.status === 404 || res.status === 410,
 		retry: res.status === 429 || res.status >= 500,
-		status: res.status
+		status: res.status,
+		reason: res.status === 403 || res.status === 401 ? 'credentials' : 'rejected'
 	};
+}
+
+function logPushFailure(endpoint: string, status: number, detail: string) {
+	let host = 'invalid';
+	try {
+		host = new URL(endpoint).hostname;
+	} catch {
+		/* invalid endpoint */
+	}
+	console.error(JSON.stringify({ level: 'error', event: 'push_failed', host, status, detail }));
 }

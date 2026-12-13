@@ -80,6 +80,15 @@ jobs:
           else
             openssl rand -base64 32 | pnpm exec wrangler secret put DATA_KEY
           fi
+      # Web Push needs a VAPID key pair. Without it every push subscribe fails (code PUSH-CONFIG).
+      # Made once, only when missing: replacing it would cut off every existing subscription.
+      - name: Create VAPID_PRIVATE_KEY once if it is missing (never rotated here, never printed)
+        run: |
+          if pnpm exec wrangler secret list --format json | grep -q '"VAPID_PRIVATE_KEY"'; then
+            echo "VAPID_PRIVATE_KEY already set"
+          else
+            node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then((k)=>crypto.subtle.exportKey('jwk',k.privateKey)).then((j)=>process.stdout.write(JSON.stringify({kty:j.kty,crv:j.crv,x:j.x,y:j.y,d:j.d})))" | pnpm exec wrangler secret put VAPID_PRIVATE_KEY
+          fi
       - name: Smoke test the live Worker
         run: |
           for i in 1 2 3 4 5; do

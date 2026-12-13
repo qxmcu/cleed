@@ -284,6 +284,11 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
 			res.writeHead(410);
 			return res.end();
 		}
+		// FCM answers 403 when the VAPID key differs from the one the browser subscribed with.
+		if (path.includes('mismatch')) {
+			res.writeHead(403, { 'content-type': 'text/plain' });
+			return res.end('the key in the authorization header does not correspond to the sender ID');
+		}
 		res.writeHead(201);
 		return res.end();
 	}
