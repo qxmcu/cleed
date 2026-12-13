@@ -435,7 +435,7 @@ Settings has 9 pages. Phones show them as a list that opens each page; desktop s
 
 ## Screens: moderation, admin, community mod tools
 
-The admin console sits behind Cloudflare Zero Trust and a server-side role check. Every action asks for a reason, writes to `moderation_actions`, and appears in the public modlog with usernames hidden.
+The server requires an active admin session for every admin page and API. Cloudflare Zero Trust adds access controls at the edge and is configured independently. Every action asks for a reason, writes to `moderation_actions`, and appears in the public modlog with usernames hidden.
 
 ### Admin console (`/admin/*`, 8 pages)
 
@@ -458,11 +458,33 @@ The admin console sits behind Cloudflare Zero Trust and a server-side role check
 | Fix flair / Mark Mature | Edits labels only | Yes, friendly note |
 | Nudge | No strike | Yes, private note |
 | Remove | Hides content, stub shown | Yes, with reason + appeal link |
-| Warn | Strike 1 or 2 (expires in 60 days) | Yes |
-| Cool-off 24 h / 7 d | Read-only for that long | Yes, with timer |
+| Issue next strike | Advances Track B. Strikes expire after 90 days without a new one. | Yes, with appeal link and timer when restricted |
 | Lock thread | No new comments | Post author only |
-| Ban (Track A or B) | Sessions deleted, KV ban flag, fingerprints stored | Yes, with appeal link (email too) |
+| Track A ban or final Track B strike | Sessions deleted, KV ban flag, and linked-provider HMAC fingerprints stored. Track A requires confirmation within 24 hours. | Yes, with appeal link by email |
 | Escalate | Moves to legal or CERT-In flow | No |
+
+### Human enforcement tracks
+
+**Track A** applies to confirmed CSAM, credible threats of violence, doxxing, malware, non-consensual intimate images, and impersonation. A human moderator removes the content and bans the account immediately. A moderator must record confirmation within 24 hours or the ban lifts automatically. Legal deadlines still apply. One appeal is allowed per decision and a different moderator or admin must review it.
+
+> Your content was removed and your account was banned for a severe violation. The ban will lift if a moderator does not confirm it within 24 hours. You can sign in with a linked provider to appeal.
+
+**Track B** advances from a warning to a 24-hour mute, a seven-day suspension, and a ban. Strikes expire after 90 days without a new one. Each step is appealable. A successful appeal removes that strike and restores any content removed by the decision.
+
+| Step | What the member sees |
+| --- | --- |
+| Warning | A moderator issued a warning. You can appeal this decision. |
+| 24-hour mute | Your account is read-only for 24 hours. You can appeal this decision. |
+| Seven-day suspension | Your account is suspended for 7 days. You can read and appeal this decision. |
+| Ban | Your account is banned after repeated strikes. You can sign in with a linked provider to appeal. |
+
+After a ban, sign-in with a provider already linked to the account issues a 30-minute appeal-only session for that decision. The member can read the ban reason and evidence summary, submit one appeal, and see its status. The server denies all other pages and API operations for that credential. The appeal flow never creates accounts or links providers.
+
+> A human will review this within 7 days.
+
+> Your appeal was approved.
+
+> Your appeal was reviewed and the decision was upheld.
 
 ### Public modlog (`/modlog`, `/c/:slug/modlog`)
 
@@ -596,7 +618,7 @@ Friday 00:00 entries open (Builders who gave 2 helpful reviews that week, 1 buil
 
 **8. Report → action → appeal**
 
-Report dialog → reason + note → weighted by reporter trust → queue (auto-hold only for malware, CSAM, doxxing or 3+ trusted spam reports) → human action with a reason → member notified with an appeal link → appeal reviewed by a different mod where possible → outcome logged.
+Report dialog → reason + note → weighted by reporter trust → queue (three distinct trusted spam reports can hold content for review. A trusted reporter has a prior report that led to a human removal or severe action that was never overturned. Verified malware, CSAM or doxxing can be hidden immediately) → human action with a reason → member notified with an appeal link → appeal reviewed by a different mod where possible → outcome logged.
 
 **9. Create a community**
 
