@@ -40,6 +40,18 @@
 		rulesDismissed = true;
 		await api('/me/rules-reminder/seen', { body: {} });
 	}
+	// One canonical URL per page on the public origin (cleed.fyi). These routes set their own.
+	const OWN_CANONICAL = new Set([
+		'/c',
+		'/c/[slug]',
+		'/news',
+		'/news/for-you',
+		'/news/[id]/[slug]',
+		'/about'
+	]);
+	const canonical = $derived(
+		OWN_CANONICAL.has(page.route.id ?? '') ? null : data.origin + page.url.pathname
+	);
 	const bare = $derived(
 		(page.route.id?.startsWith('/dev/') && !page.route.id.startsWith('/dev/error')) ?? false
 	);
@@ -47,6 +59,13 @@
 
 <svelte:head>
 	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+	<meta property="og:site_name" content="cleed." />
+	<meta name="twitter:card" content="summary" />
+	{#if canonical}
+		<link rel="canonical" href={canonical} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:image" content={data.origin + '/icon-512.png'} />
+	{/if}
 </svelte:head>
 
 {#if bare || data.appealOnly}

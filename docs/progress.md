@@ -68,6 +68,31 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in the launch work on cleed.fyi (13 Dec 2026)
+- **Part A, domain (PR 21):** the site is served at https://cleed.fyi. Requests to `cleed.qxmcu.workers.dev` get a 301 (308 for writes) to the same path on cleed.fyi, except `/api/health`. `sendEmail()` sends through Resend from `noreply@cleed.fyi` and falls back to the dev outbox when the key is missing or Resend fails. A live security test email was accepted by Resend. Legal pages 1.3; landing copy no longer leads with AI.
+- **Part B, scheduled jobs (PR 22):** a `cleed-cron` Worker with three Cron Triggers calls the signed `/api/jobs/*` endpoints through a service binding (notifications, moderation recheck, grievance escalation, DM compaction, ban sync, Top scores, daily reset, Ship Friday). GitHub Actions keeps news ingest, exports, digests and builder checks. Every cron job was seen running live with source `cron`. `/admin` has a Scheduled jobs card that marks late jobs.
+- **Part C, fixes (PR 23):** QR codes on Trusted colleague invites (`qrcode-generator`, loaded on demand); GIFs come only from GIPHY, and the Privacy Notice says GIPHY sees viewers' IP addresses; a "Show GIFs only after a tap" setting, on by default for under-18s; AI slop labels at 15 marks are shown only to the author and moderators until a moderator confirms them. Legal pages 1.4.
+- **Part D, review (PR 24):** `docs/reviews/full-review-1.md`. Fixed: a daily cap on work-email codes, bounded group-chat write fan-out, and a 3-day window for hourly Top scores. Teen sign-up is on in production. New README.
+- **Part E, Phase 8 launch hardening:**
+  - SEO: every page gets a canonical URL, `og:url`, `og:image` and `og:site_name` on the public origin (pages with their own keep theirs); `/sitemap.xml` lists public posts and builds, adult profiles, public communities and news items (cached for an hour); `robots.txt` keeps private areas out and points at the sitemap. Profiles already have JSON-LD; Mature, held and teen pages stay noindex.
+  - New pages: `/status` (whether background jobs are running, from the job run log) and `/changelog` (`content/changelog.md`). About now says Cleed is built by one student with AI pair-programming, every change reviewed, and links both pages.
+  - Accessibility: axe (WCAG 2.1 A/AA) runs in Playwright on `/`, `/about`, `/promises`, `/status`, `/changelog`, `/news`, `/c` and `/legal/privacy`, in Dark and Paper, at 360, 768 and 1440 px (`tests/e2e/launch.test.ts`). It found low contrast on the dimmed landing chapters; inactive chapters now use the muted text colour instead of transparency.
+  - Performance (local `vite preview`, gzip): JS on `/` 125.7 KB, `/news` 100.9 KB, a post page 130.3 KB, a build page 130.4 KB, all under the 150 KB budget. Layout shift 0 to 0.019. LCP was 0.2 to 0.4 s unthrottled; a throttled-4G run on the live site is still to do.
+  - Edge case found: a post with an empty slug looped between `/p/:id/` and `/p/:id`. `postUrl` now leaves an empty slug out (`tests/unit/post-url.test.ts`).
+  - Dependabot: weekly grouped npm and GitHub Actions updates (`.github/dependabot.yml`).
+  - Analytics: D1 funnel counters only. Cloudflare Web Analytics is not added, because the spec forbids any analytics script.
+
+## Beta checklist (things only the owner can set up, in order)
+1. **GitHub secret scanning and push protection:** repo Settings › Code security › enable both. The build session can't change repo settings.
+2. **Cloudflare Zero Trust on `/admin`:** Zero Trust › Access › Applications › add a self-hosted app for `cleed.fyi/admin` and `cleed.fyi/admin/*`, allow only the owner's email.
+3. **R2 uploads:** create the R2 bucket, connect a media subdomain (for example `media.cleed.fyi`), set `MEDIA_ORIGIN`, then `UPLOADS_ENABLED` to `"true"` and add the media origin to the CSP `img-src`.
+4. **GIPHY:** create a GIPHY API key and add it as the `GIPHY_API_KEY` Worker secret.
+5. **Parental verification (Rule 10):** pick a verification provider before 14 May 2027 and wire it into `ParentVerifier`.
+6. **Resend:** check the Resend dashboard shows the test email as delivered, and that SPF and DKIM for `cleed.fyi` are verified.
+7. **Push on Android:** test a push notification on a real Android phone.
+8. **Billing alert:** set a Cloudflare usage notification so free-tier limits are noticed early.
+9. **CSAM scanning:** turn on Cloudflare's CSAM Scanning Tool for the media domain once R2 is live.
+
 ## Done in the add-ons PR (13 Dec 2026)
 All eleven items in `docs/last-minute-add-ons.md`, in one PR (migration `0011_addons.sql`):
 - **Global interests:** 44 topics in four groups, up to 20 per member; News briefs use the same list.

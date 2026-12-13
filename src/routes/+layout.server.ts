@@ -59,6 +59,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 			locals.me.status === 'active' &&
 			Date.now() - (locals.me.rulesRemindedAt ?? locals.me.createdAt) > RULES_REMINDER_MS,
 		gifsOnTap: gifsOnTap(locals.me),
+		origin: env.PUBLIC_ORIGIN,
 		viral: controls.some(({ key, value }) => key === 'viral_mode' && value === 'true'),
 		announcement: announcement ? (JSON.parse(announcement.value) as string) : null
 	};

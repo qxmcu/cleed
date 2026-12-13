@@ -385,7 +385,10 @@ export type CreateResult = {
 };
 
 export function postUrl(p: { id: string; slug: string; type: string }) {
-	return p.type === 'build' ? `/b/${p.id}/${p.slug}` : `/p/${p.id}/${p.slug}`;
+	// An empty slug (old or imported rows) gives /p/:id, never /p/:id/, which would loop with
+	// the trailing-slash redirect.
+	const tail = p.slug ? `/${p.slug}` : '';
+	return p.type === 'build' ? `/b/${p.id}${tail}` : `/p/${p.id}${tail}`;
 }
 
 type Waiter = (p: Promise<unknown>) => void;
