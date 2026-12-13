@@ -1,13 +1,15 @@
 // Maps post rows to the card shapes the UI renders, applying the viewer's swear masking.
-import type { PostCardData } from '../../shared/view-types.ts';
+import type { PostCardData, QuoteData } from '../../shared/view-types.ts';
 import type { Flair } from '../../shared/catalog.ts';
 import { maskText } from './swears.ts';
 import { plainExcerpt } from './markdown.ts';
 import { postUrl } from './posts.ts';
+import { aiMarkLabel } from '../../shared/ai-marks.ts';
 
 export const POST_COLUMNS = `p.seq, p.id, p.author_id, p.type, p.title, p.body, p.body_masked, p.flair, p.community_id,
 	p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.status, p.score, p.hot_score, p.last_activity_at,
-	p.comment_count, p.edited_at, p.created_at, p.newcomer, p.images, p.slug, p.link_url`;
+	p.comment_count, p.edited_at, p.created_at, p.newcomer, p.images, p.slug, p.link_url, p.ai_marks,
+	p.quote_of, p.repost, p.repost_count, p.news_item_id`;
 
 export type PostRow = {
 	seq: number;
@@ -34,6 +36,11 @@ export type PostRow = {
 	images: string;
 	slug: string;
 	link_url: string | null;
+	ai_marks: number;
+	quote_of: string | null;
+	repost: number;
+	repost_count: number;
+	news_item_id: string | null;
 };
 
 export type AuthorRow = {
@@ -43,6 +50,7 @@ export type AuthorRow = {
 	status: string;
 	is_builder: number;
 	role: string;
+	age_band?: string | null;
 };
 export type BuildBits = {
 	post_id: string;
@@ -95,9 +103,52 @@ export function toCard(
 		feedbackCount: p.type === 'build' ? (build?.feedback_count ?? 0) : null,
 		mature: p.is_mature === 1,
 		aiAssisted: p.ai_assisted === 1,
+		aiMark: aiMarkLabel(p.ai_marks ?? 0, author?.age_band !== '18+'),
 		newHere: p.newcomer === 1,
+		repostCount: p.repost_count ?? 0,
 		bookmarked: viewer.bookmarks.has(p.id),
 		status: p.status,
 		isOwn: !!viewer.id && viewer.id === p.author_id
+	};
+}
+
+/** Small news bits for quote embeds and news reposts. */
+export type NewsBits = {
+	id: string;
+	slug: string | null;
+	title: string;
+	ai_brief: string | null;
+	source: string;
+};
+
+/** The embedded card inside a quote post. A quoted post that is gone shows as unavailable. */
+export function toQuote(
+	q: PostRow | undefined,
+	author: AuthorRow | undefined,
+	viewer: Pick<Viewer, 'mask'>,
+	build?: BuildBits
+): QuoteData {
+	if (!q || q.status !== 'live')
+		return { kind: 'post', url: '', excerpt: '', gone: true, title: null, author: null };
+	const body = viewer.mask ? q.body_masked : q.body;
+	const title = build?.name ?? q.title;
+	const suspended = author?.status === 'banned';
+	return {
+		kind: q.type === 'build' ? 'build' : 'post',
+		url: postUrl(q),
+		title: title ? (viewer.mask ? maskText(title) : title) : null,
+		excerpt: build
+			? viewer.mask
+				? maskText(build.one_liner)
+				: build.one_liner
+			: plainExcerpt(body, 200),
+		author: author
+			? {
+					handle: suspended ? '' : author.handle,
+					name: suspended ? '[suspended]' : author.display_name
+				}
+			: null,
+		createdAt: q.created_at,
+		gone: false
 	};
 }

@@ -29,6 +29,8 @@ export type PostCardData = {
 	feedbackCount?: number | null; // set only for builds and self-promo posts
 	mature?: boolean;
 	aiAssisted?: boolean;
+	/** Set once 15 members marked it (src/lib/shared/ai-marks.ts). */
+	aiMark?: 'ai_slop' | 'ai_needs_work' | null;
 	newHere?: boolean;
 	pinned?: boolean;
 	bookmarked?: boolean;
@@ -37,6 +39,26 @@ export type PostCardData = {
 	news?: { source: string; brief?: string | null } | null;
 	image?: { src: string; alt: string; width: number; height: number; placeholder?: string } | null;
 	isOwn?: boolean;
+	/** Plain reposts plus quote posts of this post. */
+	repostCount?: number;
+	/** Set when the viewer reposted it (post page and own feeds only). */
+	reposted?: boolean;
+	/** A quote post's embedded post, build or news item. */
+	quote?: QuoteData | null;
+	/** A plain repost: who reposted it into this feed. The card shows the original post. */
+	repostedBy?: Author | null;
+};
+
+export type QuoteData = {
+	kind: 'post' | 'build' | 'news';
+	url: string;
+	title: string | null;
+	excerpt: string;
+	author: { handle: string; name: string } | null;
+	source?: string;
+	createdAt?: number;
+	/** The quoted post was deleted, removed or can't be shown to this viewer. */
+	gone: boolean;
 };
 
 export type BuildStatus = 'idea' | 'wip' | 'launched';

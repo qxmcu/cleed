@@ -449,6 +449,8 @@ export async function profilePosts(
 		`SELECT id, slug, type, title, body, body_masked, comment_count, score, created_at
 		   FROM posts INDEXED BY posts_author_created
 		  WHERE author_id = ? AND type != 'build' AND status = 'live' AND is_mature = 0 AND listed = 1
+		    AND (community_id IS NULL OR NOT EXISTS (SELECT 1 FROM communities c
+		         WHERE c.id = posts.community_id AND c.visibility = 'private'))
 		    ${cur ? 'AND (created_at < ? OR (created_at = ? AND id < ?))' : ''}
 		  ORDER BY created_at DESC, id DESC LIMIT ?`,
 		userId,

@@ -3,6 +3,9 @@
 	import { enhance } from '$app/forms';
 	import Button from '#lib/components/Button.svelte';
 	import { FLAIRS } from '#lib/shared/catalog.ts';
+	import { api } from '#lib/client/api.ts';
+	import { toast } from '#lib/components/toast.svelte.ts';
+	import { invalidateAll } from '$app/navigation';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -11,6 +14,36 @@
 		tabs.find((tab) => tab.toLowerCase() === page.url.searchParams.get('tab')) ?? 'Queue'
 	);
 	const date = (ts: number) => new Date(ts).toLocaleDateString('en', { timeZone: 'UTC' });
+
+	// Private communities: invite links for mods, visibility for the owner.
+	let invite = $state<string | null>(null);
+	async function makeInvite() {
+		const res = await api<{ url: string }>(`/communities/${data.scope.slug}/invites`, {
+			body: {}
+		});
+		if (!res.ok) return void toast('error', res.message);
+		invite = new URL(res.data.url, location.origin).toString();
+		await navigator.clipboard?.writeText(invite).catch(() => undefined);
+		toast('success', 'Invite link copied. It works for 7 days or 100 joins.');
+	}
+	async function revoke() {
+		const res = await api(`/communities/${data.scope.slug}/invites`, { method: 'DELETE' });
+		if (!res.ok) return void toast('error', res.message);
+		invite = null;
+		toast('success', 'All invite links stopped working');
+	}
+	async function setVisibility(visibility: 'public' | 'private') {
+		const res = await api(`/communities/${data.scope.slug}/visibility`, {
+			method: 'PUT',
+			body: { visibility }
+		});
+		if (!res.ok) return void toast('error', res.message);
+		toast(
+			'success',
+			visibility === 'private' ? 'Community is now private' : 'Community is now public'
+		);
+		await invalidateAll();
+	}
 </script>
 
 <svelte:head>
@@ -134,6 +167,28 @@
 			<Button type="submit" name="action" value="unban">Lift community ban</Button>
 		</form>
 	{:else if current === 'Settings'}
+		<div class="privacy">
+			<h2>Who can see this community</h2>
+			{#if data.scope.visibility === 'private'}
+				<p>
+					Private: invite-only, hidden from the directory and search. Posts stay inside the
+					community.
+				</p>
+				<div class="row">
+					<Button variant="primary" onclick={makeInvite}>Copy invite link</Button>
+					<Button onclick={revoke}>Stop all invite links</Button>
+					{#if data.scope.owner}<Button variant="ghost" onclick={() => setVisibility('public')}>
+							Make public
+						</Button>{/if}
+				</div>
+				{#if invite}<p class="invite">{invite}</p>{/if}
+			{:else}
+				<p>Public: anyone can find and join it.</p>
+				{#if data.scope.owner}<Button onclick={() => setVisibility('private')}>
+						Make private
+					</Button>{/if}
+			{/if}
+		</div>
 		<form method="POST" use:enhance>
 			<label>
 				Description <textarea
@@ -170,6 +225,24 @@
 </section>
 
 <style>
+	.privacy {
+		display: grid;
+		gap: var(--space-3);
+		margin-bottom: var(--space-6);
+	}
+
+	.privacy .row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.invite {
+		overflow-wrap: anywhere;
+		font-family: var(--font-code);
+		font-size: var(--text-secondary);
+	}
+
 	.content,
 	form,
 	label {

@@ -82,6 +82,8 @@ export type PostInput = {
 	contentAck: boolean;
 	/** A news item this discussion is about (the Discuss button on news). */
 	newsItemId: string | null;
+	/** The post or build this quote post quotes (Quote on a post); null when none. */
+	quoteOf: string | null;
 	/** Turnstile token for the first-post human check; null when the widget couldn't load. */
 	turnstileToken: string | null;
 };
@@ -211,6 +213,12 @@ export function parsePostInput(raw: Record<string, unknown>, uploadsEnabled: boo
 			/^[0-9A-HJKMNP-TV-Z]{26}$/.test(raw.newsItemId)
 				? raw.newsItemId
 				: null,
+		quoteOf:
+			(type === 'post' || type === 'discussion') &&
+			isStr(raw.quoteOf) &&
+			/^[0-9A-HJKMNP-TV-Z]{26}$/.test(raw.quoteOf)
+				? raw.quoteOf
+				: null,
 		turnstileToken: readTurnstileToken(raw.turnstileToken)
 	};
 }
@@ -272,13 +280,46 @@ async function isDuplicate(env: Env, authorId: string, hash: string): Promise<bo
 	return recent.results.some((r) => r.body_hash?.replace(/^promo:/, '') === bare);
 }
 
+/**
+ * A post or build can be quoted or reposted when it is live, the member can see it (Mature only
+ * for adults who see Mature, no block either way, not hidden in a private community) and it isn't
+ * itself a plain repost.
+ */
+export async function checkQuotable(env: Env, me: Actor, postId: string) {
+	const t = await env.DB.prepare(
+		`SELECT p.author_id, p.status, p.is_mature, p.repost, p.community_id,
+		        (SELECT c.visibility FROM communities c WHERE c.id = p.community_id) AS visibility,
+		        (SELECT 1 FROM blocks b WHERE (b.user_id = ?1 AND b.blocked_id = p.author_id)
+		            OR (b.user_id = p.author_id AND b.blocked_id = ?1) LIMIT 1) AS blocked
+		   FROM posts p WHERE p.id = ?2`
+	)
+		.bind(me.id, postId)
+		.first<{
+			author_id: string;
+			status: string;
+			is_mature: number;
+			repost: number;
+			community_id: string | null;
+			visibility: string | null;
+			blocked: number | null;
+		}>();
+	if (!t || t.status !== 'live' || t.blocked || t.repost)
+		throw fail('quote_gone', 'That post can’t be shared.', 404);
+	if (t.is_mature && me.ageBand !== '18+')
+		throw fail('quote_gone', 'That post can’t be shared.', 404);
+	if (t.visibility === 'private')
+		throw fail('quote_private', 'Posts from private communities can’t be shared.', 403);
+	return t;
+}
+
 async function checkReferences(env: Env, me: Actor, input: PostInput) {
 	if (input.communityId) {
 		const c = await env.DB.prepare(
-			`SELECT c.archived, c.allow_mature, c.allowed_flairs, c.allowed_types,
-			        (SELECT 1 FROM community_bans b WHERE b.community_id = c.id AND b.user_id = ?
-			         AND (b.expires_at IS NULL OR b.expires_at > ?)) AS banned
-			   FROM communities c WHERE c.id = ?`
+			`SELECT c.archived, c.allow_mature, c.allowed_flairs, c.allowed_types, c.visibility,
+			        (SELECT 1 FROM community_bans b WHERE b.community_id = c.id AND b.user_id = ?1
+			         AND (b.expires_at IS NULL OR b.expires_at > ?2)) AS banned,
+			        (SELECT 1 FROM community_members m WHERE m.community_id = c.id AND m.user_id = ?1) AS member
+			   FROM communities c WHERE c.id = ?3`
 		)
 			.bind(me.id, Date.now(), input.communityId)
 			.first<{
@@ -286,10 +327,18 @@ async function checkReferences(env: Env, me: Actor, input: PostInput) {
 				allow_mature: number;
 				allowed_flairs: string;
 				allowed_types: string;
+				visibility: string;
 				banned: number | null;
+				member: number | null;
 			}>();
 		if (!c || c.archived) throw fail('community', 'That community is not taking posts.');
 		if (c.banned) throw errors.forbidden('You are banned from that community.');
+		if (c.visibility === 'private') {
+			if (!c.member && me.role !== 'admin')
+				throw fail('community', 'That community is not taking posts.');
+			// Private posts stay inside the community.
+			input.alsoMain = false;
+		}
 		const list = (s: string) => {
 			try {
 				return JSON.parse(s) as string[];
@@ -409,6 +458,7 @@ export async function createPost(
 			.first();
 		if (!news) throw fail('news_gone', 'That news item is no longer available.', 404);
 	}
+	if (input.quoteOf) await checkQuotable(env, me, input.quoteOf);
 
 	const id = ulid(now);
 	const slug = slugify(input.build?.name ?? input.title ?? plainExcerpt(input.body, 60));
@@ -419,8 +469,8 @@ export async function createPost(
 			`INSERT INTO posts (id, author_id, type, title, body, body_masked, body_html, body_html_masked, flair,
 			                    community_id, also_main, hub_id, link_url, is_mature, ai_assisted, feedback_mode,
 			                    status, held_reason, last_activity_at, created_at, listed, newcomer, images,
-			                    body_hash, slug, news_item_id)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`
+			                    body_hash, slug, news_item_id, quote_of)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`
 		).bind(
 			id,
 			me.id,
@@ -446,7 +496,8 @@ export async function createPost(
 			JSON.stringify(input.images),
 			hash,
 			slug,
-			input.newsItemId
+			input.newsItemId,
+			input.quoteOf
 		),
 		env.DB.prepare(
 			`INSERT INTO counters (key, value)
@@ -493,6 +544,12 @@ export async function createPost(
 			env.DB.prepare(
 				'UPDATE news_items SET discussion_count = discussion_count + 1 WHERE id = ?'
 			).bind(input.newsItemId)
+		);
+	if (input.quoteOf && status === 'live')
+		statements.push(
+			env.DB.prepare('UPDATE posts SET repost_count = repost_count + 1 WHERE id = ?').bind(
+				input.quoteOf
+			)
 		);
 	const mentioned = buildMentionId(input.link, new URL(request.url).origin);
 	if (mentioned && status === 'live')
@@ -588,6 +645,26 @@ export async function afterPublish(
 						url: p.url
 					});
 				}
+			})()
+		);
+	}
+	if (p.input.quoteOf) {
+		const quoted = p.input.quoteOf;
+		tasks.push(
+			(async () => {
+				const t = await env.DB.prepare('SELECT author_id FROM posts WHERE id = ?')
+					.bind(quoted)
+					.first<{ author_id: string }>();
+				if (t)
+					await notify(env, {
+						userId: t.author_id,
+						type: 'repost',
+						actorId: me.id,
+						target: `post:${quoted}`,
+						groupKey: `repost:${quoted}`,
+						text: `${me.displayName} quoted your post`,
+						url: p.url
+					});
 			})()
 		);
 	}
@@ -737,19 +814,32 @@ export async function editPost(
 /** Deleting leaves a stub; comments stay readable (build-spec › Post page states). */
 export async function deletePost(env: Env, me: Actor, id: string) {
 	const p = await loadOwnPost(env, me, id);
-	const listed = await env.DB.prepare('SELECT listed, news_item_id FROM posts WHERE id = ?')
+	const listed = await env.DB.prepare(
+		'SELECT listed, news_item_id, quote_of, repost FROM posts WHERE id = ?'
+	)
 		.bind(p.id)
-		.first<{ listed: number; news_item_id: string | null }>();
+		.first<{
+			listed: number;
+			news_item_id: string | null;
+			quote_of: string | null;
+			repost: number;
+		}>();
 	const statements = [
 		env.DB.prepare(
 			"UPDATE posts SET status = 'deleted', title = NULL, body = '', body_masked = '', body_html = '', body_html_masked = '', images = '[]', link_url = NULL, link_meta = NULL, hub_id = NULL WHERE id = ?"
 		).bind(p.id)
 	];
-	if (listed?.news_item_id)
+	if (listed?.news_item_id && !listed.repost)
 		statements.push(
 			env.DB.prepare(
 				'UPDATE news_items SET discussion_count = max(0, discussion_count - 1) WHERE id = ?'
 			).bind(listed.news_item_id)
+		);
+	if (listed?.quote_of && p.status === 'live')
+		statements.push(
+			env.DB.prepare('UPDATE posts SET repost_count = max(0, repost_count - 1) WHERE id = ?').bind(
+				listed.quote_of
+			)
 		);
 	if (p.type === 'build') {
 		// Featured slots and the feedback queue free up; career entries drop the chip.

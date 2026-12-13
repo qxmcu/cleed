@@ -50,6 +50,7 @@
 	const flairs = $derived(Object.keys(flairOn).filter((k) => flairOn[k]));
 	const types = $derived(Object.keys(typeOn).filter((k) => typeOn[k]));
 	let mature = $state(false);
+	let privateCommunity = $state(false);
 	let agreed = $state(false);
 	let step = $state<'edit' | 'preview'>('edit');
 	let busy = $state(false);
@@ -93,6 +94,7 @@
 				flairs,
 				types,
 				mature: data.adult && mature,
+				visibility: privateCommunity ? 'private' : 'public',
 				moderatorAgreement: agreed
 			}
 		});
@@ -255,6 +257,12 @@
 					Allow Mature posts
 				</Toggle>
 			{/if}
+			<Toggle
+				bind:checked={privateCommunity}
+				description="Invite-only. Hidden from the directory and search, and posts stay inside the community."
+			>
+				Private community
+			</Toggle>
 			<Button type="submit" variant="primary">Preview</Button>
 		</form>
 	{:else}

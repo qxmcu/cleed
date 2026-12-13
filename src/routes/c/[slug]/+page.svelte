@@ -149,7 +149,8 @@
 			<p class="slug muted">c/{c.slug}{c.official ? ' · Official' : ''}</p>
 			{#if c.oneLiner}<p class="one">{c.oneLiner}</p>{/if}
 			<p class="muted">
-				{formatCount(members)} members · {formatCount(c.postsThisWeek)} posts this week
+				{#if c.private}Private ·
+				{/if}{formatCount(members)} members · {formatCount(c.postsThisWeek)} posts this week
 			</p>
 		</div>
 		<div class="actions">

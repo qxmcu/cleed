@@ -17,7 +17,8 @@
 		Flag,
 		Pencil,
 		Trash2,
-		Shield
+		Shield,
+		Repeat2
 	} from '@lucide/svelte';
 	import { canModerate } from '#lib/client/moderation.svelte.ts';
 	import type { PostCardData } from '#lib/shared/view-types.ts';
@@ -30,6 +31,7 @@
 	import Menu, { type MenuItem } from './Menu.svelte';
 	import MatureOverlay from './MatureOverlay.svelte';
 	import Image from './Image.svelte';
+	import QuoteEmbed from './QuoteEmbed.svelte';
 
 	type Props = {
 		post: PostCardData;
@@ -67,6 +69,12 @@
 			? [{ id: 'moderate', label: 'Moderate', icon: Shield, separatorBefore: true }]
 			: [])
 	]);
+	// Repost and Quote, for posts and builds (news reposts are made from the news page).
+	const repostMenu = $derived<MenuItem[]>([
+		{ id: 'repost', label: post.reposted ? 'Undo repost' : 'Repost', icon: Repeat2 },
+		{ id: 'quote', label: 'Quote', icon: Pencil }
+	]);
+	const canRepost = $derived(signedIn && !post.isOwn && post.kind !== 'news_share');
 	const blockedForNewcomer = $derived(
 		post.newHere ? 'New here: their first 3 posts can’t be downvoted.' : null
 	);
@@ -86,6 +94,10 @@
 	</article>
 {:else}
 	<article class="card" class:held={post.status === 'held'} aria-labelledby="post-{post.id}-title">
+		{#if post.repostedBy}<p class="pinned">
+				<Repeat2 size={16} strokeWidth={1.5} aria-hidden="true" />
+				<a href="/@{post.repostedBy.handle}">{post.repostedBy.name}</a>&nbsp;reposted
+			</p>{/if}
 		{#if post.pinned}<p class="pinned">
 				<Pin size={16} strokeWidth={1.5} aria-hidden="true" /> Pinned
 			</p>{/if}
@@ -121,6 +133,7 @@
 						{#each post.author.badges ?? [] as b (b)}<Badge kind={b} />{/each}
 						{#if post.newHere}<Badge kind="new_here" />{/if}
 						{#if post.aiAssisted}<Badge kind="ai_assisted" />{/if}
+						{#if post.aiMark}<Badge kind={post.aiMark} />{/if}
 					{/if}
 					{#if post.community}
 						<span>· <a href="/c/{post.community.slug}">{post.community.name}</a></span>
@@ -154,6 +167,7 @@
 					{#if post.image}
 						<Image {...post.image} variant="cover" zoomable={false} />
 					{/if}
+					{#if post.quote}<QuoteEmbed quote={post.quote} />{/if}
 				{/snippet}
 
 				{#if post.mature}
@@ -172,6 +186,15 @@
 						<a class="act" href="{post.url}#feedback">Feedback ({post.feedbackCount})</a>
 					{/if}
 					<span class="spacer"></span>
+					{#if canRepost}
+						<Menu label="Repost or quote" items={repostMenu} onselect={(id) => onaction?.(id)}>
+							{#snippet trigger()}<Repeat2 size={20} strokeWidth={1.5} />{#if post.repostCount}<span
+										class="count"
+									>
+										{post.repostCount}
+									</span>{/if}{/snippet}
+						</Menu>
+					{/if}
 					<button
 						type="button"
 						class="act icon"
@@ -215,6 +238,10 @@
 		align-items: center;
 		gap: var(--space-2);
 		color: var(--muted);
+		font-size: var(--text-secondary);
+	}
+
+	.count {
 		font-size: var(--text-secondary);
 	}
 

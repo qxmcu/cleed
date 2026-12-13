@@ -7,7 +7,16 @@ import type { SessionUser } from '../auth/session.ts';
 import { canSeeMature, masksSwears } from '../permissions.ts';
 import { FLAIRS, type Flair } from '../../shared/catalog.ts';
 import type { PostCardData } from '../../shared/view-types.ts';
-import { POST_COLUMNS, toCard, type AuthorRow, type BuildBits, type PostRow } from './view.ts';
+import {
+	POST_COLUMNS,
+	toCard,
+	toQuote,
+	type AuthorRow,
+	type BuildBits,
+	type NewsBits,
+	type PostRow
+} from './view.ts';
+import { newsPath } from '../news/feed.ts';
 import { b64url } from '../keys.ts';
 
 export const PAGE_SIZE = 25;
@@ -78,10 +87,15 @@ type SharedPage = {
 	posts: PostRow[];
 	authors: AuthorRow[];
 	builds: BuildBits[];
+	/** Posts that quote posts and reposts point at, and news items reposted. */
+	quoted?: PostRow[];
+	news?: NewsBits[];
 	nextCursor: string | null;
 };
 
 const MAIN = `p.status = 'live' AND p.listed = 1 AND (p.community_id IS NULL OR p.also_main = 1)`;
+// Following also carries plain reposts by the people the member follows.
+const MAIN_FOLLOWING = `p.status = 'live' AND (p.listed = 1 OR p.repost = 1) AND (p.community_id IS NULL OR p.also_main = 1)`;
 
 async function sharedPage(
 	db: Db,
@@ -182,7 +196,7 @@ async function followingRows(
 		db,
 		follows.map((f) => ({
 			sql: `SELECT ${POST_COLUMNS} FROM posts p INDEXED BY posts_author_created
-			       WHERE p.author_id = ? AND ${MAIN}${mature}${flairIn} ${c ? 'AND (p.created_at, p.seq) < (?, ?)' : ''}`,
+			       WHERE p.author_id = ? AND ${MAIN_FOLLOWING}${mature}${flairIn} ${c ? 'AND (p.created_at, p.seq) < (?, ?)' : ''}`,
 			params: [f.followee_id, ...q.flairs, ...(c ? [c.k, c.seq] : [])]
 		}))
 	);
@@ -239,13 +253,33 @@ async function mergeRanges(
 async function finish(db: Db, rows: PostRow[], key: (p: PostRow) => Cursor): Promise<SharedPage> {
 	const more = rows.length > PAGE_SIZE;
 	const posts = rows.slice(0, PAGE_SIZE);
-	const authorIds = [...new Set(posts.map((p) => p.author_id))];
-	const buildIds = posts.filter((p) => p.type === 'build').map((p) => p.id);
+	const quotedIds = [...new Set(posts.map((p) => p.quote_of).filter((v): v is string => !!v))];
+	const newsIds = [
+		...new Set(posts.filter((p) => p.repost && p.news_item_id).map((p) => p.news_item_id as string))
+	];
+	const [quoted, news] = await Promise.all([
+		quotedIds.length
+			? db.all<PostRow>(
+					`SELECT ${POST_COLUMNS} FROM posts p WHERE p.id IN (${quotedIds.map(() => '?').join(',')})`,
+					...quotedIds
+				)
+			: Promise.resolve([] as PostRow[]),
+		newsIds.length
+			? db.all<NewsBits>(
+					`SELECT n.id, n.slug, n.title, n.ai_brief, s.name AS source FROM news_items n
+					   JOIN news_sources s ON s.id = n.source_id WHERE n.id IN (${newsIds.map(() => '?').join(',')})`,
+					...newsIds
+				)
+			: Promise.resolve([] as NewsBits[])
+	]);
+	const all = [...posts, ...quoted];
+	const authorIds = [...new Set(all.map((p) => p.author_id))];
+	const buildIds = [...new Set(all.filter((p) => p.type === 'build').map((p) => p.id))];
 	// One single-key lookup per author in one batch: 1 row read each, where IN (...) costs 2.
 	const [authorLists, builds] = await Promise.all([
 		db.batchAll<AuthorRow>(
 			authorIds.map((id) => ({
-				sql: 'SELECT id, handle, display_name, status, is_builder, role FROM users WHERE id = ?',
+				sql: 'SELECT id, handle, display_name, status, is_builder, role, age_band FROM users WHERE id = ?',
 				params: [id]
 			}))
 		),
@@ -260,6 +294,8 @@ async function finish(db: Db, rows: PostRow[], key: (p: PostRow) => Cursor): Pro
 		posts,
 		authors: authorLists.flat(),
 		builds,
+		quoted,
+		news,
 		nextCursor: more ? encodeCursor(key(posts[posts.length - 1]!)) : null
 	};
 }
@@ -325,8 +361,17 @@ export async function loadFeed(
 }
 
 async function personalise(env: Env, db: Db, me: SessionUser | null, page: SharedPage) {
-	const ids = page.posts.map((p) => p.id);
-	const authorIds = [...new Set(page.posts.map((p) => p.author_id))];
+	const quoted = new Map((page.quoted ?? []).map((q) => [q.id, q]));
+	const newsById = new Map((page.news ?? []).map((n) => [n.id, n]));
+	// A plain repost shows the original post, so the viewer's votes and bookmarks are its own.
+	const shownId = (p: PostRow) => (p.repost && p.quote_of ? p.quote_of : p.id);
+	const ids = [...new Set(page.posts.map(shownId))];
+	const authorIds = [
+		...new Set([
+			...page.posts.map((p) => p.author_id),
+			...[...quoted.values()].map((q) => q.author_id)
+		])
+	];
 	const votes = new Map<string, 1 | -1>();
 	const bookmarks = new Set<string>();
 	let hidden = new Set<string>();
@@ -352,7 +397,10 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 			),
 			db.all<{ id: string }>(
 				`SELECT muted_id AS id FROM mutes WHERE user_id = ? AND kind = 'mute' AND muted_id IN (${ah})
-				 UNION SELECT blocked_id FROM blocks WHERE user_id = ? AND blocked_id IN (${ah})`,
+				 UNION SELECT blocked_id FROM blocks WHERE user_id = ? AND blocked_id IN (${ah})
+				 UNION SELECT user_id FROM blocks WHERE blocked_id = ? AND user_id IN (${ah})`,
+				me.id,
+				...authorIds,
 				me.id,
 				...authorIds,
 				me.id,
@@ -367,13 +415,58 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 	const authors = new Map(page.authors.map((a) => [a.id, a]));
 	const builds = new Map(page.builds.map((b) => [b.post_id, b]));
 	const viewer = { id: me?.id ?? null, mask: masksSwears(me), votes, bookmarks };
-	void env;
-	return {
-		items: page.posts
-			.filter((p) => !hidden.has(p.id) && !muted.has(p.author_id))
-			.map((p) => toCard(p, authors.get(p.author_id), viewer, builds.get(p.id))),
-		nextCursor: page.nextCursor
+	const seeMature = !!me && canSeeMature(me);
+	const reposter = (p: PostRow) => {
+		const a = authors.get(p.author_id);
+		return a ? { id: a.id, handle: a.handle, name: a.display_name } : null;
 	};
+	const items: PostCardData[] = [];
+	const seen = new Set<string>();
+	for (const p of page.posts) {
+		if (hidden.has(shownId(p)) || muted.has(p.author_id)) continue;
+		let card: PostCardData;
+		if (p.repost && p.quote_of) {
+			const o = quoted.get(p.quote_of);
+			if (!o || o.status !== 'live' || muted.has(o.author_id)) continue;
+			if (o.is_mature && !seeMature) continue;
+			card = {
+				...toCard(o, authors.get(o.author_id), viewer, builds.get(o.id)),
+				repostedBy: reposter(p)
+			};
+		} else if (p.repost && p.news_item_id) {
+			const n = newsById.get(p.news_item_id);
+			if (!n) continue;
+			card = {
+				...toCard(p, authors.get(p.author_id), viewer),
+				id: p.id,
+				url: newsPath(n),
+				kind: 'news_share',
+				flair: 'news',
+				title: n.title,
+				excerpt: n.ai_brief ?? '',
+				news: { source: n.source, brief: n.ai_brief },
+				repostedBy: reposter(p)
+			};
+		} else {
+			card = toCard(p, authors.get(p.author_id), viewer, builds.get(p.id));
+			if (p.quote_of) {
+				const o = quoted.get(p.quote_of);
+				const hide = !o || muted.has(o.author_id) || (o.is_mature === 1 && !seeMature);
+				card.quote = toQuote(
+					hide ? undefined : o,
+					o ? authors.get(o.author_id) : undefined,
+					viewer,
+					o ? builds.get(o.id) : undefined
+				);
+			}
+		}
+		// The same post reposted by two people (or posted and reposted) shows once.
+		if (seen.has(card.id)) continue;
+		seen.add(card.id);
+		items.push(card);
+	}
+	void env;
+	return { items, nextCursor: page.nextCursor };
 }
 
 /** For the "3 new posts" pill: how many posts arrived since the page was loaded (max 26). */
@@ -388,7 +481,7 @@ export async function countNewer(
 		if (!me) return 0;
 		const r = await db.first<{ c: number }>(
 			`SELECT count(*) AS c FROM (SELECT 1 FROM follows f JOIN posts p INDEXED BY posts_author_created ON p.author_id = f.followee_id
-			  WHERE f.follower_id = ? AND f.followee_type = 'user' AND p.created_at > ? AND ${MAIN} LIMIT ${PAGE_SIZE + 1})`,
+			  WHERE f.follower_id = ? AND f.followee_type = 'user' AND p.created_at > ? AND ${MAIN_FOLLOWING} LIMIT ${PAGE_SIZE + 1})`,
 			me.id,
 			since
 		);

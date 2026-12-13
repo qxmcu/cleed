@@ -3,7 +3,8 @@
 // stored at write time. Sorts: Best (score), Newest, Oldest, with keyset paging of top-level
 // comments, 25 per page.
 import { ApiError, errors } from '../errors.ts';
-import type { Db } from '../db.ts';
+import { Db } from '../db.ts';
+import { canSeePostCommunity } from './private-communities.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { canSeeMature, masksSwears, type Actor } from '../permissions.ts';
 import { ulid } from '../../shared/ulid.ts';
@@ -98,6 +99,7 @@ export async function createComment(
 		throw new ApiError(400, 'body_too_long', 'That comment is too long.');
 	const post = await livePost(env, postId);
 	if (post.is_mature && post.author_id !== me.id && !canSeeMature(me)) throw errors.notFound();
+	if (!(await canSeePostCommunity(new Db(env.DB), me, post.community_id))) throw errors.notFound();
 	if (
 		post.community_id &&
 		(await env.DB.prepare(

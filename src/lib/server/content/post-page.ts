@@ -8,7 +8,14 @@ import { maskText } from './swears.ts';
 import { postUrl } from './posts.ts';
 import { privateLabels } from '../moderation/queries.ts';
 import { loadComments, type CommentSort } from './comments.ts';
+import { canSeePostCommunity } from './private-communities.ts';
 import type { Flair } from '../../shared/catalog.ts';
+import {
+	AI_MARK_MIN_ACCOUNT_MS,
+	aiMarkKind,
+	aiMarkLabel,
+	type AiMarkLabel
+} from '../../shared/ai-marks.ts';
 
 export type PostPage = {
 	post: {
@@ -23,6 +30,12 @@ export type PostPage = {
 		isLocked: boolean;
 		isMature: boolean;
 		aiAssisted: boolean;
+		/** The member label, shown once 15 members marked it. */
+		aiMark: AiMarkLabel | null;
+		/** Which mark this post takes (by the author's age), and whether the viewer set it. */
+		aiMarkKind: AiMarkLabel;
+		myAiMark: boolean;
+		canAiMark: boolean;
 		feedbackMode: string | null;
 		score: number;
 		myVote: -1 | 0 | 1;
@@ -92,6 +105,8 @@ type Row = {
 	community_hidden: number;
 	also_main: number;
 	ai_assisted: number;
+	ai_marks: number;
+	age_band: string | null;
 	feedback_mode: string | null;
 	score: number;
 	comment_count: number;
@@ -124,7 +139,7 @@ export async function loadPostPage(
 		`SELECT p.id, p.author_id, p.type, p.title, p.body_html, p.body_html_masked, p.flair, p.status, p.is_locked,
 		        p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.score, p.comment_count, p.created_at, p.edited_at,
 		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id, p.community_hidden, p.also_main, p.hub_id,
-		        u.handle, u.display_name, u.status AS author_status, u.is_builder,
+		        p.ai_marks, u.age_band, u.handle, u.display_name, u.status AS author_status, u.is_builder,
 		        (SELECT json_object('id', n.id, 'slug', n.slug, 'title', n.title, 'source', s.name)
 		           FROM news_items n JOIN news_sources s ON s.id = n.source_id WHERE n.id = p.news_item_id) AS news_json
 		   FROM posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.id = ?`,
@@ -136,6 +151,7 @@ export async function loadPostPage(
 	if (p.status === 'held' && !own && !(me && isAdmin(me))) return null;
 
 	if (p.community_hidden && !p.also_main && !own && me?.role !== 'admin') return null;
+	if (!own && !(await canSeePostCommunity(db, me, p.community_id))) return null;
 	if (p.is_mature && (me?.ageBand !== '18+' || (!canSeeMature(me) && !own))) return null;
 	if (
 		me &&
@@ -158,7 +174,8 @@ export async function loadPostPage(
 		p.community_id,
 		p.moderation_version
 	);
-	const [build, community, myVote, bookmark, following, removal] = await Promise.all([
+	const minorAuthor = p.age_band !== '18+';
+	const [build, community, myVote, bookmark, following, removal, myAiMark] = await Promise.all([
 		p.type === 'build'
 			? db.first<{
 					name: string;
@@ -206,6 +223,9 @@ export async function loadPostPage(
 					'SELECT rule AS reason FROM moderation_actions WHERE target = ? ORDER BY created_at DESC LIMIT 1',
 					`post:${p.id}`
 				)
+			: null,
+		me && !own
+			? db.first('SELECT 1 FROM ai_marks WHERE post_id = ? AND user_id = ?', p.id, me.id)
 			: null
 	]);
 
@@ -287,6 +307,11 @@ export async function loadPostPage(
 			isLocked: p.is_locked === 1,
 			isMature: p.is_mature === 1,
 			aiAssisted: p.ai_assisted === 1,
+			aiMark: gone ? null : aiMarkLabel(p.ai_marks, minorAuthor),
+			aiMarkKind: aiMarkKind(minorAuthor),
+			myAiMark: !!myAiMark,
+			canAiMark:
+				!!me && !own && p.status === 'live' && Date.now() - me.createdAt >= AI_MARK_MIN_ACCOUNT_MS,
 			feedbackMode: p.feedback_mode,
 			score: Math.round(p.score),
 			myVote: myVote?.value ?? 0,

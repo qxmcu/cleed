@@ -34,7 +34,17 @@ export const BADGES = {
 		tone: 'neutral',
 		tip: 'The author says AI helped make this.'
 	},
-	collaborator: { label: 'Collaborator', tone: 'neutral', tip: 'Credited on this build.' }
+	collaborator: { label: 'Collaborator', tone: 'neutral', tip: 'Credited on this build.' },
+	ai_slop: {
+		label: 'AI slop',
+		tone: 'clay',
+		tip: '15 or more members marked this as low-effort AI content.'
+	},
+	ai_needs_work: {
+		label: 'Used AI, needs improvement',
+		tone: 'neutral',
+		tip: 'Made by a builder under 18. Members think it leans on AI and needs more work. Be kind and specific in your feedback.'
+	}
 } as const;
 export type BadgeKind = keyof typeof BADGES;
 

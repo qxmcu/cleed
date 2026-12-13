@@ -13,13 +13,14 @@ type Scope = {
 	archived: number;
 	allow_mature: number;
 	description: string | null;
+	visibility: string;
 };
 
 export async function communityScope(db: Db, slug: string, me: SessionUser | null) {
 	if (!me) throw errors.unauthorized();
 	if (me.status !== 'active') throw errors.forbidden();
 	const row = await db.first<Scope & { mod: string | null }>(
-		`SELECT c.id, c.slug, c.name, c.archived, c.allow_mature, c.description, m.user_id AS mod,
+		`SELECT c.id, c.slug, c.name, c.archived, c.allow_mature, c.description, c.visibility, m.user_id AS mod,
 		  (c.owner_id = ? OR m.is_owner = 1) AS owner
 		  FROM communities c LEFT JOIN community_mods m ON m.community_id = c.id AND m.user_id = ?
 		  WHERE c.slug = ?`,

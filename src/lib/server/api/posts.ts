@@ -13,6 +13,8 @@ import { castVote } from '../content/votes.ts';
 import { countNewer, loadFeed, parseFeedQuery } from '../content/feed.ts';
 import { moderationWordLists } from '../moderation/review.ts';
 import { loadPostPage } from '../content/post-page.ts';
+import { setAiMark } from '../content/ai-marks.ts';
+import { setRepost } from '../content/reposts.ts';
 
 export function postRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -99,6 +101,33 @@ export function postRoutes() {
 				reason
 			)
 		);
+	});
+
+	// Plain repost of a post, build or news item: { kind: 'post' | 'news', id, on }.
+	r.put('/reposts', async (c) => {
+		const me = requireWriter(c.get('me'));
+		await enforceWriteLimit(c.env, me);
+		const body = await jsonBody<{ kind?: unknown; id?: unknown; on?: unknown }>(c.req.raw);
+		if (
+			(body.kind !== 'post' && body.kind !== 'news') ||
+			typeof body.id !== 'string' ||
+			!/^[0-9A-Z]{26}$/.test(body.id) ||
+			typeof body.on !== 'boolean'
+		)
+			throw errors.badRequest();
+		return c.json(
+			await setRepost(c.env, await asActor(c.env, me), { kind: body.kind, id: body.id }, body.on)
+		);
+	});
+
+	r.put('/posts/:id/ai-mark', async (c) => {
+		const me = requireWriter(c.get('me'));
+		await enforceWriteLimit(c.env, me);
+		const body = await jsonBody<{ on?: unknown }>(c.req.raw);
+		if (typeof body.on !== 'boolean') throw errors.badRequest();
+		const id = c.req.param('id');
+		if (!/^[0-9A-Z]{26}$/.test(id)) throw errors.notFound();
+		return c.json(await setAiMark(c.env, me, id, body.on));
 	});
 
 	r.post('/posts/:id/bookmark', async (c) => {

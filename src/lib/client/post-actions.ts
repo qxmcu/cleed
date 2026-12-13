@@ -72,6 +72,25 @@ export async function cardAction(action: string, post: PostCardData, hooks: Acti
 			else toast('error', res.message);
 			return;
 		}
+		case 'repost': {
+			const on = !post.reposted;
+			hooks.update({ ...post, reposted: on });
+			const res = await api<{ reposted: boolean; count: number }>('/reposts', {
+				method: 'PUT',
+				body: { kind: 'post', id: post.id, on }
+			});
+			if (!res.ok) {
+				hooks.update({ ...post, reposted: !on });
+				toast('error', res.message);
+				return;
+			}
+			hooks.update({ ...post, reposted: res.data.reposted, repostCount: res.data.count });
+			toast('success', on ? 'Reposted to your followers' : 'Repost removed');
+			return;
+		}
+		case 'quote':
+			await goto(`/new?quote=${post.id}`);
+			return;
 		case 'edit':
 			await goto(`/edit/${post.id}`);
 			return;

@@ -3,7 +3,7 @@
 import { env } from 'cloudflare:workers';
 import { error, redirect } from '@sveltejs/kit';
 import { Db } from './db.ts';
-import { asActor, buildPosting } from './permissions.ts';
+import { asActor, buildPosting, masksSwears } from './permissions.ts';
 import { latestConsent } from './consent.ts';
 import { uploadsEnabled } from './api/media.ts';
 import { turnstileFor } from './turnstile.ts';
@@ -11,7 +11,14 @@ import { myHubs } from './content/hubs.ts';
 import type { SessionUser } from './auth/session.ts';
 import type { Flair } from '../shared/catalog.ts';
 import type { PostType } from '../shared/post-rules.ts';
-import type { NewsCardData } from '../shared/view-types.ts';
+import type { NewsCardData, QuoteData } from '../shared/view-types.ts';
+import {
+	POST_COLUMNS,
+	toQuote,
+	type AuthorRow,
+	type BuildBits,
+	type PostRow
+} from './content/view.ts';
 import { attachedNews } from './news/feed.ts';
 
 export type EditorDraft = {
@@ -28,6 +35,8 @@ export type EditorDraft = {
 	hubId: string;
 	/** The news item a discussion is about (Discuss on /news); '' when none. */
 	newsItemId: string;
+	/** The post or build a quote post quotes (Quote on a card); '' when none. */
+	quoteOf: string;
 	build: {
 		name: string;
 		oneLiner: string;
@@ -57,6 +66,7 @@ export const emptyDraft = (type: PostType = 'post'): EditorDraft => ({
 	link: '',
 	hubId: '',
 	newsItemId: '',
+	quoteOf: '',
 	build: { name: '', oneLiner: '', status: 'wip', links: {}, stack: [] }
 });
 
@@ -81,6 +91,7 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 
 	let draft: EditorDraft;
 	let news: NewsCardData | null = null;
+	let quote: QuoteData | null = null;
 	if (editId) {
 		const p = await db.first<{
 			author_id: string;
@@ -131,6 +142,7 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 			link: p.link_url ?? '',
 			hubId: '',
 			newsItemId: '',
+			quoteOf: '',
 			build: {
 				name: p.name ?? '',
 				oneLiner: p.one_liner ?? '',
@@ -157,12 +169,19 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 				draft.newsItemId = news.id;
 			}
 		}
+		// Quote on a post or build: a post with the quoted card attached.
+		const quoteId = url.searchParams.get('quote');
+		if (quoteId && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(quoteId)) {
+			quote = await quotePreview(db, me, quoteId);
+			if (quote && !quote.gone) draft.quoteOf = quoteId;
+		}
 	}
 
 	return {
 		editId: editId ?? null,
 		draft,
 		news,
+		quote,
 		communities: communities.map((c) => {
 			let rules: { title: string; text: string }[] = [];
 			try {
@@ -180,4 +199,28 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 		humanCheck: editId ? null : turnstileFor(env, me),
 		uploadsEnabled: uploadsEnabled(env)
 	};
+}
+
+/** The quoted card the editor shows above the body (live, visible, not a plain repost). */
+async function quotePreview(db: Db, me: SessionUser, id: string): Promise<QuoteData | null> {
+	const q = await db.first<PostRow & { visibility: string | null }>(
+		`SELECT ${POST_COLUMNS}, (SELECT visibility FROM communities c WHERE c.id = p.community_id) AS visibility
+		   FROM posts p WHERE p.id = ?`,
+		id
+	);
+	if (!q || q.repost || q.visibility === 'private') return null;
+	if (q.is_mature && me.ageBand !== '18+') return null;
+	const [author, build] = await Promise.all([
+		db.first<AuthorRow>(
+			'SELECT id, handle, display_name, status, is_builder, role, age_band FROM users WHERE id = ?',
+			q.author_id
+		),
+		q.type === 'build'
+			? db.first<BuildBits>(
+					'SELECT post_id, name, one_liner, feedback_count FROM builds WHERE post_id = ?',
+					q.id
+				)
+			: null
+	]);
+	return toQuote(q, author ?? undefined, { mask: masksSwears(me) }, build ?? undefined);
 }
