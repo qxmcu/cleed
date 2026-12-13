@@ -79,6 +79,8 @@
 	let bookmarked = $state(false);
 	let aiMarked = $state(false);
 	let aiLabel = $state<'ai_slop' | 'ai_needs_work' | null>(null);
+	let aiPending = $state(false);
+	let reviewing = $state(false);
 	let following = $state(false);
 	let comments = $state<CommentView[]>([]);
 	let commentCursor = $state<string | null>(null);
@@ -88,10 +90,24 @@
 		bookmarked = data.post.bookmarked;
 		aiMarked = data.post.myAiMark;
 		aiLabel = data.post.aiMark;
+		aiPending = data.post.aiMarkPending;
 		following = data.post.author?.following ?? false;
 		comments = data.comments.items;
 		commentCursor = data.comments.nextCursor;
 	});
+
+	async function reviewAiMark(decision: 'confirm' | 'dismiss') {
+		reviewing = true;
+		const res = await api<{ state: string }>(`/posts/${data.post.id}/ai-mark/review`, {
+			method: 'POST',
+			body: { decision }
+		});
+		reviewing = false;
+		if (!res.ok) return toast('error', res.message);
+		aiPending = false;
+		if (decision === 'dismiss') aiLabel = null;
+		toast('success', decision === 'confirm' ? 'Label confirmed' : 'Label dismissed');
+	}
 
 	let shareOpen = $state(false);
 	let reportOpen = $state(false);
@@ -235,7 +251,9 @@
 				aiLabel = res.data.label;
 				toast(
 					'success',
-					on ? `Marked. The label shows once ${AI_MARK_THRESHOLD} members agree.` : 'Mark removed'
+					on
+						? `Marked. The label shows once ${AI_MARK_THRESHOLD} members agree and a moderator confirms it.`
+						: 'Mark removed'
 				);
 				return;
 			}
@@ -520,6 +538,33 @@
 				<span class="mode">{FEEDBACK_MODES[post.feedbackMode]}</span>
 			{/if}
 		</div>
+		{#if aiLabel && (aiPending || post.canReviewAiMark)}
+			<aside class="ai-review" aria-label="AI label review">
+				{#if aiPending}
+					<p class="muted">
+						Only {post.isOwn ? 'you' : 'the author'} and moderators see this label until a moderator confirms
+						it.
+					</p>
+				{/if}
+				{#if post.canReviewAiMark}
+					<div class="ai-review-actions">
+						{#if aiPending}
+							<Button size="sm" loading={reviewing} onclick={() => reviewAiMark('confirm')}>
+								Confirm label
+							</Button>
+						{/if}
+						<Button
+							size="sm"
+							variant="ghost"
+							loading={reviewing}
+							onclick={() => reviewAiMark('dismiss')}
+						>
+							{aiPending ? 'Dismiss' : 'Remove label'}
+						</Button>
+					</div>
+				{/if}
+			</aside>
+		{/if}
 
 		<footer class="actions">
 			<VoteControl
@@ -984,6 +1029,17 @@
 
 	.link-card:active {
 		background: var(--pressed);
+	}
+
+	.ai-review {
+		display: grid;
+		gap: var(--space-2);
+	}
+
+	.ai-review-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 
 	.labels {

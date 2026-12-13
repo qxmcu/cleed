@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { Db } from '#lib/server/db.ts';
 import { legalDoc } from '#lib/server/legal.ts';
 import { compareVersions, POLICY, policyOutdated, RULES_REMINDER_MS } from '#lib/shared/policy.ts';
-import type { SessionUser } from '#lib/server/auth/session.ts';
+import { gifsOnTap, type SessionUser } from '#lib/server/auth/session.ts';
 
 /** Checkpoint 15: what changed in each outdated policy, from its changelog (3–5 bullets). */
 function policyUpdate(me: SessionUser) {
@@ -58,6 +58,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 			!!locals.me &&
 			locals.me.status === 'active' &&
 			Date.now() - (locals.me.rulesRemindedAt ?? locals.me.createdAt) > RULES_REMINDER_MS,
+		gifsOnTap: gifsOnTap(locals.me),
 		viral: controls.some(({ key, value }) => key === 'viral_mode' && value === 'true'),
 		announcement: announcement ? (JSON.parse(announcement.value) as string) : null
 	};

@@ -18,11 +18,15 @@
 	// svelte-ignore state_referenced_locally
 	let personalise = $state(data.personalise);
 
-	async function save(key: 'showMature' | 'personalise', value: boolean) {
+	// svelte-ignore state_referenced_locally
+	let gifsOnTap = $state(data.gifsOnTap);
+
+	async function save(key: 'showMature' | 'personalise' | 'gifsOnTap', value: boolean) {
 		const res = await api('/me/prefs', { method: 'PATCH', body: { [key]: value } });
 		if (!res.ok) {
 			toast('error', res.message);
 			if (key === 'showMature') showMature = !value;
+			else if (key === 'gifsOnTap') gifsOnTap = !value;
 			else personalise = !value;
 		} else toast('success', 'Saved');
 	}
@@ -104,6 +108,16 @@
 			</div>
 		{/each}
 		{#if interestError}<p class="error" role="alert">{interestError}</p>{/if}
+	</div>
+	<div class="card toggles">
+		<h3>GIFs</h3>
+		<Toggle
+			bind:checked={gifsOnTap}
+			description="GIFs in comments and chats stay still until you tap Show GIF. On by default for accounts under 18."
+			onchange={(v) => save('gifsOnTap', v)}
+		>
+			Show GIFs only after a tap
+		</Toggle>
 	</div>
 	{#if data.adult}
 		<div class="card toggles">

@@ -150,6 +150,10 @@ export function meRoutes() {
 				);
 			next[key] = body[key];
 		}
+		if ('gifsOnTap' in body) {
+			if (typeof body.gifsOnTap !== 'boolean') throw errors.badRequest();
+			next.gifsOnTap = body.gifsOnTap;
+		}
 		if ('bundlePush' in body) {
 			if (typeof body.bundlePush !== 'boolean') throw errors.badRequest();
 			next.bundlePush = body.bundlePush;

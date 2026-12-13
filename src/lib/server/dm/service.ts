@@ -119,7 +119,8 @@ export type DmMessage = {
 	edited: boolean;
 	editable: boolean;
 	replyTo: { id: string; text: string | null; senderId: string | null } | null;
-	image: { sha: string; alt: string; url: string | null } | null;
+	/** gif: an animated GIF (GIPHY or the Cleed set), shown after a tap when the viewer asks. */
+	image: { sha: string; alt: string; url: string | null; gif: boolean } | null;
 	/** A chat photo past its 30 days: the file is gone, the alt text stays. */
 	expired: { alt: string } | null;
 	/** Packed into a compressed archive block (90+ days old): read-only. */
@@ -814,6 +815,8 @@ async function view(
 		const key = media.find((m) => m.sha256 === sha)?.r2_key;
 		return key && env.MEDIA_ORIGIN ? `${env.MEDIA_ORIGIN.replace(/\/$/, '')}/${key}` : null;
 	};
+	const isGif = (sha: string) =>
+		GIPHY_KEY.test(sha) || !!media.find((m) => m.sha256 === sha)?.r2_key.endsWith('.gif');
 	const hiddenSet = new Set(hidden.map((h) => h.message_id));
 	const mask = masksSwears(me);
 	const show = (t: string | null) => (t && mask ? maskText(t) : t);
@@ -857,7 +860,12 @@ async function view(
 				: null,
 			image:
 				r.media_sha && !r.deleted_at
-					? { sha: r.media_sha, alt: r.media_alt ?? '', url: mediaUrl(r.media_sha) }
+					? {
+							sha: r.media_sha,
+							alt: r.media_alt ?? '',
+							url: mediaUrl(r.media_sha),
+							gif: isGif(r.media_sha)
+						}
 					: null,
 			expired:
 				r.kind === 'image' && !r.media_sha && !r.deleted_at ? { alt: r.media_alt ?? '' } : null,
@@ -906,7 +914,17 @@ async function archivedView(
 				replyTo: null,
 				image:
 					m.g && !m.d
-						? { sha: m.g, alt: m.a ?? 'GIF', url: key && origin ? `${origin}/${key}` : null }
+						? {
+								sha: m.g,
+								alt: m.a ?? 'GIF',
+								// Archives keep only GIFs (chat photos expire at 30 days, before packing).
+								url: GIPHY_KEY.test(m.g)
+									? giphyUrl(GIPHY_KEY.exec(m.g)![1]!)
+									: key && origin
+										? `${origin}/${key}`
+										: null,
+								gif: true
+							}
 						: null,
 				expired: m.k === 'image' && !m.g && !m.d ? { alt: m.a ?? '' } : null,
 				archived: true,

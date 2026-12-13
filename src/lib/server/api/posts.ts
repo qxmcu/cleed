@@ -13,7 +13,7 @@ import { castVote } from '../content/votes.ts';
 import { countNewer, loadFeed, parseFeedQuery } from '../content/feed.ts';
 import { moderationWordLists } from '../moderation/review.ts';
 import { loadPostPage } from '../content/post-page.ts';
-import { setAiMark } from '../content/ai-marks.ts';
+import { reviewAiMark, setAiMark } from '../content/ai-marks.ts';
 import { setRepost } from '../content/reposts.ts';
 
 export function postRoutes() {
@@ -128,6 +128,17 @@ export function postRoutes() {
 		const id = c.req.param('id');
 		if (!/^[0-9A-Z]{26}$/.test(id)) throw errors.notFound();
 		return c.json(await setAiMark(c.env, me, id, body.on));
+	});
+
+	// Moderators (admins, or mods of the post's community) confirm or dismiss the AI label.
+	r.post('/posts/:id/ai-mark/review', async (c) => {
+		const me = requireWriter(c.get('me'));
+		await enforceWriteLimit(c.env, me);
+		const body = await jsonBody<{ decision?: unknown }>(c.req.raw);
+		if (body.decision !== 'confirm' && body.decision !== 'dismiss') throw errors.badRequest();
+		const id = c.req.param('id');
+		if (!/^[0-9A-Z]{26}$/.test(id)) throw errors.notFound();
+		return c.json(await reviewAiMark(c.env, me, id, body.decision));
 	});
 
 	r.post('/posts/:id/bookmark', async (c) => {

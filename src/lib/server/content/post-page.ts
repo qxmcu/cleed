@@ -12,9 +12,11 @@ import { canSeePostCommunity } from './private-communities.ts';
 import type { Flair } from '../../shared/catalog.ts';
 import {
 	AI_MARK_MIN_ACCOUNT_MS,
+	AI_MARK_THRESHOLD,
 	aiMarkKind,
-	aiMarkLabel,
-	type AiMarkLabel
+	aiMarkView,
+	type AiMarkLabel,
+	type AiMarkState
 } from '../../shared/ai-marks.ts';
 
 export type PostPage = {
@@ -30,8 +32,12 @@ export type PostPage = {
 		isLocked: boolean;
 		isMature: boolean;
 		aiAssisted: boolean;
-		/** The member label, shown once 15 members marked it. */
+		/** The member label: public once a moderator confirms it; before that, author and mods only. */
 		aiMark: AiMarkLabel | null;
+		/** True while the label waits for a moderator (only the author and mods get it). */
+		aiMarkPending: boolean;
+		/** The viewer moderates this post and can confirm or dismiss the label. */
+		canReviewAiMark: boolean;
 		/** Which mark this post takes (by the author's age), and whether the viewer set it. */
 		aiMarkKind: AiMarkLabel;
 		myAiMark: boolean;
@@ -110,6 +116,7 @@ type Row = {
 	also_main: number;
 	ai_assisted: number;
 	ai_marks: number;
+	ai_mark_state: AiMarkState;
 	age_band: string | null;
 	feedback_mode: string | null;
 	score: number;
@@ -143,7 +150,7 @@ export async function loadPostPage(
 		`SELECT p.id, p.author_id, p.type, p.title, p.body_html, p.body_html_masked, p.flair, p.status, p.is_locked,
 		        p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.score, p.comment_count, p.created_at, p.edited_at,
 		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id, p.community_hidden, p.also_main, p.hub_id,
-		        p.ai_marks, u.age_band, u.handle, u.display_name, u.status AS author_status, u.is_builder,
+		        p.ai_marks, p.ai_mark_state, u.age_band, u.handle, u.display_name, u.status AS author_status, u.is_builder,
 		        (SELECT json_object('id', n.id, 'slug', n.slug, 'title', n.title, 'source', s.name)
 		           FROM news_items n JOIN news_sources s ON s.id = n.source_id WHERE n.id = p.news_item_id) AS news_json
 		   FROM posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.id = ?`,
@@ -179,6 +186,23 @@ export async function loadPostPage(
 		p.moderation_version
 	);
 	const minorAuthor = p.age_band !== '18+';
+	// Moderators of this post: admins and the post's community mods (same rule as private labels).
+	const moderator =
+		!!me &&
+		p.ai_marks >= AI_MARK_THRESHOLD &&
+		(me.role === 'admin' ||
+			(!!p.community_id &&
+				!!(await db.first(
+					'SELECT 1 FROM community_mods WHERE community_id = ? AND user_id = ?',
+					p.community_id,
+					me.id
+				))));
+	const aiView = aiMarkView(
+		p.ai_marks,
+		p.ai_mark_state,
+		minorAuthor,
+		moderator ? 'mod' : own ? 'author' : 'public'
+	);
 	const [build, community, myVote, bookmark, following, removal, myAiMark] = await Promise.all([
 		p.type === 'build'
 			? db.first<{
@@ -311,7 +335,9 @@ export async function loadPostPage(
 			isLocked: p.is_locked === 1,
 			isMature: p.is_mature === 1,
 			aiAssisted: p.ai_assisted === 1,
-			aiMark: gone ? null : aiMarkLabel(p.ai_marks, minorAuthor),
+			aiMark: gone ? null : aiView.label,
+			aiMarkPending: !gone && aiView.pending,
+			canReviewAiMark: !gone && moderator && p.ai_marks >= AI_MARK_THRESHOLD,
 			aiMarkKind: aiMarkKind(minorAuthor),
 			myAiMark: !!myAiMark,
 			canAiMark:

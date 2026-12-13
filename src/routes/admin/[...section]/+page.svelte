@@ -131,6 +131,12 @@
 		</ul>
 		<h2>Queue</h2>
 		{#if data.data.queue}{@render records([data.data.queue as Record<string, number>])}{/if}
+		<h2>AI labels to review</h2>
+		<ul class="cards">
+			{#each data.data.aiLabels as item (item.url)}
+				<li><a href={item.url}>{item.title}</a><span>{item.marks} marks</span></li>
+			{:else}<li>No AI labels waiting for review.</li>{/each}
+		</ul>
 	{:else if data.screen === 'users'}
 		<form method="GET" action="/admin/users">
 			<label>Handle <input name="q" value={data.data.query} /></label>

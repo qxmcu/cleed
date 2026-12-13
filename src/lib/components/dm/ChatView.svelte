@@ -6,6 +6,7 @@
   them, active, closed or blocked, and the teen safety notice and Trusted colleague banner.
 -->
 <script lang="ts">
+	import TapGif from '#lib/components/TapGif.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto, invalidate } from '$app/navigation';
 	import {
@@ -402,9 +403,17 @@
 									<p class="text"><em>Message deleted</em></p>
 								{:else}
 									{#if m.image}
-										{#if m.image.url}
+										{#if m.image.url && m.image.gif}
+											<TapGif
+												class="dm-photo"
+												src={m.image.url}
+												alt={m.image.alt}
+												width={240}
+												height={240}
+											/>
+										{:else if m.image.url}
 											<img
-												class="photo"
+												class="dm-photo"
 												src={m.image.url}
 												alt={m.image.alt}
 												width="240"
@@ -874,7 +883,7 @@
 		white-space: nowrap;
 	}
 
-	.photo {
+	:global(.dm-photo) {
 		display: block;
 		width: 240px;
 		max-width: 100%;

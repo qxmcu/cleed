@@ -1,4 +1,6 @@
 import { ulid } from '../../shared/ulid.ts';
+import { AI_MARK_THRESHOLD } from '../../shared/ai-marks.ts';
+import { postUrl } from '../content/posts.ts';
 import { jobRuns } from '../job-runs.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { testFeedFetch, urlAllowed } from '../content/unfurl.ts';
@@ -115,8 +117,23 @@ export async function dashboard(env: Env, db: Db, now = Date.now()) {
 		`SELECT (SELECT count(*) FROM posts WHERE status = 'held') + (SELECT count(*) FROM comments WHERE status = 'held') AS held,
 		 (SELECT count(*) FROM reports WHERE status = 'open') AS reports,
 		 (SELECT count(*) FROM ai_labels WHERE needs_human = 1 AND overturned = 0) AS ai_flags,
-		 (SELECT count(*) FROM appeals WHERE status = 'open') AS appeals`
+		 (SELECT count(*) FROM appeals WHERE status = 'open') AS appeals,
+		 (SELECT count(*) FROM posts WHERE ai_mark_state = 'open' AND ai_marks >= ${AI_MARK_THRESHOLD}) AS ai_labels`
 	);
+	// Posts whose AI label waits for a moderator (oldest first; partial index posts_ai_mark_pending).
+	const aiLabels = (
+		await db.all<{
+			id: string;
+			slug: string;
+			type: string;
+			title: string | null;
+			ai_marks: number;
+		}>(
+			`SELECT id, slug, type, title, ai_marks FROM posts
+			  WHERE ai_mark_state = 'open' AND ai_marks >= ${AI_MARK_THRESHOLD}
+			  ORDER BY created_at, id LIMIT 25`
+		)
+	).map((p) => ({ url: postUrl(p), title: p.title ?? 'Untitled post', marks: p.ai_marks }));
 	const jobs = (await jobRuns(env.DB)).map((j) => ({
 		...j,
 		// Late: no run for over twice the job's interval (only for jobs on a fixed schedule).
@@ -126,6 +143,7 @@ export async function dashboard(env: Env, db: Db, now = Date.now()) {
 		date,
 		queue,
 		jobs,
+		aiLabels,
 		usage: limits.map(([key, name, limit]) => ({
 			name,
 			limit,
