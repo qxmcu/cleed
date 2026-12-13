@@ -10,6 +10,7 @@ import { requireWriter } from '../permissions.ts';
 import { sha256Hex } from '../keys.ts';
 import { MAX_UPLOAD_BYTES, sniffImage } from '../content/image.ts';
 import { addGif, listGifs, removeGif } from '../content/gifs.ts';
+import { searchGiphy } from '../content/giphy.ts';
 import { jsonBody } from './app.ts';
 
 export function uploadsEnabled(env: Env): boolean {
@@ -74,6 +75,21 @@ export function mediaRoutes() {
 				);
 		}
 		return c.json({ key: sha, width: info.width, height: info.height, thumbhash }, 201);
+	});
+	// GIPHY search (server-side, so the browser never calls GIPHY's API). G only for under-18s.
+	r.get('/gifs/giphy', async (c) => {
+		const me = c.get('me');
+		if (!me) throw new ApiError(401, 'unauthorized', 'Sign in first.');
+		await enforceRateLimit(c.env.RL_UPLOAD, `giphy:${me.id}`);
+		c.header('cache-control', 'private, max-age=300');
+		const teenChat = c.req.query('teen') === '1';
+		return c.json(
+			await searchGiphy(c.env, {
+				q: c.req.query('q') ?? '',
+				offset: Number(c.req.query('cursor') ?? 0),
+				rating: me.ageBand === '18+' && !teenChat ? 'pg-13' : 'g'
+			})
+		);
 	});
 	// The Cleed-hosted GIF set: anyone signed in browses it; admins curate it.
 	r.get('/gifs', async (c) => {

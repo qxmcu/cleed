@@ -53,13 +53,13 @@ State: built (`src/lib/server/dm/storage.ts`). Chat uploads are stored with scop
 
 Comments can include a photo or a GIF.
 
-State: built, behind `UPLOADS_ENABLED`. A comment can carry one photo (alt text required) or one GIF, and the text may be empty when media is attached. GIFs come from the Cleed GIF set, which admins curate at Admin › GIFs, or from the member's own upload: `/api/upload?kind=gif` accepts GIF files (magic bytes checked, still 200 KB at most). No third-party GIF service is used.
+State: built, behind `UPLOADS_ENABLED`. A comment can carry one photo (alt text required) or one GIF, and the text may be empty when media is attached. GIFs come from the Cleed GIF set, which admins curate at Admin › GIFs, or from the member's own upload: `/api/upload?kind=gif` accepts GIF files (magic bytes checked, still 200 KB at most). GIF search also uses GIPHY when `GIPHY_API_KEY` is set (requested in chat on 13 Dec 2026; Tenor isn't an option because Google closed its API in 2026). Search runs on the server, so the browser only loads GIF images from media.giphy.com, which the CSP `img-src` allows for that alone. Under-18 authors get G-rated GIFs only; adults up to PG-13. The rating is checked again when a GIF is posted. GIPHY works without R2.
 
 ## 9. GIFs in chat
 
 Direct messages (and later group chats) can include GIFs.
 
-State: built, behind `UPLOADS_ENABLED`. Every chat has a GIF button. In chats and groups with under-18s, GIFs come only from the Cleed GIF set (no uploads), so nothing unreviewed reaches teens; adult chats can also send their own uploaded GIFs.
+State: built, behind `UPLOADS_ENABLED`. Every chat has a GIF button. In chats and groups with under-18s, GIFs come from GIPHY rated G or from the Cleed GIF set, never from uploads; adult chats get GIPHY up to PG-13 and can also send their own uploaded GIFs.
 
 ## 10. Build discovery
 

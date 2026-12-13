@@ -83,6 +83,7 @@ All eleven items in `docs/last-minute-add-ons.md`, in one PR (migration `0011_ad
 
 ## Decisions to review (add-ons PR, 13 Dec 2026)
 - The upload rule in CLAUDE.md says WebP, PNG and JPEG only; GIF is now also accepted, but only with `?kind=gif` (comments and chats).
+- GIPHY for GIF search, at the owner's request in chat, as an exception to the no-third-party rule: only search words go from the server to GIPHY, and only GIF images load from media.giphy.com (CSP `img-src`). Under-18s get G only. Needs a `GIPHY_API_KEY` Worker secret (free key from developers.giphy.com); without it, only the Cleed GIF set shows. The picker shows "Powered by GIPHY".
 - Build discovery logos stay at the 200 KB upload cap rather than the 1 MB that was asked for; a 256 × 256 WebP is far smaller.
 - New members of a group see messages from when they joined, not the history before.
 - Archived (90+ day) messages are read-only: no edits, reactions, replies or "delete for me".

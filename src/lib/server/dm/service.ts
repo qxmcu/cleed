@@ -33,6 +33,7 @@ import { eligibility, ELIGIBILITY_MESSAGE, pairKey, type Person } from './rules.
 import { checkDmMessage } from './safety.ts';
 import { publish, kick } from './relay.ts';
 import { libraryGif } from '../content/gifs.ts';
+import { GIPHY_KEY, giphyEnabled, giphyUrl, verifyGiphy } from '../content/giphy.ts';
 import { archiveBefore, type ArchivedMessage } from './storage.ts';
 
 type Wait = (p: Promise<unknown>) => void;
@@ -430,13 +431,17 @@ export async function sendMessage(
 	if (gif) {
 		// GIFs: any chat can send one from the Cleed GIF set. A GIF the sender uploaded counts
 		// as a photo, so it follows the photo rules (off in chats with under-18s).
-		if (!dmAllows(c.teen, uploadsEnabled(env)).gifs)
+		if (!dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)).gifs)
 			throw errors.badRequest('GIFs aren’t available yet.', 'dm_gifs_off');
 		const sha = typeof gif.sha === 'string' ? gif.sha : '';
-		const lib = await libraryGif(db, sha);
-		if (lib) image = { sha, alt: lib.title };
+		const lib = GIPHY_KEY.test(sha) ? null : await libraryGif(db, sha);
+		if (GIPHY_KEY.test(sha)) {
+			// GIPHY: rated G in any chat with an under-18, up to PG-13 between adults.
+			const g = await verifyGiphy(env, sha, c.teen === 'none' ? 'pg-13' : 'g');
+			image = { sha: g.key, alt: g.title };
+		} else if (lib) image = { sha, alt: lib.title };
 		else {
-			if (!dmAllows(c.teen, uploadsEnabled(env)).photos)
+			if (!dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)).photos)
 				throw errors.badRequest('Pick a GIF from the Cleed GIF set.', 'dm_gif_library_only');
 			const own = await db.first<{ mime: string }>(
 				'SELECT mime FROM media WHERE sha256 = ? AND uploader_id = ?',
@@ -448,7 +453,7 @@ export async function sendMessage(
 			image = { sha, alt: 'GIF' };
 		}
 	} else if (image) {
-		if (!dmAllows(c.teen, uploadsEnabled(env)).photos)
+		if (!dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)).photos)
 			throw errors.badRequest('Photos are off in this chat.', 'dm_photos_off');
 		const alt = typeof image.alt === 'string' ? image.alt.trim().slice(0, 300) : '';
 		if (!alt)
@@ -804,6 +809,8 @@ async function view(
 			: []
 	]);
 	const mediaUrl = (sha: string) => {
+		const giphy = GIPHY_KEY.exec(sha)?.[1];
+		if (giphy) return giphyUrl(giphy);
 		const key = media.find((m) => m.sha256 === sha)?.r2_key;
 		return key && env.MEDIA_ORIGIN ? `${env.MEDIA_ORIGIN.replace(/\/$/, '')}/${key}` : null;
 	};
@@ -1046,7 +1053,7 @@ async function conversationView(env: Env, db: Db, me: SessionUser, c: Conversati
 		muted: !!c.muted,
 		version: c.version,
 		lastSeq: c.last_seq,
-		allows: dmAllows(c.teen, uploadsEnabled(env)),
+		allows: dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)),
 		// Read receipts show only when both people have them on.
 		theirReadSeq: readReceipts(me) && theirReceipts ? (theirs?.last_read_seq ?? 0) : null,
 		group: null as GroupInfo | null,
@@ -1118,7 +1125,7 @@ async function groupConversationView(
 		muted: !!c.muted,
 		version: c.version,
 		lastSeq: c.last_seq,
-		allows: dmAllows(c.teen, uploadsEnabled(env)),
+		allows: dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)),
 		theirReadSeq: null as number | null,
 		group: group as GroupInfo | null,
 		other: { id: '', handle: null as string | null, name: group.name }

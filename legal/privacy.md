@@ -56,6 +56,7 @@ You can:
 - **Trusted colleagues:** for members under 18 we store who their Trusted colleagues are, and for adult Trusted colleagues the parent's approval (recorded as consent). The parent who gave consent can see the list (names only, never messages).
 - **Retention:** a message is deleted 30 days after both people delete it (or the conversation), or close their accounts. Reported messages are kept with the report for as long as the law requires (see [Data Retention](/legal/retention)).
 - **Photos and GIFs in messages:** a photo or GIF you upload in a chat is kept for 30 days, then the file is deleted and the chat shows "Photo expired" with its description. Chat uploads can't be reused on public pages. GIFs picked from the Cleed GIF set aren't deleted, because they are shared.
+- **GIF search (GIPHY):** when you search for a GIF, Cleed's server sends only your search words to GIPHY, never your account or who you are. GIFs you pick are shown straight from GIPHY's image servers (media.giphy.com), so GIPHY can see the IP address of anyone viewing them, like any website that serves an image. Members under 18, and chats that include someone under 18, get only GIFs rated G.
 - **Older messages:** after 90 days, messages are packed into compressed blocks, still encrypted with the same key. They stay readable in the chat but can no longer be edited, reacted to or replied to.
 - **Group chats:** a group stores its name, its members and their roles (owner, moderator, member), and, for a community group, the community it belongs to. Everyone in a group can read its messages from the time they joined. Groups never mix members under 18 and adults.
 
@@ -76,6 +77,6 @@ We'll tell you before material changes and show what changed.
 
 ## Changelog
 
-- **1.2 (13 Dec 2026):** Added chat photo expiry, compressed old messages, group chats, reposts, AI marks, Build discovery and private communities.
+- **1.2 (13 Dec 2026):** Added GIF search through GIPHY, chat photo expiry, compressed old messages, group chats, reposts, AI marks, Build discovery and private communities.
 - **1.1 (13 Dec 2026):** Added Direct messages: what is stored, encryption, who can read messages, Trusted colleagues and retention.
 - **1.0 (13 Dec 2026):** First draft.

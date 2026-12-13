@@ -22,6 +22,8 @@
 		oncancel?: () => void;
 		/** Photo and GIF buttons, shown while uploads are switched on. */
 		uploads?: boolean;
+		/** GIPHY search is on: the GIF button shows even without uploads. */
+		giphy?: boolean;
 	};
 	let {
 		postId,
@@ -32,7 +34,8 @@
 		placeholder,
 		onposted,
 		oncancel,
-		uploads = false
+		uploads = false,
+		giphy = false
 	}: Props = $props();
 
 	// One photo or GIF per comment.
@@ -182,6 +185,9 @@
 			</div>
 		{/if}
 		<div class="row">
+			{#if giphy && !uploads && !editId}
+				<Button variant="ghost" size="sm" onclick={() => (gifOpen = true)}>GIF</Button>
+			{/if}
 			{#if uploads && !editId}
 				<label class="attach">
 					<input
@@ -203,7 +209,13 @@
 	{/if}
 </form>
 
-{#if uploads}<GifPicker bind:open={gifOpen} allowUpload onpick={pickGif} />{/if}
+{#if uploads || giphy}<GifPicker
+		bind:open={gifOpen}
+		allowUpload={uploads}
+		library={uploads}
+		{giphy}
+		onpick={pickGif}
+	/>{/if}
 
 <ContentAckDialog
 	bind:open={ackOpen}

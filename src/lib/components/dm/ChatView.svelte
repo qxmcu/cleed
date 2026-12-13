@@ -661,7 +661,15 @@
 {/if}
 
 {#if c.allows.gifs}
-	<GifPicker bind:open={gifOpen} allowUpload={c.allows.photos} purpose="dm" onpick={sendGif} />
+	<GifPicker
+		bind:open={gifOpen}
+		allowUpload={c.allows.photos}
+		purpose="dm"
+		giphy={c.allows.giphy}
+		library={c.allows.library}
+		teenChat={c.teen !== 'none'}
+		onpick={sendGif}
+	/>
 {/if}
 
 <Dialog

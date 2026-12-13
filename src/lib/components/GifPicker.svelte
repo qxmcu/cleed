@@ -8,6 +8,7 @@
 	import TextField from './TextField.svelte';
 	import Button from './Button.svelte';
 	import Spinner from './Spinner.svelte';
+	import Tabs from './Tabs.svelte';
 	import { api } from '#lib/client/api.ts';
 
 	export type PickedGif = { key: string; title: string; url: string | null };
@@ -17,14 +18,25 @@
 		allowUpload?: boolean;
 		/** 'dm' for chats: the upload is deleted after 30 days and can't be reused publicly. */
 		purpose?: 'dm' | 'public';
+		/** GIPHY search is available (GIPHY_API_KEY set). */
+		giphy?: boolean;
+		/** The Cleed GIF set is available (uploads on). */
+		library?: boolean;
+		/** A chat with an under-18: GIPHY results rated G only. */
+		teenChat?: boolean;
 		onpick: (gif: PickedGif) => void;
 	};
 	let {
 		open = $bindable(false),
 		allowUpload = false,
 		purpose = 'public',
+		giphy = false,
+		library = true,
+		teenChat = false,
 		onpick
 	}: Props = $props();
+	// svelte-ignore state_referenced_locally
+	let source = $state<'giphy' | 'cleed'>(giphy ? 'giphy' : 'cleed');
 
 	let q = $state('');
 	let items = $state<Item[]>([]);
@@ -38,8 +50,9 @@
 		loading = true;
 		error = null;
 		const more = !reset && cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+		const path = source === 'giphy' ? `/gifs/giphy?teen=${teenChat ? 1 : 0}&q=` : '/gifs?q=';
 		const res = await api<{ items: Item[]; nextCursor: string | null }>(
-			`/gifs?q=${encodeURIComponent(q)}${more}`
+			`${path}${encodeURIComponent(q)}${more}`
 		);
 		loading = false;
 		if (!res.ok) return void (error = res.message);
@@ -51,6 +64,7 @@
 	$effect(() => {
 		if (!open) return;
 		void q;
+		void source;
 		clearTimeout(timer);
 		timer = setTimeout(() => void untrack(() => load(true)), 300);
 		return () => clearTimeout(timer);
@@ -78,12 +92,29 @@
 </script>
 
 <Dialog bind:open title="Add a GIF" size="lg">
+	{#if giphy && library}
+		<Tabs
+			variant="segmented"
+			label="GIF source"
+			bind:active={source}
+			tabs={[
+				{ id: 'giphy', label: 'GIPHY' },
+				{ id: 'cleed', label: 'Cleed set' }
+			]}
+		/>
+	{/if}
 	<TextField label="Search GIFs" hideLabel kind="search" placeholder="Search GIFs" bind:value={q} />
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 	{#if loading && !items.length}
 		<p class="state" role="status"><Spinner /> Loading GIFs…</p>
 	{:else if !items.length && !error}
-		<p class="state">{q ? 'No GIFs match that.' : 'No GIFs in the Cleed set yet.'}</p>
+		<p class="state">
+			{q
+				? 'No GIFs match that.'
+				: source === 'giphy'
+					? 'No GIFs right now.'
+					: 'No GIFs in the Cleed set yet.'}
+		</p>
 	{:else}
 		<ul class="grid" aria-label="GIFs">
 			{#each items as g (g.key)}
@@ -109,6 +140,7 @@
 			<Button variant="ghost" {loading} onclick={() => load(false)}>More GIFs</Button>
 		{/if}
 	{/if}
+	{#if source === 'giphy'}<p class="attribution">Powered by GIPHY</p>{/if}
 	{#if allowUpload}
 		<label class="upload">
 			<input type="file" accept="image/gif" onchange={upload} disabled={uploading} />
@@ -118,6 +150,12 @@
 </Dialog>
 
 <style>
+	.attribution {
+		margin: 0 0 var(--space-2);
+		font-size: var(--text-caption);
+		color: var(--muted);
+	}
+
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));

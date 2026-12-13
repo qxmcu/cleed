@@ -90,6 +90,8 @@ export type PostPage = {
 	comments: Awaited<ReturnType<typeof loadComments>>;
 	/** Photo and GIF uploads are switched on (R2 bound and UPLOADS_ENABLED). */
 	uploads: boolean;
+	/** GIPHY search is on (GIPHY_API_KEY set). */
+	giphy: boolean;
 };
 
 type Row = {
@@ -367,6 +369,7 @@ export async function loadPostPage(
 		canDownvote: !!me && (isAdmin(me) || me.karma >= 50),
 		/** Photo and GIF buttons in the comment box. */
 		uploads: env.UPLOADS_ENABLED === 'true' && !!env.MEDIA,
+		giphy: !!env.GIPHY_API_KEY,
 		comments
 	};
 }

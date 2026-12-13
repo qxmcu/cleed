@@ -2,6 +2,7 @@
 // depth-2 comment keep depth 2 and are read through "Continue thread →". Swear masking is
 // stored at write time. Sorts: Best (score), Newest, Oldest, with keyset paging of top-level
 // comments, 25 per page.
+import { GIPHY_KEY, giphyUrl, verifyGiphy } from './giphy.ts';
 import { ApiError, errors } from '../errors.ts';
 import { Db } from '../db.ts';
 import { canSeePostCommunity } from './private-communities.ts';
@@ -74,7 +75,8 @@ const COLS = `c.id, c.parent_id, c.author_id, c.body, c.body_html, c.body_html_m
 /** A comment's photo or GIF, stored as JSON on the comment. */
 type CommentMedia = {
 	key: string;
-	r2: string;
+	/** R2 key for Cleed-hosted media; null for a GIPHY GIF (shown from media.giphy.com). */
+	r2: string | null;
 	alt: string;
 	kind: 'photo' | 'gif';
 	w: number;
@@ -82,11 +84,14 @@ type CommentMedia = {
 };
 
 function mediaView(raw: string | null): CommentView['media'] {
-	if (!raw || !mediaOrigin) return null;
+	if (!raw) return null;
 	try {
 		const m = JSON.parse(raw) as CommentMedia;
+		const giphy = GIPHY_KEY.exec(m.key)?.[1];
+		const url = giphy ? giphyUrl(giphy) : mediaOrigin && m.r2 ? `${mediaOrigin}/${m.r2}` : null;
+		if (!url) return null;
 		return {
-			url: `${mediaOrigin}/${m.r2}`,
+			url,
 			alt: m.alt,
 			kind: m.kind,
 			width: m.w,
@@ -110,6 +115,12 @@ function useMediaOrigin(env: Env) {
  */
 async function parseCommentMedia(env: Env, me: Actor, raw: unknown): Promise<CommentMedia | null> {
 	if (!raw || typeof raw !== 'object') return null;
+	const picked = raw as { key?: unknown };
+	if (typeof picked.key === 'string' && GIPHY_KEY.test(picked.key)) {
+		// A GIPHY GIF: G only for under-18 members, up to PG-13 for adults.
+		const g = await verifyGiphy(env, picked.key, me.ageBand === '18+' ? 'pg-13' : 'g');
+		return { key: g.key, r2: null, alt: g.title, kind: 'gif', w: g.width, h: g.height };
+	}
 	if (!(env.UPLOADS_ENABLED === 'true' && env.MEDIA))
 		throw new ApiError(400, 'uploads_disabled', 'Photos and GIFs aren’t available yet.');
 	const r = raw as { key?: unknown; alt?: unknown };
