@@ -170,6 +170,10 @@
 		background: var(--hover);
 	}
 
+	.toggle:active {
+		background: var(--pressed);
+	}
+
 	.toggle[aria-pressed='true'] {
 		background: var(--selected);
 	}

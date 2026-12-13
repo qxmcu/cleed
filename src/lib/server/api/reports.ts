@@ -5,7 +5,7 @@ import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
 import { errors } from '../errors.ts';
 import { requireWriter } from '../permissions.ts';
-import { enforceRateLimit } from '../ratelimit.ts';
+import { enforceWriteLimit } from '../ratelimit.ts';
 import { REPORT_REASONS } from '../../shared/reports.ts';
 import { ulid } from '../../shared/ulid.ts';
 
@@ -13,7 +13,7 @@ export function reportRoutes() {
 	const r = new Hono<ApiEnv>();
 	r.post('/reports', async (c) => {
 		const me = requireWriter(c.get('me'));
-		await enforceRateLimit(c.env.RL_WRITE, `user:${me.id}`);
+		await enforceWriteLimit(c.env, me);
 		const body = await jsonBody<{
 			target?: unknown;
 			reason?: unknown;

@@ -25,6 +25,8 @@ export type SessionUser = {
 	prefs: UserPrefs;
 	createdAt: number;
 	postCount: number;
+	/** Fail-open Turnstile result from the first post; null until then. */
+	humanCheck: 'passed' | 'unverified' | null;
 	onboardingStep: number;
 	cooloffUntil: number | null;
 	sessionId: string;
@@ -56,6 +58,7 @@ type Row = {
 	prefs: string;
 	created_at: number;
 	post_count: number;
+	human_check: 'passed' | 'unverified' | null;
 	onboarding_step: number;
 	cooloff_until: number | null;
 };
@@ -85,7 +88,7 @@ export async function loadSession(
 	const row = await db.first<Row>(
 		`SELECT s.id AS sid, s.last_seen, s.expires_at, u.id, u.handle, u.display_name, u.status, u.role,
 		        u.is_builder, u.karma, u.age_band, u.prefs, u.created_at, u.post_count, u.onboarding_step,
-		        u.cooloff_until
+		        u.cooloff_until, u.human_check
 		   FROM sessions s JOIN users u ON u.id = s.user_id
 		  WHERE s.id = ? AND s.expires_at > ?`,
 		sid,
@@ -112,6 +115,7 @@ export async function loadSession(
 		prefs: parsePrefs(row.prefs),
 		createdAt: row.created_at,
 		postCount: row.post_count,
+		humanCheck: row.human_check,
 		onboardingStep: row.onboarding_step,
 		cooloffUntil: row.cooloff_until,
 		sessionId: sid

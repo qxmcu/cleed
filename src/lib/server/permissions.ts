@@ -5,6 +5,16 @@ import type { SessionUser } from './auth/session.ts';
 
 export const DOWNVOTE_KARMA = 50;
 export const LINK_BLOCK_MS = 24 * 3_600_000;
+/** How long the stricter new-account limits last when the first-post human check couldn't run. */
+export const UNVERIFIED_STRICT_MS = 7 * 24 * 3_600_000;
+
+/** A new account whose first post had no valid Turnstile token (fail-open, see turnstile.ts). */
+export function isUnverifiedNew(
+	me: Pick<SessionUser, 'humanCheck' | 'createdAt'>,
+	now = Date.now()
+): boolean {
+	return me.humanCheck === 'unverified' && now - me.createdAt < UNVERIFIED_STRICT_MS;
+}
 
 export type Actor = SessionUser & { isCommunityMod: boolean };
 
@@ -36,6 +46,7 @@ const isTeen = (me: SessionUser) => me.ageBand === '14-17';
 export function canPostLinks(me: Actor, now = Date.now()): boolean {
 	if (isAdmin(me) || me.isCommunityMod) return true;
 	if (isTeen(me)) return false;
+	if (isUnverifiedNew(me, now)) return false;
 	return now - me.createdAt >= LINK_BLOCK_MS;
 }
 

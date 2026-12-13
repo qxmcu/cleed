@@ -5,11 +5,18 @@
 	import Button from '#lib/components/Button.svelte';
 	import TextField from '#lib/components/TextField.svelte';
 	import ContentAckDialog from '#lib/components/ContentAckDialog.svelte';
+	import HumanCheck from '#lib/components/HumanCheck.svelte';
+	import type { TurnstileConfig } from '#lib/client/turnstile.ts';
 	import { goto } from '$app/navigation';
 	import { api } from '#lib/client/api.ts';
 
 	type Build = { id: string; name: string; oneLiner: string; repo: string | null };
-	let { builds, needsAck }: { builds: Build[]; needsAck: boolean } = $props();
+	let {
+		builds,
+		needsAck,
+		humanCheck
+	}: { builds: Build[]; needsAck: boolean; humanCheck: TurnstileConfig | null } = $props();
+	let human: HumanCheck | undefined = $state();
 
 	const template = (b: Build) => `${b.oneLiner}\n\nWhat it does:\n\nWhat I'd like feedback on:`;
 	let kind = $state(untrack(() => (builds.length ? builds[0]!.id : 'hi')));
@@ -31,16 +38,20 @@
 	async function send(contentAck: boolean, skip = false) {
 		busy = true;
 		error = '';
+		const turnstileToken = !skip && human ? await human.token() : null;
 		const payload = skip
 			? { skip: true }
 			: kind === 'hi'
-				? { kind: 'hi', body, contentAck }
-				: { kind: 'launch', postId: kind, body, contentAck };
+				? { kind: 'hi', body, contentAck, turnstileToken }
+				: { kind: 'launch', postId: kind, body, contentAck, turnstileToken };
 		const res = await api<{ next: string; notifyPrompt: boolean }>('/onboarding/5', {
 			body: payload
 		});
 		busy = false;
-		if (!res.ok) return void (error = res.message);
+		if (!res.ok) {
+			human?.refresh();
+			return void (error = res.message);
+		}
 		const next = res.data.next === '/' ? '/' : `${res.data.next}?welcome=1`;
 		await goto(next, { invalidateAll: true });
 	}
@@ -80,6 +91,7 @@
 	<p class="note">
 		Posts are checked by AI for safety; people make the final call. <a href="/modlog">Learn more</a>
 	</p>
+	{#if humanCheck}<HumanCheck bind:this={human} config={humanCheck} />{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 	<Button type="submit" variant="primary" full loading={busy} needsNetwork>Post</Button>
 	<Button variant="ghost" full disabled={busy} onclick={() => send(false, true)}>

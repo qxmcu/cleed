@@ -7,6 +7,7 @@ interface __BaseEnv_Env {
 	RL_AUTH: RateLimit;
 	RL_UPLOAD: RateLimit;
 	RL_READ_IP: RateLimit;
+	RL_WRITE_NEW: RateLimit;
 	AI: Ai;
 	ASSETS: Fetcher;
 	EMAIL_MODE: string;

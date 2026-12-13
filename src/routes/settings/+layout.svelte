@@ -67,6 +67,10 @@
 		background: var(--hover);
 	}
 
+	a:active {
+		background: var(--pressed);
+	}
+
 	a[aria-current='page'] {
 		background: var(--selected);
 	}

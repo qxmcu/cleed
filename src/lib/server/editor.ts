@@ -6,6 +6,7 @@ import { Db } from './db.ts';
 import { asActor, buildPosting } from './permissions.ts';
 import { latestConsent } from './consent.ts';
 import { uploadsEnabled } from './api/media.ts';
+import { turnstileFor } from './turnstile.ts';
 import type { SessionUser } from './auth/session.ts';
 import type { Flair } from '../shared/catalog.ts';
 import type { PostType } from '../shared/post-rules.ts';
@@ -136,6 +137,7 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 		adult: me.ageBand === '18+',
 		needsAck: !ack || ack.action !== 'given',
 		firstPost: me.postCount === 0,
+		humanCheck: editId ? null : turnstileFor(env, me),
 		uploadsEnabled: uploadsEnabled(env)
 	};
 }

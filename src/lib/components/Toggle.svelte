@@ -101,6 +101,10 @@
 		background: var(--hover);
 	}
 
+	.switch:active:not(:disabled) {
+		background: var(--pressed);
+	}
+
 	.switch[aria-checked='true'] {
 		background: var(--olive);
 	}

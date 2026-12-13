@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
 import { errors } from '../errors.ts';
-import { enforceRateLimit } from '../ratelimit.ts';
+import { enforceRateLimit, enforceWriteLimit } from '../ratelimit.ts';
 import { asActor, requireWriter } from '../permissions.ts';
 import {
 	COMMENT_SORTS,
@@ -42,7 +42,7 @@ export function commentRoutes() {
 
 	r.post('/posts/:id/comments', async (c) => {
 		const me = requireWriter(c.get('me'));
-		await enforceRateLimit(c.env.RL_WRITE, `user:${me.id}`);
+		await enforceWriteLimit(c.env, me);
 		const body = await jsonBody(c.req.raw);
 		const res = await createComment(
 			c.env,

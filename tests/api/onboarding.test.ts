@@ -341,11 +341,7 @@ describe('step 3 repo import', () => {
 			]
 		};
 		const start = jar.take(
-			await startOAuth(
-				env,
-				new Request('http://localhost:4173/auth/github/start?cf-turnstile-response=ok'),
-				'github'
-			)
+			await startOAuth(env, new Request('http://localhost:4173/auth/github/start'), 'github')
 		);
 		const authorize = new URL(start.headers.get('location')!);
 		authorize.searchParams.set('as', encodeIdentity(identity));

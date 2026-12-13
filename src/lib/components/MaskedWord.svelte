@@ -37,4 +37,8 @@
 	button.masked:hover {
 		background: var(--hover);
 	}
+
+	button.masked:active {
+		background: var(--pressed);
+	}
 </style>

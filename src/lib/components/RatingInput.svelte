@@ -55,6 +55,10 @@
 		background: var(--hover);
 	}
 
+	label:active {
+		background: var(--pressed);
+	}
+
 	label.on {
 		background: var(--selected);
 		font-weight: 700;

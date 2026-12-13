@@ -181,6 +181,10 @@
 		background: var(--hover);
 	}
 
+	.fail button:active {
+		background: var(--pressed);
+	}
+
 	.ai {
 		position: absolute;
 		bottom: var(--space-2);

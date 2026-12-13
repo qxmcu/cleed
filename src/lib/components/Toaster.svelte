@@ -108,4 +108,9 @@
 	.x:hover {
 		background: var(--hover);
 	}
+
+	.undo:active,
+	.x:active {
+		background: var(--pressed);
+	}
 </style>

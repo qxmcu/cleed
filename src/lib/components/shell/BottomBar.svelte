@@ -107,6 +107,15 @@
 		white-space: nowrap;
 	}
 
+	.tab:active {
+		background: var(--pressed);
+	}
+
+	.tab:focus-visible {
+		outline: 2px solid var(--focus-ring);
+		outline-offset: -2px;
+	}
+
 	.tab[aria-current='page'] {
 		color: var(--paper);
 		font-weight: 600;
