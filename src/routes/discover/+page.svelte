@@ -1,6 +1,6 @@
 <!--
   Build discovery: a launch directory of builds members have posted on Cleed. Leaderboards for
-  today, this week and this month (India time), all time, and the newest listings. Members
+  today, this week and this month (IST, UTC+5:30), all time, and the newest listings. Members
   upvote once per build; clicking a listing opens the build. States: loading more, empty,
   error, signed out (read-only, sign in to upvote or list).
 -->

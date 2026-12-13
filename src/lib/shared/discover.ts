@@ -22,7 +22,7 @@ export type DiscoverPeriod = (typeof DISCOVER_PERIODS)[number][0];
 const IST = 5.5 * 3_600_000;
 const DAY = 24 * 3_600_000;
 
-/** Start of the period in India time (days start at midnight IST, weeks on Monday). */
+/** Start of the period in IST, UTC+5:30 (days start at midnight IST, weeks on Monday). */
 export function periodStart(period: DiscoverPeriod, now = Date.now()): number {
 	if (period === 'all' || period === 'new') return 0;
 	const local = now + IST;

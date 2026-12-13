@@ -23,7 +23,7 @@
 			{#snippet action()}<Button href="/ship-friday">This week’s board</Button>{/snippet}
 		</EmptyState>
 	{:else if !r.scored}
-		<p class="muted" role="status">Results come out Monday 10:00 IST.</p>
+		<p class="muted" role="status">Results come out Monday 10:00 IST (UTC+5:30).</p>
 		<ResultsList entries={r.entries} label="Entries" top={0} />
 	{:else}
 		<p class="muted">

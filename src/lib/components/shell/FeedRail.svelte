@@ -44,9 +44,9 @@
 			{:else if card.kind === 'ship_friday'}
 				<h2><Rocket size={16} strokeWidth={1.5} aria-hidden="true" /> Ship Friday</h2>
 				{#if card.open}
-					<p>Entries are open until Sunday 23:59 IST.</p>
+					<p>Entries are open until Sunday 23:59 IST (UTC+5:30).</p>
 				{:else}
-					<p>Entries open Friday 00:00 IST.</p>
+					<p>Entries open Friday 00:00 IST (UTC+5:30).</p>
 				{/if}
 				<p class="muted">Helpful full reviews this week: {Math.min(card.helpful, 2)} of 2</p>
 				<a href="/ship-friday">

@@ -22,8 +22,8 @@
 		<div>
 			<h1>Ship Friday</h1>
 			<p class="muted">
-				A weekly launch board. Entries open Friday 00:00 and close Sunday 23:59 IST; results come
-				out Monday 10:00.
+				A weekly launch board. Entries open Friday 00:00 and close Sunday 23:59 IST (UTC+5:30);
+				results come out Monday 10:00.
 			</p>
 		</div>
 	</header>
@@ -41,7 +41,9 @@
 			<h2 id="how-title">How to enter</h2>
 			<ol>
 				<li>Give 2 helpful full reviews this week (the author marks them Helpful).</li>
-				<li>Post a build between Friday 00:00 and Sunday 23:59 IST. It enters by itself.</li>
+				<li>
+					Post a build between Friday 00:00 and Sunday 23:59 IST (UTC+5:30). It enters by itself.
+				</li>
 				<li>One build per person. Votes from accounts under 7 days old don’t count.</li>
 			</ol>
 			{#if !data.signedIn}
@@ -76,7 +78,9 @@
 				<ResultsList entries={b.entries} label="This week’s entries" top={0} />
 			{:else}
 				<p class="muted">
-					{b.open ? 'No entries yet. Be the first to launch.' : 'Entries open Friday 00:00 IST.'}
+					{b.open
+						? 'No entries yet. Be the first to launch.'
+						: 'Entries open Friday 00:00 IST (UTC+5:30).'}
 				</p>
 			{/if}
 		</section>

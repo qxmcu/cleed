@@ -118,7 +118,7 @@
 
 		<fieldset>
 			<legend>
-				Quiet hours (IST)
+				Quiet hours (IST, UTC+5:30)
 				{#if savedAt === 'quiet'}<span class="saved" role="status">Saved</span>{/if}
 			</legend>
 			<Toggle bind:checked={quiet.enabled} onchange={() => save('quiet', { quietHours: quiet })}>

@@ -127,7 +127,7 @@ export const CHAPTERS: Chapter[] = [
 		title: 'Hear about it your way.',
 		body: 'The bell on the site, push on your phone, a Telegram bot or a Discord webhook. Pick what reaches you and where.',
 		points: [
-			'Quiet hours from 10 PM to 8 AM, India time',
+			'Quiet hours from 10 PM to 8 AM IST (UTC+5:30)',
 			'Bundled pushes, not a buzz for every upvote',
 			'Email only for your account, security and legal notices'
 		]
