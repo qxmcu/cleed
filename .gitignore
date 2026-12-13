@@ -4,7 +4,7 @@ node_modules/
 
 # builds
 .svelte-kit/
-build/
+/build/
 dist/
 .output/
 
