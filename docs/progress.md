@@ -67,6 +67,18 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in Phase 4 (13 Dec 2026)
+- **AI review**: a `ModerationProvider` interface with Workers AI adapters for Llama Guard 3 8B and the rubric model (`@cf/meta/llama-3.1-8b-instruct-fast`), deterministic local fixtures, schema validation (invalid output goes to human review), a daily Neuron budget reserved in D1 before each call, and a retry backlog. Groq fallback exists but is off (`GROQ_MODERATION_ENABLED=false`). Hostname blocklist; Google Safe Browsing when `SAFE_BROWSING_KEY` is set.
+- **Labels and suggestions**: private labels for authors and moderators, a flair suggestion the author decides on, the comment tone nudge and the editor's Mature suggestion. Spam can be held. Automatic hiding is limited to malware, CSAM and doxxing; account sanctions are human only.
+- **Admin console** (`/admin/...`) and community moderation (`/c/:slug/mod`), with the admin role checked on every page load, form action and `/api/admin/*` route on the server. Cloudflare Access on `/admin` is an extra layer, not the check.
+- **Track A** (immediate human removal and ban, 24-hour confirmation, unconfirmed bans lift automatically) and **Track B** (warning, 24-hour mute, 7-day suspension, ban; strikes expire after 90 days without a new one). Independent appeal review; a successful Track B appeal removes the strike and restores content.
+- **Appeal-only sign-in**: a banned member re-verifies an already linked provider and gets a 30-minute credential for one decision. It can open `/appeal/:id` (and the page data SvelteKit reloads after the form), read `/api/appeals/:id` and submit one appeal; every other route answers 403.
+- **Public modlog** (`/modlog`, `/c/:slug/modlog`): action, public rule, date, AI-flagged and appeal outcome only. No usernames, content, evidence or notes.
+- **Migration `0005_moderation.sql`**: additive (new columns with defaults, new STRICT tables, indexes for every new query); an upgrade test applies 0001–0004 with seed data first.
+- **Optional settings**: `SAFE_BROWSING_KEY`, `MODERATION_DISCORD_WEBHOOK`, `CF_ANALYTICS_TOKEN`, `CF_ACCOUNT_ID` and `CF_D1_DATABASE_ID` may be missing. Link checks then use the blocklist only, queue alerts are skipped, and the Worker-request and D1 usage cards read "Not configured".
+- **Live Workers AI check** (13 Dec 2026, benign fixtures through the account API): Llama Guard returns either the string `"\n\nsafe"` or, with `response_format`, `{ safe, categories }`; the rubric model returns an already-parsed JSON object. Both parsers accept these shapes (unit-tested). Measured Neurons: Llama Guard about 9 per short post and 48 per 4,300 characters; the rubric about 4 and 7.6. The estimate in `estimateNeurons()` now follows these figures (it previously counted about half).
+- Fixes during review: the appeal page's post-submit data reload was blocked by the appeal-only route check; added tests for encoded and traversal paths.
+
 ## Done in Phase 3 (13 Dec 2026)
 - **Build page** (`/b/:id/:slug`): cover or illustration, status chip, build score, hub link, confirmed collaborators, links and stack chips; owner bar (edit, status, collaborators with invite/accept/decline/leave, delete, pin to profile, private feedback, request feedback); feedback panel (rating bars, "Would use it", top 3, all-feedback page with sort and rating filter); devlog timeline and "Posts that link this build".
 - **Feedback**: quick and full forms, one per person per build, edits within 7 days, Helpful (karma, queue credit, undo within 24 h), one author reply, private feedback, the feedback queue (2 credits queue a build; it leaves after 3 full reviews or 14 days). Bayesian build score `log2(1 + max(0, upvotes)) + (5·siteAvg + Σr)/(5 + n)` with unit tests.
@@ -109,9 +121,13 @@ Updated by the AI coding agent at the end of every task.
 - Tests use the stub server; no localhost OAuth apps.
 
 ## In progress
-- Phase 4 implements private AI labels and advisory suggestions, spam and severe-content review, admin and community moderation, Track A and Track B, restricted appeal sign-in, and the public privacy-filtered modlog.
-- Live verification remains for Workers AI output and usage, Safe Browsing, Discord alerts, Cloudflare Analytics, Zero Trust, and production email. The local provider is deterministic and Groq is disabled by default.
-- Phase 3 pull request: CI, merge and deploy check.
+- Phase 4 production checks still open:
+  - Cloudflare Access (Zero Trust) application on `/admin` and `/admin/*`.
+  - Optional secrets: `SAFE_BROWSING_KEY`, `MODERATION_DISCORD_WEBHOOK` (then check one queue alert arrives), `CF_ANALYTICS_TOKEN` (Account Analytics Read), `CF_ACCOUNT_ID`, `CF_D1_DATABASE_ID`; a Cloudflare usage alert.
+  - Compare the admin Neuron estimate with the Workers AI dashboard after a day of real traffic; confirm the budget resets at 00:00 UTC and the backlog drains.
+  - A confirmed Safe Browsing malware match, cached-feed removal after a hide, and actual Worker and D1 usage on the dashboard cards.
+  - With production test accounts: the Mature filter, private labels, mobile Emergency hide, the 24-hour Track A deadline, and the appeal-only sign-in with a linked provider.
+  - Appeal email, uploads and the separate CSAM image scanner wait on the mail domain and R2 setup.
 
 ## Deferred from Phase 2 (spec items not built yet)
 - The build page's version history.

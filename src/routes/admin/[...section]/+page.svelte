@@ -118,7 +118,9 @@
 				<li>
 					<strong>{metric.name}</strong>
 					<span>
-						{metric.value ?? 'Unavailable'}{metric.value !== null && metric.limit
+						{metric.value ??
+							(metric.notConfigured ? 'Not configured' : 'Unavailable')}{metric.value !== null &&
+						metric.limit
 							? ' / ' + metric.limit.toLocaleString()
 							: ''}
 					</span>

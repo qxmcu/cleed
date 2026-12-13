@@ -1,6 +1,6 @@
 import { ulid } from '../../shared/ulid.ts';
 import { Db } from '../db.ts';
-import { actionFor, confident, type Rubric, type Thresholds } from './policy.ts';
+import { actionFor, confident, estimateNeurons, type Rubric, type Thresholds } from './policy.ts';
 import { LLAMA_GUARD_MODEL } from './llamaguard.ts';
 import { moderationProvider } from './provider.ts';
 
@@ -30,9 +30,9 @@ function nextDay(now: number) {
 	return (Math.floor(now / 86_400_000) + 1) * 86_400_000;
 }
 
-async function reserve(env: Env, text: string, calls: number, now: number) {
+async function reserve(env: Env, text: string, guard: boolean, now: number) {
 	// A local estimate is reserved atomically before dispatch. Cloudflare usage is authoritative.
-	const units = calls * (3 + Math.ceil(Math.min(text.length, 8000) / 1000));
+	const units = estimateNeurons(text, guard);
 	const key = 'ai_neurons:' + new Date(now).toISOString().slice(0, 10);
 	const row = await env.DB.prepare(
 		`INSERT INTO counters (key, value) VALUES (?, ?)
@@ -159,7 +159,7 @@ export async function reviewContent(env: Env, key: string, now = Date.now()) {
 	let failed = false;
 	if (link !== 'malware') {
 		const provider = moderationProvider(env, import.meta.env.PROD);
-		if (await reserve(env, submission.text, 2, now)) {
+		if (await reserve(env, submission.text, true, now)) {
 			const [guard, classified] = await Promise.all([
 				provider.guard(submission.text),
 				provider.rubric(submission.text, guidance)
@@ -298,7 +298,7 @@ export async function moderationWordLists(env: Env) {
 
 export async function suggest(env: Env, kind: 'tone' | 'mature', text: string) {
 	const now = Date.now();
-	if (!(await reserve(env, text, 1, now))) return false;
+	if (!(await reserve(env, text, false, now))) return false;
 	const { thresholds, guidance } = await rubricSettings(new Db(env.DB));
 	const { result } = await moderationProvider(env, import.meta.env.PROD).rubric(text, guidance);
 	const label = kind === 'tone' ? 'personal_attack' : 'mature';

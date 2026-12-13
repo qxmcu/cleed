@@ -35,6 +35,8 @@ function text(raw: unknown, max: number) {
 	return raw.trim();
 }
 
+const ANALYTICS_KEYS = new Set(['worker_requests', 'd1_rows_read', 'd1_rows_written']);
+
 export async function dashboard(env: Env, db: Db, now = Date.now()) {
 	const date = new Date(now).toISOString().slice(0, 10);
 	const patterns = [
@@ -104,7 +106,13 @@ export async function dashboard(env: Env, db: Db, now = Date.now()) {
 	return {
 		date,
 		queue,
-		usage: limits.map(([key, name, limit]) => ({ name, limit, value: values.get(key) ?? null }))
+		usage: limits.map(([key, name, limit]) => ({
+			name,
+			limit,
+			value: values.get(key) ?? null,
+			// Cloudflare analytics cards need CF_ANALYTICS_TOKEN, CF_ACCOUNT_ID and CF_D1_DATABASE_ID.
+			notConfigured: !analytics.configured && ANALYTICS_KEYS.has(key)
+		}))
 	};
 }
 

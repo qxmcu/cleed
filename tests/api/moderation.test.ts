@@ -58,10 +58,26 @@ async function publish(title: string) {
 
 describe('moderation API', () => {
 	it('requires the admin role even on unrecognized admin API paths', async () => {
-		for (const path of ['/admin', '/admin/queue', '/admin/items/nope', '/admin/future']) {
+		for (const path of [
+			'/admin',
+			'/admin/',
+			'/admin/queue',
+			'/%61dmin/queue',
+			'/admin/items/nope',
+			'/admin/future'
+		]) {
 			expect((await call('GET', path)).status).toBe(401);
 			expect((await call('GET', path, { cookie: reader.cookie })).status).toBe(403);
 		}
+	});
+	it('marks Cloudflare usage cards as not configured when analytics secrets are missing', async () => {
+		const res = await call('GET', '/admin/metrics', { cookie: admin.cookie });
+		expect(res.status).toBe(200);
+		const { usage } = await res.data();
+		const card = (name: string) => usage.find((m: { name: string }) => m.name === name);
+		expect(card('Worker requests')).toMatchObject({ value: null, notConfigured: true });
+		expect(card('D1 rows read')).toMatchObject({ value: null, notConfigured: true });
+		expect(card('KV writes')).toMatchObject({ notConfigured: false });
 	});
 	it('holds spam, keeps its labels private, and restores it after logged human approval', async () => {
 		const id = await publish('queue fixture');
@@ -187,7 +203,9 @@ describe('Track A', () => {
 			'/posts/' + post.id + '/comments',
 			'/posts/' + post.id + '/vote',
 			'/messages',
-			'/appeals/other'
+			'/appeals/other',
+			'/%61dmin/queue',
+			'/appeals/' + id + '/../../posts'
 		]) {
 			expect((await call('GET', path, { cookie })).status).toBe(403);
 			expect((await call('POST', path, { cookie, body: {} })).status).toBe(403);

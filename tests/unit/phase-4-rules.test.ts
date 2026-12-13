@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { parseGuardOutput } from '#lib/server/moderation/llamaguard.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import {
 	actionFor,
 	appealRouteAllowed,
+	estimateNeurons,
 	nextStrike,
 	parseRubric,
 	rubricMessages,
@@ -81,7 +83,43 @@ describe('moderation rules', () => {
 		expect(appealRouteAllowed('/appeal/case', 'GET', 'case')).toBe(true);
 		expect(appealRouteAllowed('/appeal/case', 'POST', 'case')).toBe(true);
 		expect(appealRouteAllowed('/appeal/case', 'DELETE', 'case')).toBe(false);
+		expect(appealRouteAllowed('/appeal/case/__data.json', 'GET', 'case')).toBe(true);
+		expect(appealRouteAllowed('/appeal/case/__data.json', 'POST', 'case')).toBe(false);
+		expect(appealRouteAllowed('/appeal/other/__data.json', 'GET', 'case')).toBe(false);
+		expect(appealRouteAllowed('/settings/__data.json', 'GET', 'case')).toBe(false);
 	});
+});
+
+it('estimates Neurons close to measured Workers AI usage, capped at the model input limit', () => {
+	// Measured: 85 chars → guard 9.1 + rubric 4.0; 4,284 chars → guard 48.4 + rubric 7.6.
+	expect(estimateNeurons('x'.repeat(85), true)).toBe(14);
+	expect(estimateNeurons('x'.repeat(4284), true)).toBe(57);
+	expect(estimateNeurons('x'.repeat(85), false)).toBe(5);
+	expect(estimateNeurons('x'.repeat(20_000), true)).toBe(estimateNeurons('x'.repeat(8000), true));
+});
+
+it('parses the response shapes Workers AI returned on 13 Dec 2026 for benign fixtures', () => {
+	// Llama Guard 3 8B, plain and with response_format json_object.
+	expect(parseGuardOutput({ response: '\n\nsafe' })).toEqual({ ok: true, safe: true, labels: [] });
+	expect(parseGuardOutput({ response: { safe: true, categories: [] } })).toEqual({
+		ok: true,
+		safe: true,
+		labels: []
+	});
+	// Rubric model with response_format json_object returns an already-parsed object.
+	const live = {
+		spam: false,
+		zero_effort: false,
+		self_promo: true,
+		personal_attack: false,
+		mature: false,
+		doxxing: false,
+		wrong_flair: 'devlog',
+		confidence: 0.9,
+		reason: 'Self-promotion of a personal project, but it is a legitimate devlog post.'
+	};
+	expect(parseRubric(live)).toEqual(live);
+	expect(parseRubric(JSON.stringify(live))).toEqual(live);
 });
 
 it('upgrades the previous D1 schema with already seeded data', () => {

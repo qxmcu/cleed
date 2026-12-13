@@ -40,6 +40,16 @@ const RUBRIC = [
 	'Never repeat sensitive details from the submission in the reason.'
 ].join(' ');
 
+/**
+ * Neurons per call, fitted to Workers AI usage reported for benign fixtures on 13 Dec 2026:
+ * Llama Guard 3 8B about 9 + 9.3 per 1,000 characters; the rubric model about 4 + 0.85 per
+ * 1,000 characters (its JSON reply dominates). Cloudflare's own usage stays authoritative.
+ */
+export function estimateNeurons(text: string, guard: boolean): number {
+	const thousands = Math.min(text.length, 8000) / 1000;
+	return Math.ceil(4 + 0.85 * thousands + (guard ? 9 + 9.3 * thousands : 0));
+}
+
 export function rubricMessages(text: string, additionalGuidance = '') {
 	return [
 		{ role: 'system', content: additionalGuidance ? RUBRIC + '\n' + additionalGuidance : RUBRIC },
@@ -102,6 +112,8 @@ export function nextStrike(activeStrikeDates: number[], now: number): StrikeActi
 
 export function appealRouteAllowed(path: string, method: string, decision: string): boolean {
 	if (path === '/appeal/' + decision) return ['GET', 'HEAD', 'POST'].includes(method);
+	// SvelteKit fetches this after the form action to refresh the page data.
+	if (path === '/appeal/' + decision + '/__data.json') return ['GET', 'HEAD'].includes(method);
 	if (path === '/api/appeals/' + decision) return ['GET', 'HEAD'].includes(method);
 	return path === '/api/appeals' && method === 'POST';
 }

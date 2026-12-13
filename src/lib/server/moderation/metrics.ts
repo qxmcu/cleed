@@ -1,5 +1,5 @@
 // Read-only account analytics. Missing, invalid or delayed responses appear unavailable in admin.
-type Usage = { requests?: number; rowsRead?: number; rowsWritten?: number };
+type Usage = { configured: boolean; requests?: number; rowsRead?: number; rowsWritten?: number };
 type Analytics = {
 	viewer?: {
 		accounts?: {
@@ -17,7 +17,7 @@ export async function cloudUsage(env: Env, date: string, now: number): Promise<U
 		!env.CF_ACCOUNT_ID ||
 		!env.CF_D1_DATABASE_ID
 	)
-		return {};
+		return { configured: false };
 	const variables = {
 		account: env.CF_ACCOUNT_ID,
 		database: env.CF_D1_DATABASE_ID,
@@ -48,17 +48,18 @@ export async function cloudUsage(env: Env, date: string, now: number): Promise<U
 				variables
 			})
 		});
-		if (!response.ok) return {};
+		if (!response.ok) return { configured: true };
 		const { data } = await response.json<{ data?: Analytics }>();
 		const account = data?.viewer?.accounts?.[0];
-		if (!account) return {};
+		if (!account) return { configured: true };
 		return {
+			configured: true,
 			requests: account.workersInvocationsAdaptive?.[0]?.sum.requests,
 			rowsRead: account.d1AnalyticsAdaptiveGroups?.[0]?.sum.rowsRead,
 			rowsWritten: account.d1AnalyticsAdaptiveGroups?.[0]?.sum.rowsWritten
 		};
 	} catch {
-		return {};
+		return { configured: true };
 	}
 }
 
