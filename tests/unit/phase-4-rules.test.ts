@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	actionFor,
 	appealRouteAllowed,
+	RUBRIC,
 	estimateNeurons,
 	nextStrike,
 	parseRubric,
@@ -120,6 +121,18 @@ it('parses the response shapes Workers AI returned on 13 Dec 2026 for benign fix
 	};
 	expect(parseRubric(live)).toEqual(live);
 	expect(parseRubric(JSON.stringify(live))).toEqual(live);
+});
+
+it('tells the rubric that sharing your own build is not self-promotion', () => {
+	expect(RUBRIC).toContain('"I shipped X" post is normal and is not self_promo');
+	for (const signal of ['off-topic', 'advert', 'referral or affiliate', 'link drop']) {
+		expect(RUBRIC).toContain(signal);
+	}
+	const [system, user] = rubricMessages('I shipped Tally, a habit tracker. Feedback welcome!');
+	expect(system.content).toBe(RUBRIC);
+	expect(JSON.parse(user.content)).toEqual({
+		submission: 'I shipped Tally, a habit tracker. Feedback welcome!'
+	});
 });
 
 it('upgrades the previous D1 schema with already seeded data', () => {
