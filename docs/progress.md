@@ -198,7 +198,7 @@ Updated by the AI coding agent at the end of every task.
 
 ## In progress
 - Communities: flip `COMMUNITY_CREATE_OPEN` to `"true"` when member-created communities should open (the blueprint suggests after 500 weekly actives).
-- News: check the first scheduled ingest run in Actions and the source statuses on `/admin/news-sources`; disable or fix any source that keeps failing.
+- News: the first ingest run (13 Dec 2026) stored items from 15 sources. PIB returns HTTP 403 to GitHub's runners and needs another feed address or a disable on `/admin/news-sources`. arXiv cs.AI and cs.CR returned empty feeds (arXiv publishes no announcements at weekends); Mozilla Hacks had nothing newer than 30 days. Tier B items beyond 10 per call were stored without a brief in that run; ingest now stores at most 10 new Tier B items per call (the rest wait for the next run) and spends spare brief capacity on older items that have none.
 - Push on Android Chrome: not solved yet. `VAPID_PRIVATE_KEY` is set in production; the UI now shows a short error code to narrow it down. Real delivery on a phone still needs a check, and `wrangler tail` needs a Cloudflare API token, which the build session does not have.
 - Teen sign-up in production: switch `TEEN_SIGNUP_ENABLED` to `"true"` once email works and the Rule 10 verification provider is chosen and wired into `ParentVerifier`.
 - Phase 4 production checks still open:
