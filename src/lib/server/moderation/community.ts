@@ -1,0 +1,296 @@
+import { ulid } from '../../shared/ulid.ts';
+import { FLAIRS } from '../../shared/catalog.ts';
+import type { SessionUser } from '../auth/session.ts';
+import { Db } from '../db.ts';
+import { errors } from '../errors.ts';
+import { contentTarget } from './review.ts';
+
+type Scope = {
+	id: string;
+	slug: string;
+	name: string;
+	owner: number;
+	archived: number;
+	allow_mature: number;
+	description: string | null;
+};
+
+export async function communityScope(db: Db, slug: string, me: SessionUser | null) {
+	if (!me) throw errors.unauthorized();
+	if (me.status !== 'active') throw errors.forbidden();
+	const row = await db.first<Scope & { mod: string | null }>(
+		`SELECT c.id, c.slug, c.name, c.archived, c.allow_mature, c.description, m.user_id AS mod,
+		  (c.owner_id = ? OR m.is_owner = 1) AS owner
+		  FROM communities c LEFT JOIN community_mods m ON m.community_id = c.id AND m.user_id = ?
+		  WHERE c.slug = ?`,
+		me.id,
+		me.id,
+		slug
+	);
+	if (!row) throw errors.notFound();
+	if (!row.mod && !row.owner && me.role !== 'admin') throw errors.forbidden();
+	return { ...row, owner: me.role === 'admin' ? 1 : row.owner, actor: me.id };
+}
+
+export async function communityQueue(db: Db, scope: Scope, after: string) {
+	const posts = await db.all<{
+		id: string;
+		title: string | null;
+		body: string;
+		is_locked: number;
+		community_pinned: number;
+	}>(
+		`SELECT id, title, body, is_locked, community_pinned FROM posts
+		 WHERE community_id = ? AND community_hidden = 0 AND id > ? ORDER BY id LIMIT 25`,
+		scope.id,
+		after
+	);
+	const ids = posts.map(({ id }) => 'post:' + id);
+	const [reports, flags] = await Promise.all([
+		db.all<{
+			id: string;
+			target: string;
+			reason: string;
+			note: string | null;
+			escalated_at: number | null;
+		}>(
+			`SELECT id, target, reason, note, escalated_at FROM reports WHERE community_id = ? AND status = 'open'
+			 ORDER BY created_at, id LIMIT 25`,
+			scope.id
+		),
+		ids.length
+			? db.all<{ target: string; labels: string; reason: string | null }>(
+					`SELECT target, labels, reason FROM ai_labels WHERE target IN (SELECT value FROM json_each(?))
+			 AND needs_human = 1 AND overturned = 0 ORDER BY created_at, id LIMIT 25`,
+					JSON.stringify(ids)
+				)
+			: []
+	]);
+	return { posts, reports, flags, next: posts.length === 25 ? (posts.at(-1)?.id ?? null) : null };
+}
+
+export async function communityTools(db: Db, scope: Scope) {
+	const [rules, mods, bans] = await Promise.all([
+		db.all<{ id: string; title: string; text: string; position: number }>(
+			'SELECT id, title, text, position FROM community_rules WHERE community_id = ? ORDER BY position LIMIT 10',
+			scope.id
+		),
+		db.all<{ id: string; handle: string; is_owner: number }>(
+			`SELECT u.id, u.handle, m.is_owner FROM community_mods m JOIN users u ON u.id = m.user_id
+			 WHERE community_id = ? ORDER BY is_owner DESC, m.created_at LIMIT 6`,
+			scope.id
+		),
+		db.all<{ user_id: string; handle: string; reason: string; expires_at: number | null }>(
+			`SELECT b.user_id, u.handle, b.reason, b.expires_at FROM community_bans b JOIN users u ON u.id = b.user_id
+			 WHERE community_id = ? ORDER BY b.created_at, b.user_id LIMIT 25`,
+			scope.id
+		)
+	]);
+	return { rules, mods, bans };
+}
+
+function text(raw: unknown, max: number) {
+	if (typeof raw !== 'string' || !raw.trim() || raw.trim().length > max) throw errors.badRequest();
+	return raw.trim();
+}
+
+export async function communityAction(
+	env: Env,
+	scoped: Scope & { actor: string },
+	input: Record<string, unknown>,
+	now = Date.now()
+) {
+	const { id, actor } = scoped;
+	const reason = text(input.reason, 1000);
+	const action = text(input.action, 40);
+	const q = (sql: string, ...args: unknown[]) => env.DB.prepare(sql).bind(...args);
+	const db = new Db(env.DB);
+	const scope = `EXISTS (SELECT 1 FROM communities c JOIN users u ON u.id = ? WHERE c.id = ? AND u.status = 'active'
+		AND (u.role = 'admin' OR c.owner_id = u.id OR EXISTS (
+			SELECT 1 FROM community_mods m WHERE m.community_id = c.id AND m.user_id = u.id)))`;
+	let target = 'community:' + id;
+	let operation: D1PreparedStatement;
+	const ops = {
+		remove:
+			'community_hidden = 1, also_main = CASE WHEN also_main = 1 THEN 1 ELSE 0 END, listed = CASE WHEN also_main = 1 THEN listed ELSE 0 END',
+		pin: 'community_pinned = 1',
+		unpin: 'community_pinned = 0',
+		lock: 'is_locked = 1',
+		unlock: 'is_locked = 0'
+	} as const;
+
+	if (Object.hasOwn(ops, action) || action === 'escalate') {
+		target = text(input.target, 40);
+		const content = contentTarget(target);
+		if (!content) throw errors.badRequest();
+		const postId =
+			content.type === 'post'
+				? content.id
+				: await db
+						.first<{ post_id: string }>('SELECT post_id FROM comments WHERE id = ?', content.id)
+						.then((row) => row?.post_id);
+		if (
+			!postId ||
+			!(await db.first('SELECT id FROM posts WHERE id = ? AND community_id = ?', postId, id))
+		)
+			throw errors.notFound();
+		if (action === 'escalate') {
+			operation = q(
+				`INSERT INTO reports (id, reporter_id, target, reason, note, community_id, escalated_at, created_at)
+			 SELECT ?, ?, ?, 'community_escalation', ?, ?, ?, ? WHERE ${scope}`,
+				ulid(now),
+				actor,
+				target,
+				reason,
+				id,
+				now,
+				now,
+				actor,
+				id
+			);
+		} else {
+			if (content.type !== 'post') throw errors.badRequest();
+			operation = q(
+				`UPDATE posts SET ${ops[action as keyof typeof ops]}, moderation_version = moderation_version + 1
+				WHERE id = ? AND community_id = ? AND status != 'deleted' AND ${scope}`,
+				postId,
+				id,
+				actor,
+				id
+			);
+		}
+	} else if (
+		action === 'ban' ||
+		action === 'unban' ||
+		action === 'add_mod' ||
+		action === 'remove_mod'
+	) {
+		if (action.endsWith('_mod') && !scoped.owner) throw errors.forbidden();
+		const user = await db.first<{ id: string }>(
+			'SELECT id FROM users WHERE handle = ?',
+			text(input.handle, 40)
+		);
+		if (!user) throw errors.notFound();
+		if (user.id === actor) throw errors.badRequest();
+		target = 'user:' + user.id;
+		switch (action) {
+			case 'ban': {
+				const days = input.days ? Number(input.days) : null;
+				if (days !== null && (!Number.isInteger(days) || days < 1 || days > 365))
+					throw errors.badRequest();
+				operation = q(
+					`INSERT INTO community_bans (community_id, user_id, reason, banned_by, expires_at)
+					SELECT ?, ?, ?, ?, ? WHERE ${scope} ON CONFLICT(community_id, user_id) DO UPDATE SET
+					reason = excluded.reason, banned_by = excluded.banned_by, expires_at = excluded.expires_at`,
+					id,
+					user.id,
+					reason,
+					actor,
+					days === null ? null : now + days * 86_400_000,
+					actor,
+					id
+				);
+				break;
+			}
+			case 'unban':
+				operation = q(
+					`DELETE FROM community_bans WHERE community_id = ? AND user_id = ? AND ${scope}`,
+					id,
+					user.id,
+					actor,
+					id
+				);
+				break;
+			case 'add_mod':
+				operation = q(
+					`INSERT OR IGNORE INTO community_mods (community_id, user_id)
+					SELECT ?, ? WHERE ${scope} AND (SELECT count(*) FROM community_mods WHERE community_id = ? AND is_owner = 0) < 5`,
+					id,
+					user.id,
+					actor,
+					id,
+					id
+				);
+				break;
+			default:
+				operation = q(
+					`DELETE FROM community_mods WHERE community_id = ? AND user_id = ? AND is_owner = 0 AND ${scope}`,
+					id,
+					user.id,
+					actor,
+					id
+				);
+		}
+	} else if (action === 'save_rule' || action === 'delete_rule') {
+		const ruleId = typeof input.id === 'string' && input.id ? text(input.id, 26) : ulid(now);
+		if (action === 'delete_rule') {
+			operation = q(
+				`DELETE FROM community_rules WHERE id = ? AND community_id = ? AND ${scope}`,
+				ruleId,
+				id,
+				actor,
+				id
+			);
+		} else {
+			const position = Number(input.position);
+			if (!Number.isInteger(position) || position < 1 || position > 10) throw errors.badRequest();
+			operation = q(
+				`INSERT INTO community_rules (id, community_id, title, text, position)
+				SELECT ?, ?, ?, ?, ? WHERE ${scope} AND (
+					EXISTS (SELECT 1 FROM community_rules WHERE id = ? AND community_id = ?) OR
+					(SELECT count(*) FROM community_rules WHERE community_id = ?) < 10)
+				ON CONFLICT (id) DO UPDATE SET title = excluded.title, text = excluded.text, position = excluded.position
+				WHERE community_id = excluded.community_id`,
+				ruleId,
+				id,
+				text(input.title, 100),
+				text(input.text, 1000),
+				position,
+				actor,
+				id,
+				ruleId,
+				id,
+				id
+			);
+		}
+	} else if (action === 'settings') {
+		const flairs = Array.isArray(input.flairs) ? input.flairs : [];
+		if (flairs.some((value) => !FLAIRS.some((flair) => flair.id === value)))
+			throw errors.badRequest();
+		const banner = typeof input.banner === 'string' ? input.banner.trim().slice(0, 300) : '';
+		const description =
+			typeof input.description === 'string' ? input.description.trim().slice(0, 1000) : '';
+		operation = q(
+			`UPDATE communities SET description = ?, banner = ?, allowed_flairs = ?, allow_mature = ?,
+			archived = ?, archived_at = ? WHERE id = ? AND ${scope}`,
+			description,
+			JSON.stringify({ text: banner }),
+			JSON.stringify(flairs),
+			input.mature ? 1 : 0,
+			input.archived ? 1 : 0,
+			input.archived ? now : null,
+			id,
+			actor,
+			id
+		);
+	} else {
+		throw errors.badRequest();
+	}
+
+	const [changed] = await env.DB.batch([
+		operation,
+		q(
+			`INSERT INTO moderation_actions (id, actor_id, community_id, target, action, reason, created_at)
+			SELECT ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0`,
+			ulid(now),
+			actor,
+			id,
+			target,
+			'community_' + action,
+			reason,
+			now
+		)
+	]);
+	if (!changed?.meta.changes) throw errors.badRequest('The community action could not be applied.');
+	return { ok: true };
+}

@@ -1,12 +1,14 @@
 // Calls one scheduled-job endpoint on the Worker, signed with JOBS_HMAC_KEY.
-// Usage: JOBS_HMAC_KEY=… node scripts/job.ts notify-flush|daily-reset|ban-sync|ship-friday [origin]
+// Usage: JOBS_HMAC_KEY=… node scripts/job.ts notify-flush|daily-reset|ban-sync|ship-friday|moderation-recheck [origin]
 // SHIP_FRIDAY_WEEK=2026-W50 re-scores a given week instead of last week.
 import { createHmac } from 'node:crypto';
 
 const name = process.argv[2] ?? '';
-if (!['notify-flush', 'daily-reset', 'ban-sync', 'ship-friday'].includes(name)) {
+if (
+	!['notify-flush', 'daily-reset', 'ban-sync', 'ship-friday', 'moderation-recheck'].includes(name)
+) {
 	console.error(
-		'usage: node scripts/job.ts notify-flush|daily-reset|ban-sync|ship-friday [origin]'
+		'usage: node scripts/job.ts notify-flush|daily-reset|ban-sync|ship-friday|moderation-recheck [origin]'
 	);
 	process.exit(2);
 }

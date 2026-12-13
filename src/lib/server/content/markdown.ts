@@ -41,8 +41,8 @@ function embedKind(href: string): 'github' | 'youtube' | null {
 	}
 }
 
-function maskedHtml(text: string): string {
-	const spans = swearSpans(text);
+function maskedHtml(text: string, extra?: ReadonlySet<string>, defaults = true): string {
+	const spans = swearSpans(text, extra, defaults);
 	if (!spans.length) return escapeHtml(text);
 	let out = '';
 	let at = 0;
@@ -56,8 +56,8 @@ function maskedHtml(text: string): string {
 
 type Mention = Tokens.Generic & { handle: string };
 
-function createRenderer(mask: boolean): Marked {
-	const text = (s: string) => (mask ? maskedHtml(s) : escapeHtml(s));
+function createRenderer(mask: boolean, extra?: ReadonlySet<string>): Marked {
+	const text = (s: string) => (mask || extra?.size ? maskedHtml(s, extra, mask) : escapeHtml(s));
 	const m = new Marked({ gfm: true, breaks: true, async: false });
 	m.use({
 		extensions: [
@@ -120,8 +120,15 @@ function createRenderer(mask: boolean): Marked {
 let plain: Marked | null = null;
 let masked: Marked | null = null;
 
-export function renderMarkdown(source: string, opts: { mask: boolean }): string {
-	const m = opts.mask ? (masked ??= createRenderer(true)) : (plain ??= createRenderer(false));
+export function renderMarkdown(
+	source: string,
+	opts: { mask: boolean; extraWords?: string[] }
+): string {
+	const m = opts.extraWords?.length
+		? createRenderer(opts.mask, new Set(opts.extraWords))
+		: opts.mask
+			? (masked ??= createRenderer(true))
+			: (plain ??= createRenderer(false));
 	return m.parse(source) as string;
 }
 

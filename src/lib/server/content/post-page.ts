@@ -6,6 +6,7 @@ import type { SessionUser } from '../auth/session.ts';
 import { canSeeMature, canDownvote, masksSwears, isAdmin } from '../permissions.ts';
 import { maskText } from './swears.ts';
 import { postUrl } from './posts.ts';
+import { privateLabels } from '../moderation/queries.ts';
 import { loadComments, type CommentSort } from './comments.ts';
 import type { Flair } from '../../shared/catalog.ts';
 
@@ -67,6 +68,7 @@ export type PostPage = {
 			hub: { slug: string; name: string } | null;
 		} | null;
 	};
+	labels?: Awaited<ReturnType<typeof privateLabels>>;
 	matureMode: 'blurred' | 'hidden' | 'shown';
 	canComment: boolean;
 	canDownvote: boolean;
@@ -84,6 +86,9 @@ type Row = {
 	status: PostPage['post']['status'];
 	is_locked: number;
 	is_mature: number;
+	moderation_version: number;
+	community_hidden: number;
+	also_main: number;
 	ai_assisted: number;
 	feedback_mode: string | null;
 	score: number;
@@ -114,8 +119,8 @@ export async function loadPostPage(
 	if (!/^[0-9A-Z]{26}$/.test(id)) return null;
 	const p = await db.first<Row>(
 		`SELECT p.id, p.author_id, p.type, p.title, p.body_html, p.body_html_masked, p.flair, p.status, p.is_locked,
-		        p.is_mature, p.ai_assisted, p.feedback_mode, p.score, p.comment_count, p.created_at, p.edited_at,
-		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id, p.hub_id,
+		        p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.score, p.comment_count, p.created_at, p.edited_at,
+		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id, p.community_hidden, p.also_main, p.hub_id,
 		        u.handle, u.display_name, u.status AS author_status, u.is_builder
 		   FROM posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.id = ?`,
 		id
@@ -125,7 +130,29 @@ export async function loadPostPage(
 	// Held posts: the author sees "Held for review"; everyone else gets a 404.
 	if (p.status === 'held' && !own && !(me && isAdmin(me))) return null;
 
+	if (p.community_hidden && !p.also_main && !own && me?.role !== 'admin') return null;
+	if (p.is_mature && (me?.ageBand !== '18+' || (!canSeeMature(me) && !own))) return null;
+	if (
+		me &&
+		!own &&
+		(await db.first(
+			`SELECT 1 FROM blocks WHERE (user_id = ? AND blocked_id = ?) OR (user_id = ? AND blocked_id = ?) LIMIT 1`,
+			me.id,
+			p.author_id,
+			p.author_id,
+			me.id
+		))
+	)
+		return null;
 	const mask = masksSwears(me);
+	const labels = await privateLabels(
+		db,
+		'post:' + p.id,
+		me,
+		p.author_id,
+		p.community_id,
+		p.moderation_version
+	);
 	const [build, community, myVote, bookmark, following, removal] = await Promise.all([
 		p.type === 'build'
 			? db.first<{
@@ -171,7 +198,7 @@ export async function loadPostPage(
 			: null,
 		p.status === 'removed'
 			? db.first<{ reason: string }>(
-					'SELECT reason FROM moderation_actions WHERE target = ? ORDER BY created_at DESC LIMIT 1',
+					'SELECT rule AS reason FROM moderation_actions WHERE target = ? ORDER BY created_at DESC LIMIT 1',
 					`post:${p.id}`
 				)
 			: null
@@ -216,7 +243,7 @@ export async function loadPostPage(
 	const title = build?.name ?? p.title;
 	const matureMode: PostPage['matureMode'] = !p.is_mature
 		? 'shown'
-		: canSeeMature(me)
+		: canSeeMature(me) || own
 			? 'blurred'
 			: 'hidden';
 	const comments = await loadComments(
@@ -228,6 +255,7 @@ export async function loadPostPage(
 	);
 
 	return {
+		...(labels?.length ? { labels } : {}),
 		post: {
 			id: p.id,
 			url: postUrl(p),

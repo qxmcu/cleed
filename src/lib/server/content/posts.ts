@@ -11,7 +11,7 @@ import { clientIp } from '../http.ts';
 import { consentStatement, latestConsent } from '../consent.ts';
 import { maskText } from './swears.ts';
 import { mentionedHandles, plainExcerpt, renderMarkdown } from './markdown.ts';
-import { labelContent } from '../moderation/llamaguard.ts';
+import { moderationWordLists, reviewContent } from '../moderation/review.ts';
 import { unfurl } from './unfurl.ts';
 import { canPostInHub } from './hubs.ts';
 import {
@@ -331,6 +331,7 @@ export async function createPost(
 	const humanCheck = await firstPostHumanCheck(env, me, input.turnstileToken, clientIp(request));
 	if (humanCheck) me = { ...me, humanCheck };
 
+	if (input.isMature && me.ageBand !== '18+') throw errors.forbidden();
 	if (containsLink(input) && !canPostLinks(me, now)) {
 		throw fail('link_blocked', 'New accounts can add links after their first 24 hours.', 403);
 	}
@@ -375,7 +376,8 @@ export async function createPost(
 
 	const id = ulid(now);
 	const slug = slugify(input.build?.name ?? input.title ?? plainExcerpt(input.body, 60));
-	const bodyMasked = maskText(input.body);
+	const words = await moderationWordLists(env);
+	const bodyMasked = maskText(input.body, new Set(words.masked));
 	const statements: D1PreparedStatement[] = [
 		env.DB.prepare(
 			`INSERT INTO posts (id, author_id, type, title, body, body_masked, body_html, body_html_masked, flair,
@@ -390,8 +392,8 @@ export async function createPost(
 			input.title,
 			input.body,
 			bodyMasked,
-			renderMarkdown(input.body, { mask: false }),
-			renderMarkdown(input.body, { mask: true }),
+			renderMarkdown(input.body, { mask: false, extraWords: words.always }),
+			renderMarkdown(input.body, { mask: true, extraWords: words.masked }),
 			input.flair,
 			input.communityId,
 			input.alsoMain ? 1 : 0,
@@ -409,6 +411,11 @@ export async function createPost(
 			hash,
 			slug
 		),
+		env.DB.prepare(
+			`INSERT INTO counters (key, value)
+			 SELECT ?, 1 FROM users WHERE id = ? AND post_count = 0
+			 ON CONFLICT(key) DO UPDATE SET value = value + 1`
+		).bind('first_post:' + new Date(now).toISOString().slice(0, 10), me.id),
 		env.DB.prepare('UPDATE users SET post_count = post_count + 1 WHERE id = ?').bind(me.id)
 	];
 	if (humanCheck)
@@ -473,10 +480,7 @@ export async function createPost(
 		waitUntil(refreshProgress(env, me.id, now));
 	}
 	if (status === 'live') waitUntil(afterPublish(env, me, { id, url, input }));
-	else
-		waitUntil(
-			labelContent(env, `post:${id}`, [input.title, input.body].filter(Boolean).join('\n\n'))
-		);
+	else waitUntil(reviewContent(env, `post:${id}`));
 	return { id, slug, status, heldReason, url };
 }
 
@@ -492,18 +496,26 @@ export async function afterPublish(
 		};
 	}
 ) {
-	const tasks: Promise<unknown>[] = [
-		labelContent(env, `post:${p.id}`, [p.input.title, p.input.body].filter(Boolean).join('\n\n'))
-	];
+	const review = reviewContent(env, `post:${p.id}`);
+	const tasks: Promise<unknown>[] = [review];
 	if (p.input.link) {
 		tasks.push(
-			unfurl(env, p.input.link).then((meta) =>
-				meta
-					? env.DB.prepare('UPDATE posts SET link_meta = ? WHERE id = ?')
-							.bind(JSON.stringify(meta), p.id)
-							.run()
-					: null
-			)
+			review
+				.then(async () => {
+					const current = await env.DB.prepare(
+						"SELECT 1 FROM posts WHERE id = ? AND status = 'live' AND link_url = ? AND NOT EXISTS (SELECT 1 FROM moderation_backlog WHERE target = ?)"
+					)
+						.bind(p.id, p.input.link, 'post:' + p.id)
+						.first();
+					return current && p.input.link ? unfurl(env, p.input.link) : null;
+				})
+				.then((meta) =>
+					meta
+						? env.DB.prepare('UPDATE posts SET link_meta = ? WHERE id = ?')
+								.bind(JSON.stringify(meta), p.id)
+								.run()
+						: null
+				)
 		);
 	}
 	tasks.push(notifyMentions(env, me, p.input.body, `post:${p.id}`, p.url));
@@ -613,11 +625,13 @@ export async function editPost(
 ) {
 	const p = await loadOwnPost(env, me, id);
 	if (input.type !== p.type) throw fail('type', "A post's type can't change.");
+	if (input.isMature && me.ageBand !== '18+') throw errors.forbidden();
 	if (containsLink(input) && !canPostLinks(me, now)) {
 		throw fail('link_blocked', 'New accounts can add links after their first 24 hours.', 403);
 	}
 	await checkReferences(env, me, input);
 	const edited = now - p.created_at > EDIT_GRACE_MS ? now : null;
+	const words = await moderationWordLists(env);
 	const statements: D1PreparedStatement[] = [];
 	if (p.type === 'build') {
 		statements.push(
@@ -630,14 +644,14 @@ export async function editPost(
 		env.DB.prepare(
 			`UPDATE posts SET title = ?, body = ?, body_masked = ?, body_html = ?, body_html_masked = ?, flair = ?,
 			        link_url = ?, is_mature = ?, ai_assisted = ?, feedback_mode = ?, images = ?, body_hash = ?,
-			        edited_at = COALESCE(?, edited_at)
+			        edited_at = COALESCE(?, edited_at), moderation_version = moderation_version + 1
 			  WHERE id = ? AND author_id = ?`
 		).bind(
 			input.title,
 			input.body,
-			maskText(input.body),
-			renderMarkdown(input.body, { mask: false }),
-			renderMarkdown(input.body, { mask: true }),
+			maskText(input.body, new Set(words.masked)),
+			renderMarkdown(input.body, { mask: false, extraWords: words.always }),
+			renderMarkdown(input.body, { mask: true, extraWords: words.masked }),
 			input.flair,
 			input.link,
 			input.isMature ? 1 : 0,
@@ -666,9 +680,7 @@ export async function editPost(
 		);
 	}
 	await env.DB.batch(statements);
-	waitUntil(
-		labelContent(env, `post:${p.id}`, [input.title, input.body].filter(Boolean).join('\n\n'))
-	);
+	waitUntil(reviewContent(env, `post:${p.id}`));
 	return { id: p.id, url: postUrl(p), editedAt: edited };
 }
 

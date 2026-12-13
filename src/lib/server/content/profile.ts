@@ -266,7 +266,7 @@ export async function loadProfile(
 				: null,
 			db.all<BuildRow>(
 				`SELECT ${BUILD_COLS} FROM posts p INDEXED BY posts_author_created JOIN builds b ON b.post_id = p.id
-			  WHERE p.author_id = ? AND p.type = 'build' AND p.status = 'live' AND b.featured_order IS NOT NULL
+			  WHERE p.author_id = ? AND p.type = 'build' AND p.status = 'live' AND p.is_mature = 0 AND b.featured_order IS NOT NULL
 			  ORDER BY b.featured_order LIMIT 6`,
 				u.id
 			),
@@ -278,7 +278,7 @@ export async function loadProfile(
 			db.all<{ stack: string; created_at: number; build_status: string }>(
 				`SELECT b.stack, p.created_at, b.build_status FROM posts p INDEXED BY posts_author_created
 			   JOIN builds b ON b.post_id = p.id
-			  WHERE p.author_id = ? AND p.type = 'build' AND p.status = 'live' ORDER BY p.created_at DESC LIMIT 200`,
+			  WHERE p.author_id = ? AND p.type = 'build' AND p.status = 'live' AND p.is_mature = 0 ORDER BY p.created_at DESC LIMIT 200`,
 				u.id
 			),
 			db.all<{ slug: string; name: string }>(
@@ -411,7 +411,7 @@ export async function profileBuilds(
 	const rows = await db.all<BuildRow & { k: number }>(
 		`SELECT ${BUILD_COLS}, ${key} AS k FROM posts p INDEXED BY posts_author_created
 		   JOIN builds b ON b.post_id = p.id
-		  WHERE p.author_id = ? AND p.type = 'build' AND p.status = 'live'
+		  WHERE p.author_id = ? AND p.type = 'build' AND p.status = 'live' AND p.is_mature = 0
 		    ${cur ? `AND (${key} < ? OR (${key} = ? AND p.id < ?))` : ''}
 		  ORDER BY ${key} DESC, p.id DESC LIMIT ?`,
 		u.id,
@@ -448,7 +448,7 @@ export async function profilePosts(
 	}>(
 		`SELECT id, slug, type, title, body, body_masked, comment_count, score, created_at
 		   FROM posts INDEXED BY posts_author_created
-		  WHERE author_id = ? AND type != 'build' AND status = 'live' AND listed = 1
+		  WHERE author_id = ? AND type != 'build' AND status = 'live' AND is_mature = 0 AND listed = 1
 		    ${cur ? 'AND (created_at < ? OR (created_at = ? AND id < ?))' : ''}
 		  ORDER BY created_at DESC, id DESC LIMIT ?`,
 		userId,
@@ -501,7 +501,7 @@ export async function profileFeedback(
 		`SELECT f.id, f.build_id, p.slug, b.name, f.idea, f.design, f.execution, f.usefulness, f.works, f.is_full,
 		        f.helpful_at, f.created_at
 		   FROM feedback f JOIN builds b ON b.post_id = f.build_id JOIN posts p ON p.id = f.build_id
-		  WHERE f.reviewer_id = ? AND b.feedback_private = 0 AND p.status = 'live'
+		  WHERE f.reviewer_id = ? AND b.feedback_private = 0 AND p.status = 'live' AND p.is_mature = 0
 		    ${cur ? 'AND (f.created_at < ? OR (f.created_at = ? AND f.id < ?))' : ''}
 		  ORDER BY f.created_at DESC, f.id DESC LIMIT ?`,
 		userId,

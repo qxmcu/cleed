@@ -5,7 +5,7 @@ import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
 import { ApiError, errors } from '../errors.ts';
 import { enforceRateLimit, enforceWriteLimit } from '../ratelimit.ts';
-import { asActor, requireWriter } from '../permissions.ts';
+import { asActor, canSeeMature, requireWriter } from '../permissions.ts';
 import { uploadsEnabled } from './media.ts';
 import {
 	addCollaborator,
@@ -111,11 +111,17 @@ export function buildRoutes() {
 	r.get('/builds/:id/feedback/summary', async (c) => {
 		const buildId = id(c.req.param('id'));
 		const db = c.get('db');
-		const author = await db.first<{ author_id: string }>(
-			"SELECT author_id FROM posts WHERE id = ? AND type = 'build' AND status = 'live'",
+		const author = await db.first<{ author_id: string; is_mature: number }>(
+			"SELECT author_id, is_mature FROM posts WHERE id = ? AND type = 'build' AND status = 'live'",
 			buildId
 		);
-		if (!author) throw errors.notFound();
+		const me = c.get('me');
+		if (
+			!author ||
+			(author.is_mature &&
+				(me?.ageBand !== '18+' || (!canSeeMature(me) && me.id !== author.author_id)))
+		)
+			throw errors.notFound();
 		return c.json(await feedbackSummary(db, c.get('me'), buildId, author.author_id));
 	});
 

@@ -31,3 +31,13 @@ interface __BaseEnv_Env {
 	 */
 	STUB_ORIGIN?: string;
 }
+
+interface Env {
+	SAFE_BROWSING_KEY?: string;
+	CF_ANALYTICS_TOKEN?: string;
+	CF_ACCOUNT_ID?: string;
+	CF_D1_DATABASE_ID?: string;
+	GROQ_MODERATION_ENABLED?: string;
+	GROQ_API_KEY?: string;
+	MODERATION_DISCORD_WEBHOOK?: string;
+}

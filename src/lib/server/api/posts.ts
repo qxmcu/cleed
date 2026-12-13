@@ -11,6 +11,7 @@ import { BODY_MAX } from '../../shared/post-rules.ts';
 import { createPost, deletePost, editPost, parsePostInput } from '../content/posts.ts';
 import { castVote } from '../content/votes.ts';
 import { countNewer, loadFeed, parseFeedQuery } from '../content/feed.ts';
+import { moderationWordLists } from '../moderation/review.ts';
 import { loadPostPage } from '../content/post-page.ts';
 
 export function postRoutes() {
@@ -51,7 +52,11 @@ export function postRoutes() {
 				'body_too_long',
 				`That's over ${BODY_MAX.toLocaleString('en-IN')} characters.`
 			);
-		return c.json({ html: renderMarkdown(src, { mask: masksSwears(me) }) });
+		const words = await moderationWordLists(c.env);
+		const mask = masksSwears(me);
+		return c.json({
+			html: renderMarkdown(src, { mask, extraWords: mask ? words.masked : words.always })
+		});
 	});
 
 	r.get('/posts/:id', async (c) => {

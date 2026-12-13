@@ -92,6 +92,18 @@
 				<Markdown html={c.html} />
 			{/if}
 
+			{#if c.labels?.length}
+				<aside aria-label="Private moderation labels">
+					{#each c.labels as label (label.id)}
+						<p>
+							{label.labels.join(', ').replaceAll('_', ' ')}{label.reason
+								? ' · ' + label.reason
+								: ''}
+						</p>
+						{#if c.isOwn}<a href={'/appeal/' + label.id}>Appeal label</a>{/if}
+					{/each}
+				</aside>
+			{/if}
 			{#if !gone && props.editing !== c.id}
 				<footer class="actions">
 					<VoteControl

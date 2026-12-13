@@ -114,10 +114,17 @@
 			: data.signedIn
 				? [
 						{ id: 'mute', label: 'Mute author' },
+						{ id: 'block', label: 'Block user' },
 						{ id: 'report', label: 'Report', danger: true, separatorBefore: true }
 					]
 				: [])
 	]);
+
+	async function acceptFlair(label: string) {
+		const result = await api('/moderation/flair/' + label, { body: {} });
+		if (result.ok) await invalidateAll();
+		else toast('error', result.message);
+	}
 
 	async function onVote(v: -1 | 0 | 1, reason?: string) {
 		const before = { score, myVote };
@@ -179,6 +186,13 @@
 				if (res.ok) await invalidateAll();
 				else toast('error', res.message);
 				return;
+			}
+			case 'block': {
+				if (!post.author) break;
+				const result = await api('/block/' + post.author.id, { body: {} });
+				if (result.ok) await goto('/');
+				else toast('error', result.message);
+				break;
 			}
 			case 'mute': {
 				if (!post.author) return;
@@ -294,6 +308,25 @@
 		{#if post.community}<a href="/c/{post.community.slug}">{post.community.name}</a> ›{/if}
 		<span>{flairLabel}</span>
 	</nav>
+
+	{#if data.labels?.length}
+		<aside aria-label="Private moderation labels">
+			{#each data.labels as label (label.id)}
+				<p>
+					{label.labels.join(', ').replaceAll('_', ' ')}{label.reason ? ' · ' + label.reason : ''}
+				</p>
+				{#if post.isOwn}
+					<a href={'/appeal/' + label.id}>Appeal label</a>
+					{#if post.status === 'live' && label.suggested_flair}
+						<Button size="sm" onclick={() => acceptFlair(label.id)}>
+							Use {FLAIRS.find(({ id }) => id === label.suggested_flair)?.label ??
+								'suggested flair'}
+						</Button>
+					{/if}
+				{/if}
+			{/each}
+		</aside>
+	{/if}
 
 	{#if post.status === 'deleted'}
 		<p class="stub">

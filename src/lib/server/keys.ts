@@ -17,7 +17,8 @@ export const b64url = {
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-export type KeyPurpose = 'cookie' | 'session' | 'email' | 'ip' | 'device' | 'code' | 'ban';
+export type KeyPurpose =
+	'cookie' | 'session' | 'appeal-session' | 'email' | 'ip' | 'device' | 'code' | 'ban';
 
 const baseCache = new Map<string, Promise<CryptoKey>>();
 const derivedCache = new Map<string, Promise<CryptoKey>>();

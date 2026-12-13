@@ -24,10 +24,30 @@
 	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 </svelte:head>
 
-{#if bare}
+{#if bare || data.appealOnly}
 	{@render children()}
 {:else}
-	<AppShell user={data.user} path={page.url.pathname} csrfToken={data.csrfToken} bind:theme>
+	<AppShell
+		user={data.user}
+		path={page.url.pathname}
+		csrfToken={data.csrfToken}
+		bind:theme
+		banner={data.cooloffUntil || data.viral || data.announcement ? banner : undefined}
+	>
 		{@render children()}
 	</AppShell>
 {/if}
+
+{#snippet banner()}
+	{#if data.cooloffUntil}
+		<p role="status">
+			Your account is read-only until {new Date(data.cooloffUntil)
+				.toISOString()
+				.slice(0, 16)
+				.replace('T', ' ')} UTC.
+			{#if data.caseId}<a href={'/appeal/' + data.caseId}>Appeal</a>{/if}
+		</p>
+	{/if}
+	{#if data.viral}<p role="status">Cleed is very busy.</p>{/if}
+	{#if data.announcement}<p role="status">{data.announcement}</p>{/if}
+{/snippet}

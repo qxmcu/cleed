@@ -40,6 +40,7 @@ export const NEW_ITEMS = [
 export const FOOTER_LINKS = [
 	{ href: '/about', label: 'About' },
 	{ href: '/promises', label: 'Promises' },
+	{ href: '/modlog', label: 'Modlog' },
 	{ href: '/status', label: 'Status' },
 	{ href: '/changelog', label: 'Changelog' },
 	{ href: '/legal/terms', label: 'Terms' },

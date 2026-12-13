@@ -4,7 +4,7 @@ import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
 import { errors } from '../errors.ts';
 import { enforceRateLimit, enforceWriteLimit } from '../ratelimit.ts';
-import { asActor, requireWriter } from '../permissions.ts';
+import { asActor, canSeeMature, requireWriter } from '../permissions.ts';
 import {
 	COMMENT_SORTS,
 	createComment,
@@ -20,13 +20,38 @@ export function commentRoutes() {
 
 	r.get('/posts/:id/comments', async (c) => {
 		const me = c.get('me');
-		const post = await c
-			.get('db')
-			.first<{ id: string; author_id: string; status: string }>(
-				'SELECT id, author_id, status FROM posts WHERE id = ?',
-				c.req.param('id')
-			);
-		if (!post || (post.status === 'held' && post.author_id !== me?.id)) throw errors.notFound();
+		const post = await c.get('db').first<{
+			id: string;
+			author_id: string;
+			status: string;
+			is_mature: number;
+			community_hidden: number;
+			also_main: number;
+		}>('SELECT id, author_id, status, is_mature, community_hidden, also_main FROM posts WHERE id = ?', c.req.param('id'));
+		if (
+			!post ||
+			(post.community_hidden &&
+				!post.also_main &&
+				me?.id !== post.author_id &&
+				me?.role !== 'admin') ||
+			(post.is_mature && !canSeeMature(me) && me?.id !== post.author_id) ||
+			(post.status === 'held' && post.author_id !== me?.id && me?.role !== 'admin')
+		)
+			throw errors.notFound();
+		if (
+			me &&
+			me.id !== post.author_id &&
+			(await c
+				.get('db')
+				.first(
+					`SELECT 1 FROM blocks WHERE (user_id = ? AND blocked_id = ?) OR (user_id = ? AND blocked_id = ?) LIMIT 1`,
+					me.id,
+					post.author_id,
+					post.author_id,
+					me.id
+				))
+		)
+			throw errors.notFound();
 		const s = c.req.query('sort');
 		const sort: CommentSort = (COMMENT_SORTS as readonly string[]).includes(s ?? '')
 			? (s as CommentSort)
@@ -57,7 +82,11 @@ export function commentRoutes() {
 
 	r.patch('/comments/:id', async (c) => {
 		const me = requireWriter(c.get('me'));
-		return c.json(await editComment(c.env, me, c.req.param('id'), await jsonBody(c.req.raw)));
+		return c.json(
+			await editComment(c.env, me, c.req.param('id'), await jsonBody(c.req.raw), (p) =>
+				c.executionCtx.waitUntil(p)
+			)
+		);
 	});
 
 	r.delete('/comments/:id', async (c) => {

@@ -7,6 +7,8 @@ const ERRORS = [
 	'cancelled',
 	'unverified',
 	'banned',
+	'signup_paused',
+	'viral_mode',
 	'rate_limited',
 	'email_match',
 	'state',
@@ -26,8 +28,10 @@ export const load: PageServerLoad = ({ url, locals }) => {
 	const e = url.searchParams.get('error');
 	const provider = url.searchParams.get('provider');
 	const other = url.searchParams.get('new');
+	const position = Number(url.searchParams.get('position'));
 	return {
 		next,
+		position: Number.isSafeInteger(position) && position > 0 ? position : null,
 		error: (ERRORS as readonly string[]).includes(e ?? '') ? (e as (typeof ERRORS)[number]) : null,
 		provider: isProviderName(provider) ? provider : null,
 		newProvider: isProviderName(other) ? other : null
