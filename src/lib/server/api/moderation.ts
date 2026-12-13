@@ -1,3 +1,4 @@
+import { openDmEvidence, decideDm } from '../moderation/dm.ts';
 import { Hono } from 'hono';
 import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
@@ -131,6 +132,21 @@ export function moderationRoutes() {
 		}
 		return c.json({ results }, 201);
 	});
+	r.post('/admin/dm/:id/evidence', async (c) =>
+		c.json(await openDmEvidence(c.env, c.get('db'), requireAdmin(c.get('me')), c.req.param('id')))
+	);
+	r.post('/admin/dm/:id/decision', async (c) =>
+		c.json(
+			await decideDm(
+				c.env,
+				c.get('db'),
+				requireAdmin(c.get('me')),
+				c.req.param('id'),
+				await jsonBody(c.req.raw)
+			),
+			201
+		)
+	);
 	r.post('/admin/lift/:id', async (c) =>
 		c.json(
 			await liftTrackA(

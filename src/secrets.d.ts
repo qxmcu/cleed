@@ -24,6 +24,10 @@ interface __BaseEnv_Env {
 	/** "true" opens /c/new to Builders with 100+ karma and 30+ days (admins can always create). */
 	COMMUNITY_CREATE_OPEN?: string;
 	VAPID_SUBJECT: string;
+	/** The cleed-dm Worker's DmRoom Durable Objects (live delivery and typing for direct messages). */
+	DM_ROOM?: DurableObjectNamespace<import('../workers/dm/room.ts').DmRoom>;
+	/** WebSocket origin of the cleed-dm Worker, e.g. wss://cleed-dm.qxmcu.workers.dev. */
+	DM_SOCKET_ORIGIN?: string;
 	/** R2 bucket for images; bound once R2 is enabled on the account. */
 	MEDIA?: R2Bucket;
 	/** Cookie-less origin that serves MEDIA objects (e.g. https://media.example). Unset: covers show the placeholder. */

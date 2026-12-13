@@ -71,6 +71,9 @@ jobs:
       - run: pnpm build
       - name: Apply D1 migrations (remote)
         run: pnpm exec wrangler d1 migrations apply cleed-db --remote
+      # The direct-messages relay goes first: the main Worker binds its Durable Object by name.
+      - name: Deploy DM relay Worker (cleed-dm)
+        run: pnpm exec wrangler deploy -c workers/dm/wrangler.jsonc
       - name: Deploy Worker
         run: pnpm exec wrangler deploy
       - name: Create DATA_KEY once if it is missing (never rotated here, never printed)

@@ -68,6 +68,22 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in Part E, direct messages (13 Dec 2026)
+- Private 1:1 messages at `/messages`, with a chat icon and unread badge next to the bell. Message requests come first: the receiver sees Accept / Decline / Block / Report and nothing more from the sender until they accept. Senders get 5 requests a day. First messages from accounts under 7 days old get an AI spam check.
+- Chat features: text, links with the safe unfurler, 6 reactions, reply-to, edit within 10 minutes, delete for me or for both, read receipts (Settings › Messages, both people must have them on), typing indicator, mute, optimistic sending with a Retry / Delete state, and a list that stays pinned to the bottom and keeps its place when the phone keyboard opens.
+- Storage: messages live in D1 (migration 0010), encrypted at rest with DATA_KEY. They aren't end-to-end encrypted, and the Privacy Notice says so. Live delivery comes from a second Worker, `cleed-dm` (`workers/dm`), with one hibernating SQLite Durable Object per conversation. It relays only "changed", "typing" and "read" pings, never message text, after a single-use ticket from the main Worker. Chats fall back to polling (8 s while open) when the relay can't be reached. CI deploys `cleed-dm` before the main Worker.
+- Teen rules: adults and under-18s can't message each other except through a Trusted colleague. Teens message only teens they mutually follow, or their Trusted colleagues. Links and photos are off in teen-only chats, and every new teen chat shows the safety notice. Mixed chats get no photos, link previews only, a permanent safety banner, and an AI check on every message. Grooming-type signals (other apps, photos, secrecy, meeting up, gifts or money) go to the mod queue as high priority, and reports from teens are always high priority.
+- Trusted colleague: only a teen can create an invite. It's a single-use link that expires in 24 hours (Settings › Messages). Teen↔teen pairs are active right away. Teen↔adult pairs need approval from the parent who gave consent, through an emailed link (dev outbox for now). Parents see names only and can remove anyone. Each teen can have up to 10, and a teen can remove one silently at any time. There's a help page at `/help/trusted-colleague`.
+- Reports: a report of a message or a conversation stores encrypted copies of the reported messages plus the 10 before them. Moderators open those copies only from the report in the queue, and each opening is logged in the modlog without content. Block stops contact both ways and closes live sockets.
+- Retention (daily job): messages are deleted 30 days after both people delete them, and empty conversations go too. Evidence for closed reports is deleted after 180 days, along with expired invites and parent links.
+- Legal: a DM consent checkpoint (`dm_terms` 1.0) plus Messages sections in the Privacy Notice, Terms and Community Guidelines (1.1). Teens, Retention and the Trusted colleague help page are updated too. The required version stays 1.0, so nobody is blocked.
+- Tests: 25 API tests (`tests/api/dm.test.ts`) and Playwright flows (`tests/e2e/dm.test.ts`) at 360, 768 and 1440 px. The flows cover request → accept → chat → react → report → block, and the teen rules.
+
+## Decisions to review (Part E, 13 Dec 2026)
+- Trusted colleague invites are a link with Copy and Share only. A QR code needs a new dependency, which wasn't added.
+- Photos in DMs stay off until R2 and `UPLOADS_ENABLED` are set up. When they're turned on, the media origin needs adding to the CSP `img-src`.
+- The relay Worker isn't reachable from `vite preview`, so the e2e tests run in polling mode. The relay is covered by the API tests with a fake binding.
+
 ## Done in Phase 7, official communities (13 Dec 2026)
 - Migration `0009_communities.sql` seeds the ten launch communities picked in chat: c/technology, c/programming, c/ai, c/cybersecurity, c/opensource, c/builders, c/design, c/asktech, c/careers and c/memes, each with 2–3 rules and no owner (Cleed's admins moderate them). It adds `communities.allowed_types` and indexes for the directory sorts and community Hot/New/Top.
 - `/c` directory: search, Most active / Newest / A–Z, category chips, community cards with Join, and "Create a community" for eligible members (others see why not).
@@ -198,7 +214,7 @@ Updated by the AI coding agent at the end of every task.
 
 ## In progress
 - Communities: flip `COMMUNITY_CREATE_OPEN` to `"true"` when member-created communities should open (the blueprint suggests after 500 weekly actives).
-- News: check the first scheduled ingest run in Actions and the source statuses on `/admin/news-sources`; disable or fix any source that keeps failing.
+- News: the first ingest run (13 Dec 2026) stored items from 15 sources. PIB returns HTTP 403 to GitHub's runners and needs another feed address or a disable on `/admin/news-sources`. arXiv cs.AI and cs.CR returned empty feeds (arXiv publishes no announcements at weekends); Mozilla Hacks had nothing newer than 30 days. Tier B items beyond 10 per call were stored without a brief in that run; ingest now stores at most 10 new Tier B items per call (the rest wait for the next run) and spends spare brief capacity on older items that have none.
 - Push on Android Chrome: not solved yet. `VAPID_PRIVATE_KEY` is set in production; the UI now shows a short error code to narrow it down. Real delivery on a phone still needs a check, and `wrangler tail` needs a Cloudflare API token, which the build session does not have.
 - Teen sign-up in production: switch `TEEN_SIGNUP_ENABLED` to `"true"` once email works and the Rule 10 verification provider is chosen and wired into `ParentVerifier`.
 - Phase 4 production checks still open:

@@ -1,0 +1,1159 @@
+// Direct messages: conversations, requests, messages, reactions, read state and reports.
+// Message text is encrypted at rest with DATA_KEY (not end-to-end). Every change bumps the
+// conversation's version; clients fetch what changed since the version they have, after a ping
+// from the live relay or on a slow poll.
+import type { Db } from '../db.ts';
+import type { SessionUser } from '../auth/session.ts';
+import { ApiError, errors } from '../errors.ts';
+import { encrypt, decrypt } from '../crypto.ts';
+import { ulid } from '../../shared/ulid.ts';
+import { maskText } from '../content/swears.ts';
+import { masksSwears, isUnverifiedNew } from '../permissions.ts';
+import { notify } from '../notify/notify.ts';
+import { notifyModerators } from '../moderation/alerts.ts';
+import { unfurl, type LinkMeta } from '../content/unfurl.ts';
+import { latestConsent } from '../consent.ts';
+import { uploadsEnabled } from '../api/media.ts';
+import { REPORT_REASONS } from '../../shared/reports.ts';
+import { URGENT_REASONS } from '../api/reports.ts';
+import {
+	DM_EDIT_WINDOW_MS,
+	DM_NEW_ACCOUNT_MS,
+	DM_PAGE,
+	DM_REACTIONS,
+	DM_REPORT_CONTEXT,
+	DM_REQUESTS_PER_DAY,
+	DM_TEXT_MAX,
+	TEEN_SAFETY_NOTICE,
+	URL_PATTERN,
+	dmAllows,
+	type DmTeen
+} from '../../shared/dm.ts';
+import { eligibility, ELIGIBILITY_MESSAGE, pairKey, type Person } from './rules.ts';
+import { checkDmMessage } from './safety.ts';
+import { publish, kick } from './relay.ts';
+
+type Wait = (p: Promise<unknown>) => void;
+
+/** Push and Telegram for a new message, unless the receiver muted this conversation. */
+async function notifyDm(
+	env: Env,
+	n: {
+		userId: string;
+		type: 'dm' | 'dm_request';
+		actorId: string;
+		conversationId: string;
+		text: string;
+	}
+) {
+	const member = await env.DB.prepare(
+		'SELECT muted FROM dm_members WHERE conversation_id = ? AND user_id = ?'
+	)
+		.bind(n.conversationId, n.userId)
+		.first<{ muted: number }>();
+	if (!member || member.muted) return;
+	await notify(env, {
+		userId: n.userId,
+		type: n.type,
+		actorId: n.actorId,
+		target: `dm:${n.conversationId}`,
+		groupKey: `dm:${n.conversationId}`,
+		text: n.text,
+		url: `/messages/${n.conversationId}`
+	});
+}
+
+type ConversationRow = {
+	id: string;
+	pair_key: string;
+	requester_id: string | null;
+	state: 'request' | 'active' | 'declined' | 'closed';
+	teen: DmTeen;
+	trusted_id: string | null;
+	last_seq: number;
+	version: number;
+	last_message_at: number | null;
+	created_at: number;
+};
+type MemberRow = {
+	folder: 'inbox' | 'requests' | 'hidden';
+	last_read_seq: number;
+	unread: number;
+	cleared_seq: number;
+	muted: number;
+};
+type MessageRow = {
+	id: string;
+	seq: number;
+	sender_id: string | null;
+	kind: 'text' | 'image' | 'system';
+	body_enc: string | null;
+	reply_to: string | null;
+	media_sha: string | null;
+	media_alt: string | null;
+	link_meta: string | null;
+	edited_at: number | null;
+	deleted_at: number | null;
+	version: number;
+	created_at: number;
+};
+
+export type DmMessage = {
+	id: string;
+	seq: number;
+	senderId: string | null;
+	mine: boolean;
+	kind: 'text' | 'image' | 'system';
+	text: string | null;
+	deleted: boolean;
+	edited: boolean;
+	editable: boolean;
+	replyTo: { id: string; text: string | null; senderId: string | null } | null;
+	image: { sha: string; alt: string; url: string | null } | null;
+	link: LinkMeta | null;
+	reactions: { emoji: string; count: number; mine: boolean }[];
+	version: number;
+	createdAt: number;
+};
+
+const otherId = (pair: string, me: string) => pair.split(':').find((id) => id !== me) ?? me;
+
+function fail(reason: keyof typeof ELIGIBILITY_MESSAGE): never {
+	throw new ApiError(
+		reason === 'signed_out' ? 401 : 403,
+		`dm_${reason}`,
+		ELIGIBILITY_MESSAGE[reason]
+	);
+}
+
+async function person(db: Db, id: string) {
+	return db.first<Person & { handle: string; display_name: string; avatar_key: string | null }>(
+		'SELECT id, status, age_band, handle, display_name, avatar_key FROM users WHERE id = ?',
+		id
+	);
+}
+
+/** Checkpoint: before the first message, the member reads how messages work and ticks the box. */
+export async function requireDmTerms(env: Env, me: SessionUser) {
+	const c = await latestConsent(env, me.id, 'dm_terms');
+	if (c?.action !== 'given')
+		throw new ApiError(428, 'dm_terms_required', 'Read how messages work first.');
+}
+
+function cleanText(raw: unknown): string {
+	if (typeof raw !== 'string') return '';
+	return raw.replace(/\r\n?/g, '\n').trim().slice(0, DM_TEXT_MAX);
+}
+
+function checkContent(teen: DmTeen, text: string) {
+	if (!dmAllows(teen, false).links && URL_PATTERN.test(text))
+		throw errors.badRequest('Links are off in teen chats.', 'dm_links_off');
+}
+
+async function loadMembership(db: Db, me: SessionUser, conversationId: string) {
+	const row = await db.first<ConversationRow & MemberRow>(
+		`SELECT c.*, m.folder, m.last_read_seq, m.unread, m.cleared_seq, m.muted
+		   FROM dm_members m JOIN dm_conversations c ON c.id = m.conversation_id
+		  WHERE m.conversation_id = ? AND m.user_id = ?`,
+		conversationId,
+		me.id
+	);
+	if (!row) throw errors.notFound();
+	return row;
+}
+
+/** Can `me` send in this conversation right now? Rechecks blocks, ages and Trusted colleague. */
+async function sendable(db: Db, me: SessionUser, c: ConversationRow) {
+	if (c.state === 'closed') throw new ApiError(403, 'dm_closed', 'This conversation is closed.');
+	if (c.state !== 'active')
+		throw new ApiError(
+			409,
+			'dm_waiting',
+			c.requester_id === me.id
+				? 'You can send more once they accept your request.'
+				: 'Accept the request to reply.'
+		);
+	const other = await person(db, otherId(c.pair_key, me.id));
+	const e = await eligibility(db, me, other);
+	if (!e.ok) fail(e.reason);
+	if (c.teen === 'mixed' && !e.trustedId) fail('teen_rules');
+	return other!;
+}
+
+/** Statements that append one message and update both members. */
+function appendStatements(
+	env: Env,
+	c: { id: string },
+	m: {
+		id: string;
+		sender: string | null;
+		kind: 'text' | 'image' | 'system';
+		bodyEnc: string | null;
+		replyTo?: string | null;
+		mediaSha?: string | null;
+		mediaAlt?: string | null;
+		now: number;
+	}
+) {
+	return [
+		env.DB.prepare(
+			`UPDATE dm_conversations SET last_seq = last_seq + 1, version = version + 1, last_message_at = ? WHERE id = ?`
+		).bind(m.now, c.id),
+		env.DB.prepare(
+			`INSERT INTO dm_messages (id, conversation_id, seq, sender_id, kind, body_enc, reply_to, media_sha, media_alt, version, created_at)
+			 SELECT ?, id, last_seq, ?, ?, ?, ?, ?, ?, version, ? FROM dm_conversations WHERE id = ?`
+		).bind(
+			m.id,
+			m.sender,
+			m.kind,
+			m.bodyEnc,
+			m.replyTo ?? null,
+			m.mediaSha ?? null,
+			m.mediaAlt ?? null,
+			m.now,
+			c.id
+		),
+		// The sender has read everything up to their own message; the other member gets +1 unread.
+		env.DB.prepare(
+			`UPDATE dm_members SET last_message_at = ?2,
+			   last_read_seq = CASE WHEN user_id = ?1 THEN (SELECT last_seq FROM dm_conversations WHERE id = ?3) ELSE last_read_seq END,
+			   unread = CASE WHEN user_id = ?1 OR ?4 = 'system' THEN unread ELSE unread + 1 END,
+			   folder = CASE WHEN folder = 'hidden' THEN 'inbox' ELSE folder END
+			 WHERE conversation_id = ?3`
+		).bind(m.sender ?? '', m.now, c.id, m.kind)
+	];
+}
+
+async function bodyEnc(env: Env, text: string) {
+	return encrypt(text, env.DATA_KEY);
+}
+
+// ───────────────────────────── Starting a conversation ─────────────────────────────
+
+export async function startConversation(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	input: { to?: unknown; text?: unknown },
+	wait: Wait,
+	now = Date.now()
+): Promise<{ id: string; state: string }> {
+	await requireDmTerms(env, me);
+	const to = typeof input.to === 'string' ? input.to : '';
+	const other = await db.first<Person & { handle: string; display_name: string; prefs: string }>(
+		'SELECT id, status, age_band, handle, display_name, prefs FROM users WHERE id = ? OR handle = ?',
+		to,
+		to
+	);
+	const e = await eligibility(db, me, other);
+	if (!e.ok) fail(e.reason);
+	const existing = await db.first<{ id: string; state: string }>(
+		'SELECT id, state FROM dm_conversations WHERE pair_key = ?',
+		pairKey(me.id, other!.id)
+	);
+	if (existing && existing.state !== 'closed') return existing;
+
+	const text = cleanText(input.text);
+	if (!text) throw errors.badRequest('Write a message first.', 'dm_empty');
+	checkContent(e.teen, text);
+
+	if (e.mode === 'request') {
+		const sent = await db.first<{ n: number }>(
+			`SELECT count(*) AS n FROM dm_conversations INDEXED BY dm_conversations_requester
+			  WHERE requester_id = ? AND created_at >= ?`,
+			me.id,
+			now - 86_400_000
+		);
+		if ((sent?.n ?? 0) >= DM_REQUESTS_PER_DAY)
+			throw new ApiError(
+				429,
+				'dm_request_limit',
+				`You can send ${DM_REQUESTS_PER_DAY} message requests a day. Try again tomorrow.`
+			);
+		// First messages from new accounts get a spam check before they're delivered.
+		if (now - me.createdAt < DM_NEW_ACCOUNT_MS || isUnverifiedNew(me, now)) {
+			const check = await checkDmMessage(env, text, { teen: false, firstFromNew: true });
+			if (check.spam)
+				throw errors.badRequest(
+					'This looks like spam, so it wasn’t sent. Say who you are and why you’re writing.',
+					'dm_spam'
+				);
+		}
+	}
+
+	const id = existing?.id ?? ulid(now);
+	const direct = e.mode === 'direct';
+	const statements: D1PreparedStatement[] = [];
+	if (existing) {
+		// A closed conversation (for example a removed Trusted colleague) opens again.
+		statements.push(
+			env.DB.prepare(
+				`UPDATE dm_conversations SET state = ?, requester_id = ?, teen = ?, trusted_id = ? WHERE id = ?`
+			).bind(direct ? 'active' : 'request', me.id, e.teen, e.trustedId, id),
+			env.DB.prepare(
+				`UPDATE dm_members SET folder = CASE WHEN user_id = ? OR ? THEN 'inbox' ELSE 'requests' END WHERE conversation_id = ?`
+			).bind(me.id, direct ? 1 : 0, id)
+		);
+	} else {
+		statements.push(
+			env.DB.prepare(
+				`INSERT INTO dm_conversations (id, pair_key, requester_id, state, teen, trusted_id, created_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?)`
+			).bind(
+				id,
+				pairKey(me.id, other!.id),
+				me.id,
+				direct ? 'active' : 'request',
+				e.teen,
+				e.trustedId,
+				now
+			),
+			env.DB.prepare(
+				`INSERT INTO dm_members (conversation_id, user_id, folder, last_message_at) VALUES (?, ?, 'inbox', ?), (?, ?, ?, ?)`
+			).bind(id, me.id, now, id, other!.id, direct ? 'inbox' : 'requests', now)
+		);
+	}
+	if (e.teen !== 'none')
+		statements.push(
+			...appendStatements(
+				env,
+				{ id },
+				{
+					id: ulid(now),
+					sender: null,
+					kind: 'system',
+					bodyEnc: await bodyEnc(env, TEEN_SAFETY_NOTICE),
+					now
+				}
+			)
+		);
+	const messageId = ulid(now + 1);
+	statements.push(
+		...appendStatements(
+			env,
+			{ id },
+			{
+				id: messageId,
+				sender: me.id,
+				kind: 'text',
+				bodyEnc: await bodyEnc(env, text),
+				now: now + 1
+			}
+		)
+	);
+	await env.DB.batch(statements);
+
+	wait(
+		notifyDm(env, {
+			userId: other!.id,
+			type: direct ? 'dm' : 'dm_request',
+			actorId: me.id,
+			conversationId: id,
+			text: direct ? `New message from ${me.displayName}` : `${me.displayName} wants to message you`
+		}).catch(() => {})
+	);
+	afterSend(env, db, wait, { id, teen: e.teen }, me, { id: messageId, text });
+	return { id, state: direct ? 'active' : 'request' };
+}
+
+// ───────────────────────────── Requests ─────────────────────────────
+
+export async function answerRequest(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	conversationId: string,
+	answer: 'accept' | 'decline',
+	wait: Wait
+) {
+	const c = await loadMembership(db, me, conversationId);
+	if (c.state !== 'request' || c.requester_id === me.id) throw errors.notFound();
+	if (answer === 'accept') {
+		await requireDmTerms(env, me);
+		const other = await person(db, otherId(c.pair_key, me.id));
+		const e = await eligibility(db, me, other);
+		if (!e.ok) fail(e.reason);
+	}
+	// Declining is silent: the sender still sees "Waiting for them to accept".
+	await env.DB.batch([
+		env.DB.prepare(
+			'UPDATE dm_conversations SET state = ?, version = version + 1 WHERE id = ?'
+		).bind(answer === 'accept' ? 'active' : 'declined', c.id),
+		env.DB.prepare(
+			'UPDATE dm_members SET folder = ?, unread = 0, last_read_seq = ? WHERE conversation_id = ? AND user_id = ?'
+		).bind(answer === 'accept' ? 'inbox' : 'hidden', c.last_seq, c.id, me.id)
+	]);
+	if (answer === 'accept') wait(publish(env, c.id, { t: 'changed', v: c.version + 1 }));
+	return { ok: true };
+}
+
+// ───────────────────────────── Sending and changing messages ─────────────────────────────
+
+export async function sendMessage(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	conversationId: string,
+	input: { text?: unknown; replyTo?: unknown; image?: unknown },
+	wait: Wait,
+	now = Date.now()
+) {
+	await requireDmTerms(env, me);
+	const c = await loadMembership(db, me, conversationId);
+	await sendable(db, me, c);
+	const text = cleanText(input.text);
+	const image =
+		input.image && typeof input.image === 'object'
+			? (input.image as { sha?: unknown; alt?: unknown })
+			: null;
+	if (image) {
+		if (!dmAllows(c.teen, uploadsEnabled(env)).photos)
+			throw errors.badRequest('Photos are off in this chat.', 'dm_photos_off');
+		const alt = typeof image.alt === 'string' ? image.alt.trim().slice(0, 300) : '';
+		if (!alt)
+			throw errors.badRequest(
+				'Describe the photo for people using screen readers.',
+				'alt_required'
+			);
+		const media =
+			typeof image.sha === 'string'
+				? await db.first(
+						'SELECT 1 FROM media WHERE sha256 = ? AND uploader_id = ?',
+						image.sha,
+						me.id
+					)
+				: null;
+		if (!media) throw errors.badRequest('Upload the photo again.', 'dm_media');
+	} else if (!text) throw errors.badRequest('Write a message first.', 'dm_empty');
+	checkContent(c.teen, text);
+	const replyTo =
+		typeof input.replyTo === 'string' &&
+		(await db.first(
+			'SELECT 1 FROM dm_messages WHERE id = ? AND conversation_id = ?',
+			input.replyTo,
+			c.id
+		))
+			? input.replyTo
+			: null;
+	const id = ulid(now);
+	await env.DB.batch(
+		appendStatements(env, c, {
+			id,
+			sender: me.id,
+			kind: image ? 'image' : 'text',
+			bodyEnc: text ? await bodyEnc(env, text) : null,
+			replyTo,
+			mediaSha: image ? (image.sha as string) : null,
+			mediaAlt: image ? (image.alt as string).trim().slice(0, 300) : null,
+			now
+		})
+	);
+	wait(publish(env, c.id, { t: 'changed', v: c.version + 1 }));
+	const other = otherId(c.pair_key, me.id);
+	wait(
+		notifyDm(env, {
+			userId: other,
+			type: 'dm',
+			actorId: me.id,
+			conversationId: c.id,
+			text: `New message from ${me.displayName}`
+		}).catch(() => {})
+	);
+	if (text) afterSend(env, db, wait, c, me, { id, text });
+	const [message] = await messagesById(env, db, me, c, [id]);
+	return message;
+}
+
+/** Link previews (safe unfurler) and safety checks, after the message is stored. */
+function afterSend(
+	env: Env,
+	db: Db,
+	wait: Wait,
+	c: { id: string; teen: DmTeen },
+	me: SessionUser,
+	m: { id: string; text: string }
+) {
+	const url = dmAllows(c.teen, false).links ? URL_PATTERN.exec(m.text)?.[0] : undefined;
+	if (url)
+		wait(
+			(async () => {
+				const meta = await unfurl(env, url.startsWith('http') ? url : `https://${url}`).catch(
+					() => null
+				);
+				if (!meta) return;
+				await env.DB.batch([
+					env.DB.prepare('UPDATE dm_conversations SET version = version + 1 WHERE id = ?').bind(
+						c.id
+					),
+					env.DB.prepare(
+						'UPDATE dm_messages SET link_meta = ?, version = (SELECT version FROM dm_conversations WHERE id = ?) WHERE id = ?'
+					).bind(JSON.stringify(meta), c.id, m.id)
+				]);
+				const v = await db.first<{ version: number }>(
+					'SELECT version FROM dm_conversations WHERE id = ?',
+					c.id
+				);
+				await publish(env, c.id, { t: 'changed', v: v?.version ?? 0 });
+			})()
+		);
+	if (c.teen !== 'none')
+		wait(
+			(async () => {
+				const check = await checkDmMessage(env, m.text, { teen: true, firstFromNew: false });
+				if (check.flags.length || check.needsHuman)
+					await fileReport(env, db, {
+						conversationId: c.id,
+						reporterId: null,
+						reason: 'grooming',
+						note: check.flags.length
+							? `AI flag: ${check.flags.join(', ')}`
+							: 'AI check unavailable: needs human review',
+						messageIds: [m.id],
+						priority: check.flags.length ? 1 : 0,
+						subjectId: me.id
+					});
+			})().catch((e) =>
+				console.error(JSON.stringify({ level: 'error', event: 'dm_safety', message: String(e) }))
+			)
+		);
+}
+
+async function bump(
+	env: Env,
+	conversationId: string,
+	messageId: string,
+	set: string,
+	...params: unknown[]
+) {
+	await env.DB.batch([
+		env.DB.prepare('UPDATE dm_conversations SET version = version + 1 WHERE id = ?').bind(
+			conversationId
+		),
+		env.DB.prepare(
+			`UPDATE dm_messages SET ${set}, version = (SELECT version FROM dm_conversations WHERE id = ?) WHERE id = ?`
+		).bind(...params, conversationId, messageId)
+	]);
+}
+
+async function ownMessage(db: Db, me: SessionUser, messageId: string) {
+	const row = await db.first<MessageRow & { conversation_id: string }>(
+		`SELECT m.*, m.conversation_id FROM dm_messages m JOIN dm_members k
+		   ON k.conversation_id = m.conversation_id AND k.user_id = ? WHERE m.id = ?`,
+		me.id,
+		messageId
+	);
+	if (!row) throw errors.notFound();
+	return row;
+}
+
+export async function editMessage(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	messageId: string,
+	raw: unknown,
+	wait: Wait,
+	now = Date.now()
+) {
+	const m = await ownMessage(db, me, messageId);
+	if (m.sender_id !== me.id || m.kind !== 'text' || m.deleted_at) throw errors.forbidden();
+	if (now - m.created_at > DM_EDIT_WINDOW_MS)
+		throw new ApiError(409, 'dm_edit_window', 'Messages can be edited for 10 minutes.');
+	const c = await loadMembership(db, me, m.conversation_id);
+	await sendable(db, me, c);
+	const text = cleanText(raw);
+	if (!text) throw errors.badRequest('Write a message first.', 'dm_empty');
+	checkContent(c.teen, text);
+	await bump(
+		env,
+		c.id,
+		m.id,
+		'body_enc = ?, edited_at = ?, link_meta = NULL',
+		await bodyEnc(env, text),
+		now
+	);
+	wait(publish(env, c.id, { t: 'changed', v: c.version + 1 }));
+	afterSend(env, db, wait, c, me, { id: m.id, text });
+	return { ok: true };
+}
+
+export async function deleteMessage(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	messageId: string,
+	scope: 'me' | 'all',
+	wait: Wait,
+	now = Date.now()
+) {
+	const m = await ownMessage(db, me, messageId);
+	if (scope === 'me') {
+		await db.run(
+			'INSERT OR IGNORE INTO dm_hidden (user_id, message_id) VALUES (?, ?)',
+			me.id,
+			m.id
+		);
+		return { ok: true };
+	}
+	if (m.sender_id !== me.id || m.kind === 'system') throw errors.forbidden();
+	// Copies already taken into a report stay with the report.
+	await bump(
+		env,
+		m.conversation_id,
+		m.id,
+		'body_enc = NULL, media_sha = NULL, media_alt = NULL, link_meta = NULL, deleted_at = ?',
+		now
+	);
+	await db.run('DELETE FROM dm_reactions WHERE message_id = ?', m.id);
+	wait(publish(env, m.conversation_id, { t: 'changed', v: 0 }));
+	return { ok: true };
+}
+
+export async function react(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	messageId: string,
+	emoji: unknown,
+	wait: Wait
+) {
+	const m = await ownMessage(db, me, messageId);
+	if (m.deleted_at || m.kind === 'system') throw errors.badRequest();
+	const c = await loadMembership(db, me, m.conversation_id);
+	await sendable(db, me, c);
+	if (emoji === null)
+		await db.run('DELETE FROM dm_reactions WHERE message_id = ? AND user_id = ?', m.id, me.id);
+	else if (typeof emoji === 'string' && (DM_REACTIONS as readonly string[]).includes(emoji))
+		await db.run(
+			'INSERT INTO dm_reactions (message_id, user_id, emoji) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET emoji = excluded.emoji',
+			m.id,
+			me.id,
+			emoji
+		);
+	else throw errors.badRequest();
+	await bump(env, c.id, m.id, 'id = id');
+	wait(publish(env, c.id, { t: 'changed', v: c.version + 1 }));
+	return { ok: true };
+}
+
+export async function markRead(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	conversationId: string,
+	seq: unknown,
+	wait: Wait
+) {
+	const c = await loadMembership(db, me, conversationId);
+	const upTo =
+		typeof seq === 'number' && Number.isSafeInteger(seq) ? Math.min(seq, c.last_seq) : c.last_seq;
+	if (upTo <= c.last_read_seq && c.unread === 0) return { ok: true };
+	await db.run(
+		`UPDATE dm_members SET last_read_seq = MAX(last_read_seq, ?),
+		   unread = (SELECT count(*) FROM dm_messages WHERE conversation_id = ?2 AND seq > MAX(?1, dm_members.last_read_seq) AND sender_id IS NOT ?3 AND kind != 'system')
+		 WHERE conversation_id = ?2 AND user_id = ?3`,
+		upTo,
+		c.id,
+		me.id
+	);
+	if (readReceipts(me) && c.state === 'active')
+		wait(publish(env, c.id, { t: 'read', u: me.id, seq: upTo }));
+	return { ok: true };
+}
+
+export const readReceipts = (me: SessionUser) => me.prefs.dm?.readReceipts !== false;
+
+/** "Delete conversation for me": hides everything so far; it comes back with a new message. */
+export async function clearConversation(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	conversationId: string,
+	now = Date.now()
+) {
+	const c = await loadMembership(db, me, conversationId);
+	await db.run(
+		`UPDATE dm_members SET cleared_seq = ?, cleared_at = ?, unread = 0, last_read_seq = ?, folder = 'hidden'
+		  WHERE conversation_id = ? AND user_id = ?`,
+		c.last_seq,
+		now,
+		c.last_seq,
+		c.id,
+		me.id
+	);
+	return { ok: true };
+}
+
+export async function setMuted(db: Db, me: SessionUser, conversationId: string, muted: boolean) {
+	await loadMembership(db, me, conversationId);
+	await db.run(
+		'UPDATE dm_members SET muted = ? WHERE conversation_id = ? AND user_id = ?',
+		muted ? 1 : 0,
+		conversationId,
+		me.id
+	);
+	return { ok: true };
+}
+
+/** Called when a block is made: closes the socket for both and stops delivery. */
+export async function onBlock(env: Env, db: Db, a: string, b: string) {
+	const c = await db.first<{ id: string }>(
+		'SELECT id FROM dm_conversations WHERE pair_key = ?',
+		pairKey(a, b)
+	);
+	if (!c) return;
+	await env.DB.prepare('UPDATE dm_conversations SET version = version + 1 WHERE id = ?')
+		.bind(c.id)
+		.run();
+	await kick(env, c.id, null);
+}
+
+// ───────────────────────────── Reading ─────────────────────────────
+
+async function decryptOrNull(env: Env, enc: string | null) {
+	if (!enc) return null;
+	try {
+		return await decrypt(enc, env.DATA_KEY);
+	} catch {
+		return null;
+	}
+}
+
+async function view(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	rows: MessageRow[],
+	now = Date.now()
+): Promise<DmMessage[]> {
+	if (!rows.length) return [];
+	const ids = rows.map((r) => r.id);
+	const marks = ids.map(() => '?').join(',');
+	const replyIds = [...new Set(rows.map((r) => r.reply_to).filter((x): x is string => !!x))];
+	const shas = [...new Set(rows.map((r) => r.media_sha).filter((x): x is string => !!x))];
+	const [reactions, replies, hidden, media] = await Promise.all([
+		db.all<{ message_id: string; emoji: string; user_id: string }>(
+			`SELECT message_id, emoji, user_id FROM dm_reactions WHERE message_id IN (${marks})`,
+			...ids
+		),
+		replyIds.length
+			? db.all<{
+					id: string;
+					body_enc: string | null;
+					sender_id: string | null;
+					deleted_at: number | null;
+					kind: string;
+				}>(
+					`SELECT id, body_enc, sender_id, deleted_at, kind FROM dm_messages WHERE id IN (${replyIds.map(() => '?').join(',')})`,
+					...replyIds
+				)
+			: [],
+		db.all<{ message_id: string }>(
+			`SELECT message_id FROM dm_hidden WHERE user_id = ? AND message_id IN (${marks})`,
+			me.id,
+			...ids
+		),
+		shas.length && uploadsEnabled(env) && env.MEDIA_ORIGIN
+			? db.all<{ sha256: string; r2_key: string }>(
+					`SELECT sha256, r2_key FROM media WHERE sha256 IN (${shas.map(() => '?').join(',')})`,
+					...shas
+				)
+			: []
+	]);
+	const mediaUrl = (sha: string) => {
+		const key = media.find((m) => m.sha256 === sha)?.r2_key;
+		return key && env.MEDIA_ORIGIN ? `${env.MEDIA_ORIGIN.replace(/\/$/, '')}/${key}` : null;
+	};
+	const hiddenSet = new Set(hidden.map((h) => h.message_id));
+	const mask = masksSwears(me);
+	const show = (t: string | null) => (t && mask ? maskText(t) : t);
+	const replyText = new Map<string, { text: string | null; senderId: string | null }>();
+	for (const r of replies)
+		replyText.set(r.id, {
+			text: r.deleted_at
+				? null
+				: r.kind === 'image'
+					? 'Photo'
+					: show(await decryptOrNull(env, r.body_enc)),
+			senderId: r.sender_id
+		});
+	const out: DmMessage[] = [];
+	for (const r of rows) {
+		if (hiddenSet.has(r.id)) continue;
+		const counts = new Map<string, { count: number; mine: boolean }>();
+		for (const x of reactions)
+			if (x.message_id === r.id) {
+				const v = counts.get(x.emoji) ?? { count: 0, mine: false };
+				v.count++;
+				v.mine ||= x.user_id === me.id;
+				counts.set(x.emoji, v);
+			}
+		out.push({
+			id: r.id,
+			seq: r.seq,
+			senderId: r.sender_id,
+			mine: r.sender_id === me.id,
+			kind: r.kind,
+			text: r.deleted_at ? null : show(await decryptOrNull(env, r.body_enc)),
+			deleted: !!r.deleted_at,
+			edited: !!r.edited_at,
+			editable:
+				r.sender_id === me.id &&
+				r.kind === 'text' &&
+				!r.deleted_at &&
+				now - r.created_at <= DM_EDIT_WINDOW_MS,
+			replyTo: r.reply_to
+				? { id: r.reply_to, ...(replyText.get(r.reply_to) ?? { text: null, senderId: null }) }
+				: null,
+			image:
+				r.media_sha && !r.deleted_at
+					? { sha: r.media_sha, alt: r.media_alt ?? '', url: mediaUrl(r.media_sha) }
+					: null,
+			link: r.link_meta && !r.deleted_at ? (JSON.parse(r.link_meta) as LinkMeta) : null,
+			reactions: [...counts].map(([emoji, v]) => ({ emoji, ...v })),
+			version: r.version,
+			createdAt: r.created_at
+		});
+	}
+	return out;
+}
+
+/** A receiver who hasn't accepted sees only the request's first message (and the safety notice). */
+function visibleLimit(c: ConversationRow & MemberRow, me: SessionUser) {
+	return c.state !== 'active' && c.requester_id !== me.id ? 'AND seq <= 2' : '';
+}
+
+async function messagesById(env: Env, db: Db, me: SessionUser, c: ConversationRow, ids: string[]) {
+	const rows = await db.all<MessageRow>(
+		`SELECT * FROM dm_messages WHERE id IN (${ids.map(() => '?').join(',')}) AND conversation_id = ?`,
+		...ids,
+		c.id
+	);
+	return view(env, db, me, rows);
+}
+
+/** One page of messages, newest first from `before` (a seq), shown oldest first. */
+export async function listMessages(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	conversationId: string,
+	before: number | null
+) {
+	const c = await loadMembership(db, me, conversationId);
+	const rows = await db.all<MessageRow>(
+		`SELECT * FROM dm_messages INDEXED BY dm_messages_seq
+		  WHERE conversation_id = ? AND seq > ? ${before ? 'AND seq < ?' : ''} ${visibleLimit(c, me)}
+		  ORDER BY seq DESC LIMIT ?`,
+		c.id,
+		c.cleared_seq,
+		...(before ? [before] : []),
+		DM_PAGE + 1
+	);
+	const more = rows.length > DM_PAGE;
+	const page = rows.slice(0, DM_PAGE).reverse();
+	return {
+		conversation: await conversationView(env, db, me, c),
+		messages: await view(env, db, me, page),
+		olderCursor: more ? (page[0]?.seq ?? null) : null
+	};
+}
+
+/** Everything that changed after `version`: new, edited, deleted or reacted-to messages. */
+export async function changes(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	conversationId: string,
+	version: number
+) {
+	const c = await loadMembership(db, me, conversationId);
+	const rows = await db.all<MessageRow>(
+		`SELECT * FROM dm_messages INDEXED BY dm_messages_version
+		  WHERE conversation_id = ? AND version > ? AND seq > ? ${visibleLimit(c, me)}
+		  ORDER BY version LIMIT ?`,
+		c.id,
+		version,
+		c.cleared_seq,
+		DM_PAGE * 2 + 1
+	);
+	return {
+		conversation: await conversationView(env, db, me, c),
+		messages: await view(env, db, me, rows.slice(0, DM_PAGE * 2)),
+		/** Too much changed: the client reloads the latest page instead. */
+		reset: rows.length > DM_PAGE * 2
+	};
+}
+
+async function conversationView(env: Env, db: Db, me: SessionUser, c: ConversationRow & MemberRow) {
+	const otherUser = otherId(c.pair_key, me.id);
+	const [other, theirs, blocked, trusted] = await Promise.all([
+		db.first<{
+			id: string;
+			handle: string;
+			display_name: string;
+			avatar_key: string | null;
+			status: string;
+			prefs: string;
+		}>(
+			'SELECT id, handle, display_name, avatar_key, status, prefs FROM users WHERE id = ?',
+			otherUser
+		),
+		db.first<{ last_read_seq: number }>(
+			'SELECT last_read_seq FROM dm_members WHERE conversation_id = ? AND user_id = ?',
+			c.id,
+			otherUser
+		),
+		db.first(
+			'SELECT 1 FROM blocks WHERE (user_id = ? AND blocked_id = ?) OR (user_id = ? AND blocked_id = ?) LIMIT 1',
+			me.id,
+			otherUser,
+			otherUser,
+			me.id
+		),
+		c.trusted_id
+			? db.first<{ status: string }>(
+					'SELECT status FROM trusted_colleagues WHERE id = ?',
+					c.trusted_id
+				)
+			: null
+	]);
+	let theirReceipts = true;
+	try {
+		theirReceipts =
+			(JSON.parse(other?.prefs ?? '{}') as { dm?: { readReceipts?: boolean } }).dm?.readReceipts !==
+			false;
+	} catch {
+		/* default on */
+	}
+	const trustedActive = trusted?.status === 'active';
+	const closed =
+		c.state === 'closed' || (c.teen === 'mixed' && !trustedActive) || other?.status !== 'active';
+	return {
+		id: c.id,
+		state: c.state === 'declined' ? 'request' : c.state,
+		waitingOnMe: c.state === 'request' && c.requester_id !== me.id,
+		waitingOnThem: (c.state === 'request' || c.state === 'declined') && c.requester_id === me.id,
+		teen: c.teen,
+		trusted: !!c.trusted_id && trustedActive,
+		blocked: !!blocked,
+		closed,
+		muted: !!c.muted,
+		version: c.version,
+		lastSeq: c.last_seq,
+		allows: dmAllows(c.teen, uploadsEnabled(env)),
+		// Read receipts show only when both people have them on.
+		theirReadSeq: readReceipts(me) && theirReceipts ? (theirs?.last_read_seq ?? 0) : null,
+		other: other
+			? {
+					id: other.id,
+					handle: other.handle,
+					name: other.status === 'active' ? other.display_name : 'Cleed member'
+				}
+			: { id: otherUser, handle: null, name: 'Deleted account' }
+	};
+}
+export type ConversationView = Awaited<ReturnType<typeof conversationView>>;
+
+export async function inbox(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	folder: 'inbox' | 'requests',
+	cursor: string | null
+) {
+	const [at, id] = (cursor ?? '').split('_');
+	const after = cursor && Number.isSafeInteger(Number(at)) && id ? { at: Number(at), id } : null;
+	const rows = await db.all<{
+		conversation_id: string;
+		unread: number;
+		last_message_at: number;
+		muted: number;
+		cleared_seq: number;
+		state: string;
+		requester_id: string | null;
+		pair_key: string;
+		teen: DmTeen;
+		trusted_id: string | null;
+		last_seq: number;
+	}>(
+		`SELECT m.conversation_id, m.unread, m.last_message_at, m.muted, m.cleared_seq,
+		        c.state, c.requester_id, c.pair_key, c.teen, c.trusted_id, c.last_seq
+		   FROM dm_members m INDEXED BY dm_members_folder JOIN dm_conversations c ON c.id = m.conversation_id
+		  WHERE m.user_id = ? AND m.folder = ? ${after ? 'AND (m.last_message_at, m.conversation_id) < (?, ?)' : ''}
+		  ORDER BY m.last_message_at DESC, m.conversation_id DESC LIMIT ?`,
+		me.id,
+		folder,
+		...(after ? [after.at, after.id] : []),
+		DM_PAGE + 1
+	);
+	const page = rows.slice(0, DM_PAGE);
+	if (!page.length) return { items: [], nextCursor: null };
+	const others = page.map((r) => otherId(r.pair_key, me.id));
+	const [users, lasts] = await Promise.all([
+		db.all<{ id: string; handle: string; display_name: string; status: string }>(
+			`SELECT id, handle, display_name, status FROM users WHERE id IN (${others.map(() => '?').join(',')})`,
+			...others
+		),
+		db.all<MessageRow & { conversation_id: string }>(
+			`SELECT m.*, m.conversation_id FROM dm_messages m INDEXED BY dm_messages_seq
+			  WHERE ${page.map(() => '(m.conversation_id = ? AND m.seq = ?)').join(' OR ')}`,
+			// A receiver of a request sees the request's own message as the preview.
+			...page.flatMap((r) => [
+				r.conversation_id,
+				r.state !== 'active' && r.requester_id !== me.id ? Math.min(r.last_seq, 2) : r.last_seq
+			])
+		)
+	]);
+	const mask = masksSwears(me);
+	const items = [];
+	for (const r of page) {
+		const u = users.find((x) => x.id === otherId(r.pair_key, me.id));
+		const last = lasts.find((l) => l.conversation_id === r.conversation_id);
+		const lastText =
+			!last || last.seq <= r.cleared_seq
+				? null
+				: last.deleted_at
+					? 'Message deleted'
+					: last.kind === 'image'
+						? 'Photo'
+						: await decryptOrNull(env, last.body_enc);
+		items.push({
+			id: r.conversation_id,
+			name: u?.status === 'active' ? u.display_name : u ? 'Cleed member' : 'Deleted account',
+			handle: u?.handle ?? null,
+			preview: lastText && mask ? maskText(lastText) : lastText,
+			previewMine: last?.sender_id === me.id,
+			unread: r.unread,
+			muted: !!r.muted,
+			waitingOnThem: r.state !== 'active' && r.state !== 'closed' && r.requester_id === me.id,
+			teen: r.teen,
+			trusted: !!r.trusted_id,
+			at: r.last_message_at
+		});
+	}
+	const last = page[page.length - 1]!;
+	return {
+		items,
+		nextCursor: rows.length > DM_PAGE ? `${last.last_message_at}_${last.conversation_id}` : null
+	};
+}
+
+export async function unreadCounts(db: Db, me: SessionUser) {
+	const rows = await db.all<{ folder: string; n: number }>(
+		`SELECT folder, count(*) AS n FROM (SELECT folder FROM dm_members INDEXED BY dm_members_unread
+		  WHERE user_id = ? AND unread > 0 LIMIT 200) GROUP BY folder`,
+		me.id
+	);
+	return {
+		chats: rows.find((r) => r.folder === 'inbox')?.n ?? 0,
+		requests: rows.find((r) => r.folder === 'requests')?.n ?? 0
+	};
+}
+
+/** For the profile "Message" button: an existing conversation, or whether a new one is allowed. */
+export async function messageTarget(db: Db, me: SessionUser | null, other: Person) {
+	if (!me) return null;
+	const e = await eligibility(db, me, other);
+	if (!e.ok) return null;
+	const c = await db.first<{ id: string; state: string }>(
+		'SELECT id, state FROM dm_conversations WHERE pair_key = ?',
+		pairKey(me.id, other.id)
+	);
+	return { conversationId: c && c.state !== 'closed' ? c.id : null };
+}
+
+// ───────────────────────────── Reports ─────────────────────────────
+
+/**
+ * Files a report on a conversation. A copy of the reported messages and up to 10 before them
+ * is kept with the report (still encrypted), so moderators can act even after a deletion.
+ */
+export async function fileReport(
+	env: Env,
+	db: Db,
+	r: {
+		conversationId: string;
+		reporterId: string | null;
+		reason: string;
+		note: string | null;
+		messageIds: string[];
+		priority: 0 | 1;
+		subjectId: string | null;
+	},
+	now = Date.now()
+) {
+	const target = `dm:${r.conversationId}`;
+	const reported = r.messageIds.length
+		? await db.all<MessageRow>(
+				`SELECT * FROM dm_messages WHERE conversation_id = ? AND id IN (${r.messageIds.map(() => '?').join(',')}) LIMIT 5`,
+				r.conversationId,
+				...r.messageIds
+			)
+		: await db.all<MessageRow>(
+				// The whole conversation: the other person's latest messages.
+				`SELECT * FROM dm_messages INDEXED BY dm_messages_seq WHERE conversation_id = ? AND kind != 'system'
+				  AND sender_id IS NOT ? ORDER BY seq DESC LIMIT 5`,
+				r.conversationId,
+				r.reporterId
+			);
+	const first = Math.min(...reported.map((m) => m.seq), Number.MAX_SAFE_INTEGER);
+	const context = reported.length
+		? await db.all<MessageRow>(
+				`SELECT * FROM dm_messages INDEXED BY dm_messages_seq WHERE conversation_id = ? AND seq < ?
+				  ORDER BY seq DESC LIMIT ?`,
+				r.conversationId,
+				first,
+				DM_REPORT_CONTEXT
+			)
+		: [];
+	const id = ulid(now);
+	const statements = [
+		env.DB.prepare(
+			`INSERT INTO reports (id, reporter_id, target, reason, note, weight, priority, created_at)
+			 VALUES (?, ?, ?, ?, ?, 1, ?, ?)`
+		).bind(id, r.reporterId, target, r.reason, r.note, r.priority, now),
+		...[...reported.map((m) => [m, 1] as const), ...context.map((m) => [m, 0] as const)].map(
+			([m, isReported]) =>
+				env.DB.prepare(
+					`INSERT OR IGNORE INTO dm_report_evidence (report_id, message_id, sender_id, body_enc, kind, reported, created_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?)`
+				).bind(id, m.id, m.sender_id, m.body_enc, m.kind, isReported, m.created_at)
+		)
+	];
+	await env.DB.batch(statements);
+	await notifyModerators(env, { target, communityId: null, reporterId: r.reporterId ?? '' });
+	return { id };
+}
+
+export async function reportConversation(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	conversationId: string,
+	body: { reason?: unknown; note?: unknown; messageIds?: unknown },
+	wait: Wait
+) {
+	const c = await loadMembership(db, me, conversationId);
+	const reason = REPORT_REASONS.find((x) => x.id === body.reason);
+	if (!reason || reason.id === 'community_rule' || reason.id === 'fake_role')
+		throw errors.badRequest('Pick a reason.', 'reason_required');
+	const ids = Array.isArray(body.messageIds)
+		? body.messageIds.filter((x): x is string => typeof x === 'string').slice(0, 5)
+		: [];
+	const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) || null : null;
+	const priority =
+		me.ageBand === '14-17' || c.teen !== 'none' || URGENT_REASONS.has(reason.id) ? 1 : 0;
+	const p = fileReport(env, db, {
+		conversationId: c.id,
+		reporterId: me.id,
+		reason: reason.id,
+		note,
+		messageIds: ids,
+		priority,
+		subjectId: otherId(c.pair_key, me.id)
+	});
+	wait(p.catch(() => {}));
+	await p;
+	return { ok: true };
+}

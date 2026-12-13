@@ -45,6 +45,12 @@ export function describeNotification(type: string, actor: string | null, count: 
 			return 'A new release is ready for a devlog';
 		case 'builder_status':
 			return 'Your Builder check has a result';
+		case 'dm':
+			return `New message from ${who}`;
+		case 'dm_request':
+			return `${who} wants to message you`;
+		case 'trusted':
+			return 'A Trusted colleague update';
 		default:
 			return 'New activity';
 	}

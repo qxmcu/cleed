@@ -7,7 +7,8 @@
 	let { data }: { data: PageData } = $props();
 	const date = (time: number) =>
 		new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(time);
-	const clean = (value: string) => value.replaceAll('_', ' ');
+	const clean = (value: string) =>
+		value === 'dm_access' ? 'opened reported messages' : value.replaceAll('_', ' ');
 	const nextPage = $derived.by(() => {
 		const params = new SvelteURLSearchParams(page.url.search);
 		if (data.cursor) params.set('cursor', data.cursor);

@@ -9,7 +9,8 @@
 	import TextField from './TextField.svelte';
 	import Button from './Button.svelte';
 
-	export type ReportTarget = 'post' | 'comment' | 'user' | 'community' | 'feedback' | 'career';
+	export type ReportTarget =
+		'post' | 'comment' | 'user' | 'community' | 'feedback' | 'career' | 'message' | 'conversation';
 	type Props = {
 		open?: boolean;
 		target: ReportTarget;
@@ -31,7 +32,9 @@
 		user: 'Report member',
 		community: 'Report community',
 		feedback: 'Report feedback',
-		career: 'Report career entry'
+		career: 'Report career entry',
+		message: 'Report message',
+		conversation: 'Report conversation'
 	};
 
 	async function send() {

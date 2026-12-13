@@ -5,6 +5,7 @@ import { jsonBody } from './app.ts';
 import { errors } from '../errors.ts';
 import { requireWriter } from '../permissions.ts';
 import { notify } from '../notify/notify.ts';
+import { onBlock } from '../dm/service.ts';
 
 const TYPES = ['user', 'hub', 'community'] as const;
 
@@ -113,6 +114,8 @@ export function socialRoutes() {
 						other,
 						me.id
 					);
+					// Blocking stops direct messages both ways and closes any open chat sockets.
+					c.executionCtx.waitUntil(onBlock(c.env, db, me.id, other));
 				}
 			} else if (kind) {
 				await db.run(

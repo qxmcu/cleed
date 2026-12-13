@@ -23,7 +23,11 @@ export const EVENTS = {
 	export_ready: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	collab_invite: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	release_draft: { bell: true, push: false, chat: false, tab: 'all', group: false },
-	builder_status: { bell: true, push: false, chat: false, tab: 'all', group: false }
+	builder_status: { bell: true, push: false, chat: false, tab: 'all', group: false },
+	// Direct messages: the chat icon's badge is the in-site signal, so no bell rows.
+	dm: { bell: false, push: true, chat: true, tab: 'all', group: true },
+	dm_request: { bell: false, push: true, chat: false, tab: 'all', group: false },
+	trusted: { bell: true, push: true, chat: false, tab: 'all', group: false }
 } as const satisfies Record<
 	string,
 	{ bell: boolean; push: boolean; chat: boolean; tab: string; group: boolean }
@@ -73,6 +77,9 @@ export const SETTINGS_EVENTS: {
 		channels: ['bell', 'push', 'telegram', 'discord'],
 		moderatorsOnly: true
 	},
+	{ type: 'dm', label: 'New messages', channels: ['push', 'telegram'] },
+	{ type: 'dm_request', label: 'Message requests', channels: ['push', 'telegram'] },
+	{ type: 'trusted', label: 'Trusted colleague updates', channels: ['bell', 'push'] },
 	{
 		type: 'digest',
 		label: 'Weekly "Best of Cleed"',

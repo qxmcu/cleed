@@ -18,6 +18,7 @@
 		TriangleAlert
 	} from '@lucide/svelte';
 	import Button from '../Button.svelte';
+	import DmReportPanel from './DmReportPanel.svelte';
 	import Dialog from '../Dialog.svelte';
 	import RelativeTime from '../RelativeTime.svelte';
 	import CountdownChip from '../CountdownChip.svelte';
@@ -296,7 +297,9 @@
 <svelte:window onkeydown={onkey} />
 
 <article class="panel" aria-label="Decision">
-	{#if item.kind === 'legal'}
+	{#if item.kind === 'dm'}
+		<DmReportPanel {item} />
+	{:else if item.kind === 'legal'}
 		<header class="head">
 			<h2>Grievance: {String(item.grievance.type).replaceAll('_', ' ')}</h2>
 			{#if typeof item.grievance.deadline === 'number'}<CountdownChip

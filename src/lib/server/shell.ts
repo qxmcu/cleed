@@ -6,7 +6,7 @@ import type { ShellUser } from '../shared/view-types.ts';
 const COLORS = ['terracotta', 'ochre', 'olive', 'dusty-blue', 'clay'] as const;
 
 export async function loadShellUser(env: Env, db: Db, me: SessionUser): Promise<ShellUser> {
-	const [unread, joined, mods] = await Promise.all([
+	const [unread, joined, mods, dm] = await Promise.all([
 		db.first<{ c: number }>(
 			'SELECT count(*) AS c FROM (SELECT 1 FROM notifications WHERE user_id = ? AND read_at IS NULL LIMIT 100)',
 			me.id
@@ -19,6 +19,11 @@ export async function loadShellUser(env: Env, db: Db, me: SessionUser): Promise<
 		db.all<{ slug: string; name: string }>(
 			`SELECT c.slug, c.name FROM community_mods m JOIN communities c ON c.id = m.community_id
 			  WHERE m.user_id = ? LIMIT 10`,
+			me.id
+		),
+		db.first<{ c: number }>(
+			`SELECT count(*) AS c FROM (SELECT 1 FROM dm_members INDEXED BY dm_members_unread
+			  WHERE user_id = ? AND unread > 0 AND folder != 'hidden' LIMIT 100)`,
 			me.id
 		)
 	]);
@@ -39,6 +44,7 @@ export async function loadShellUser(env: Env, db: Db, me: SessionUser): Promise<
 			}
 			return { slug: c.slug, name: c.name, color };
 		}),
-		unread: unread?.c ?? 0
+		unread: unread?.c ?? 0,
+		dmUnread: dm?.c ?? 0
 	};
 }

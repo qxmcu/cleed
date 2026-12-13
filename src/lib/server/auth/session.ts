@@ -48,6 +48,8 @@ export type UserPrefs = {
 	pushPrompted?: boolean;
 	career?: { show?: boolean; hiddenSections?: string[] };
 	profile?: { hiddenBlocks?: string[] };
+	/** Direct messages: read receipts are on unless set to false. */
+	dm?: { readReceipts?: boolean };
 };
 
 type Row = {

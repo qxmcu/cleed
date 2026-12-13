@@ -16,7 +16,9 @@ export type EmailTemplate =
 	| 'ban_or_suspension'
 	| 'terms_changed'
 	| 'rules_reminder'
-	| 'work_email_code';
+	| 'work_email_code'
+	| 'trusted_colleague_request'
+	| 'trusted_colleague_list';
 
 export type EmailEnv = {
 	DB: D1Database;
