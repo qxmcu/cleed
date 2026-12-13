@@ -361,3 +361,125 @@ describe('private communities', () => {
 		expect(await byOwner.data()).toEqual({ visibility: 'private' });
 	});
 });
+
+describe('build discovery', () => {
+	async function insertBuild(author: Fixture, name = 'Robo arm') {
+		const id = await insertPost(env, author, { type: 'build', title: name });
+		await env.DB.prepare(
+			`INSERT INTO builds (post_id, name, one_liner, links) VALUES (?, ?, 'A tiny robot arm', ?)`
+		)
+			.bind(id, name, JSON.stringify({ repo: 'https://github.com/x/robo' }))
+			.run();
+		return id;
+	}
+	const old = () => createUser(env, { createdAt: Date.now() - 30 * 86_400_000 });
+
+	it('lists only the builder’s own builds, with https links and limits', async () => {
+		const maker = await old();
+		const other = await old();
+		const build = await insertBuild(maker);
+		const list = (who: Fixture, body: Record<string, unknown>) =>
+			call('POST', '/discover', { cookie: who.cookie, body: { postId: build, ...body } });
+		expect((await list(other, { tagline: 'mine' })).status).toBe(403);
+		expect((await (await list(maker, { tagline: '' })).data()).error.code).toBe('tagline_required');
+		expect(
+			(await (await list(maker, { tagline: 'Hi', repoUrl: 'http://x.test' })).data()).error.code
+		).toBe('discover_link');
+		expect((await (await list(maker, { tagline: 'x'.repeat(81) })).data()).error.code).toBe(
+			'tagline_too_long'
+		);
+		const ok = await list(maker, {
+			tagline: 'Arms for everyone',
+			description: 'Built in a weekend.',
+			repoUrl: 'https://github.com/x/robo'
+		});
+		expect(ok.status).toBe(201);
+		const page = await (await call('GET', '/discover?period=today', {})).data();
+		expect(page.items[0]).toMatchObject({
+			id: build,
+			rank: 1,
+			name: 'Robo arm',
+			tagline: 'Arms for everyone',
+			repoUrl: 'https://github.com/x/robo',
+			upvotes: 0
+		});
+		// Editing keeps the listing (no new daily slot used).
+		expect((await list(maker, { tagline: 'Arms, now cheaper' })).status).toBe(201);
+		expect(await count(env, 'discover_listings', 'post_id = ?', build)).toBe(1);
+	});
+
+	it('caps new listings at 3 a day', async () => {
+		const maker = await old();
+		for (let i = 0; i < 3; i++) {
+			const b = await insertBuild(maker, 'B' + i);
+			expect(
+				(
+					await call('POST', '/discover', {
+						cookie: maker.cookie,
+						body: { postId: b, tagline: 't' }
+					})
+				).status
+			).toBe(201);
+		}
+		const fourth = await insertBuild(maker, 'B4');
+		const res = await call('POST', '/discover', {
+			cookie: maker.cookie,
+			body: { postId: fourth, tagline: 't' }
+		});
+		expect((await res.data()).error.code).toBe('discover_daily');
+	});
+
+	it('upvotes: one per member, not own, not brand-new accounts; ranks by upvotes', async () => {
+		const a = await old();
+		const b = await old();
+		const voter = await old();
+		const fresh = await createUser(env, { createdAt: Date.now() });
+		const first = await insertBuild(a, 'First');
+		const second = await insertBuild(b, 'Second');
+		for (const [who, id] of [
+			[a, first],
+			[b, second]
+		] as const)
+			await call('POST', '/discover', { cookie: who.cookie, body: { postId: id, tagline: 't' } });
+		const vote = (who: Fixture, id: string, on = true) =>
+			call('PUT', `/discover/${id}/upvote`, { cookie: who.cookie, body: { on } });
+		expect((await (await vote(a, first)).data()).error.code).toBe('discover_own');
+		expect((await (await vote(fresh, second)).data()).error.code).toBe('discover_new');
+		expect(await (await vote(voter, second)).data()).toEqual({ upvoted: true, upvotes: 1 });
+		expect(await (await vote(voter, second)).data()).toEqual({ upvoted: true, upvotes: 1 });
+		await vote(a, second);
+		const all = await (await call('GET', '/discover?period=all', { cookie: voter.cookie })).data();
+		const ids = all.items.map((i: { id: string }) => i.id);
+		expect(ids.indexOf(second)).toBeLessThan(ids.indexOf(first));
+		expect(all.items.find((i: { id: string }) => i.id === second)).toMatchObject({
+			upvotes: 2,
+			upvoted: true
+		});
+		expect(await (await vote(voter, second, false)).data()).toEqual({
+			upvoted: false,
+			upvotes: 1
+		});
+	});
+
+	it('private-community builds can’t be listed; the builder can unlist', async () => {
+		const maker = await old();
+		const build = await insertBuild(maker);
+		const cid = ulid();
+		await env.DB.prepare(
+			`INSERT INTO communities (id, slug, name, owner_id, visibility) VALUES (?, ?, 'Hidden', ?, 'private')`
+		)
+			.bind(cid, 'hid' + cid.slice(-6).toLowerCase(), maker.id)
+			.run();
+		await env.DB.prepare('UPDATE posts SET community_id = ? WHERE id = ?').bind(cid, build).run();
+		const res = await call('POST', '/discover', {
+			cookie: maker.cookie,
+			body: { postId: build, tagline: 't' }
+		});
+		expect((await res.data()).error.code).toBe('discover_private');
+
+		const open = await insertBuild(maker, 'Open');
+		await call('POST', '/discover', { cookie: maker.cookie, body: { postId: open, tagline: 't' } });
+		expect((await call('DELETE', `/discover/${open}`, { cookie: maker.cookie })).status).toBe(200);
+		expect(await count(env, 'discover_listings', 'post_id = ?', open)).toBe(0);
+	});
+});

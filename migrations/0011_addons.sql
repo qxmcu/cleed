@@ -89,3 +89,30 @@ CREATE TABLE gif_library (
 CREATE INDEX gif_library_live ON gif_library (removed, seq);
 
 ALTER TABLE comments ADD COLUMN media TEXT CHECK (media IS NULL OR json_valid(media));
+
+-- Build discovery (item 10): a launch directory of builds already posted on Cleed.
+-- One listing per build, by its author. Upvotes are one per member; leaderboards rank
+-- listings made in a period (today, this week, this month, all time) by upvotes.
+CREATE TABLE discover_listings (
+	post_id TEXT PRIMARY KEY REFERENCES builds (post_id) ON DELETE CASCADE,
+	author_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+	tagline TEXT NOT NULL CHECK (length(tagline) BETWEEN 1 AND 80),
+	description TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 500),
+	logo_key TEXT REFERENCES media (sha256),
+	repo_url TEXT CHECK (repo_url IS NULL OR length(repo_url) <= 500),
+	live_url TEXT CHECK (live_url IS NULL OR length(live_url) <= 500),
+	upvotes INTEGER NOT NULL DEFAULT 0,
+	removed INTEGER NOT NULL DEFAULT 0 CHECK (removed IN (0, 1)),
+	listed_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX discover_listed ON discover_listings (removed, listed_at);
+CREATE INDEX discover_top ON discover_listings (removed, upvotes, listed_at);
+CREATE INDEX discover_author ON discover_listings (author_id, listed_at);
+
+CREATE TABLE discover_votes (
+	post_id TEXT NOT NULL REFERENCES discover_listings (post_id) ON DELETE CASCADE,
+	user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+	created_at INTEGER NOT NULL,
+	PRIMARY KEY (post_id, user_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX discover_votes_user ON discover_votes (user_id, created_at);

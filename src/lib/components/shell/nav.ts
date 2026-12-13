@@ -1,5 +1,5 @@
 // Shell navigation (spec: Layout and navigation).
-import { House, Newspaper, Users, Rocket, Bookmark } from '@lucide/svelte';
+import { House, Newspaper, Users, Rocket, Bookmark, Trophy } from '@lucide/svelte';
 
 export const MAIN_NAV = [
 	{
@@ -20,6 +20,12 @@ export const MAIN_NAV = [
 		label: 'Ship Friday',
 		icon: Rocket,
 		match: (p: string) => p.startsWith('/ship-friday')
+	},
+	{
+		href: '/discover',
+		label: 'Discover builds',
+		icon: Trophy,
+		match: (p: string) => p.startsWith('/discover')
 	},
 	{
 		href: '/bookmarks',
