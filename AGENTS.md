@@ -5,5 +5,5 @@ Read and follow CLAUDE.md. It is the single source of truth for this repo (stack
 Extra rules for Codex:
 
 - Small, focused fixes only. One PR per fix. Never push to main or merge your own PR.
-- Don't change the database schema (migrations), auth, consent or permissions code without asking first.
+- Don't change migrations, auth or consent code without asking first. Permissions and moderation code may be changed when the task is Phase 4.
 - Run `pnpm check`, `pnpm lint` and `pnpm test` before opening a PR.
