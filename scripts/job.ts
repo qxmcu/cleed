@@ -1,10 +1,13 @@
 // Calls one scheduled-job endpoint on the Worker, signed with JOBS_HMAC_KEY.
-// Usage: JOBS_HMAC_KEY=… node scripts/job.ts notify-flush|daily-reset|ban-sync [origin]
+// Usage: JOBS_HMAC_KEY=… node scripts/job.ts notify-flush|daily-reset|ban-sync|ship-friday [origin]
+// SHIP_FRIDAY_WEEK=2026-W50 re-scores a given week instead of last week.
 import { createHmac } from 'node:crypto';
 
 const name = process.argv[2] ?? '';
-if (!['notify-flush', 'daily-reset', 'ban-sync'].includes(name)) {
-	console.error('usage: node scripts/job.ts notify-flush|daily-reset|ban-sync [origin]');
+if (!['notify-flush', 'daily-reset', 'ban-sync', 'ship-friday'].includes(name)) {
+	console.error(
+		'usage: node scripts/job.ts notify-flush|daily-reset|ban-sync|ship-friday [origin]'
+	);
 	process.exit(2);
 }
 const secret = process.env.JOBS_HMAC_KEY;
@@ -14,7 +17,8 @@ if (!secret) {
 }
 const origin = process.argv[3] ?? 'https://cleed.qxmcu.workers.dev';
 const path = `/api/jobs/${name}`;
-const body = '';
+const week = process.env.SHIP_FRIDAY_WEEK;
+const body = name === 'ship-friday' && week ? JSON.stringify({ week }) : '';
 const ts = String(Date.now());
 const sig = createHmac('sha256', secret).update(`${ts}.POST.${path}.${body}`).digest('hex');
 const res = await fetch(origin + path, {

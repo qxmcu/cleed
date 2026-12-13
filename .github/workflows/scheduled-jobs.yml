@@ -1,4 +1,4 @@
-# Cleed's 3 scheduled jobs (build-spec › Notifications › Web Push step 5). Each calls an
+# Cleed's scheduled jobs (build-spec › Notifications › Web Push step 5, Key user flow 7). Each calls an
 # HMAC-signed Worker endpoint; JOBS_HMAC_KEY must hold the same value as the Worker secret.
 name: Scheduled jobs
 
@@ -7,13 +7,18 @@ on:
     - cron: '*/10 * * * *' # notification outbox
     - cron: '17 * * * *' # ban-list sync
     - cron: '35 18 * * *' # daily counter reset (00:05 IST)
+    - cron: '30 4 * * 1' # Ship Friday scoring (Monday 10:00 IST)
   workflow_dispatch:
     inputs:
       job:
         description: Job to run
         required: true
         type: choice
-        options: [notify-flush, ban-sync, daily-reset]
+        options: [notify-flush, ban-sync, daily-reset, ship-friday]
+      week:
+        description: Ship Friday week to re-score (e.g. 2026-W50); empty = last week
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -41,10 +46,12 @@ jobs:
             '*/10 * * * *') job=notify-flush ;;
             '17 * * * *') job=ban-sync ;;
             '35 18 * * *') job=daily-reset ;;
+            '30 4 * * 1') job=ship-friday ;;
             *) job="$INPUT" ;;
           esac
           echo "job=$job" >> "$GITHUB_OUTPUT"
       - name: Call the Worker
         env:
           JOBS_HMAC_KEY: ${{ secrets.JOBS_HMAC_KEY }}
+          SHIP_FRIDAY_WEEK: ${{ inputs.week }}
         run: node scripts/job.ts "${{ steps.pick.outputs.job }}"

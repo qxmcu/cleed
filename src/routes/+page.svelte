@@ -17,7 +17,7 @@
 </svelte:head>
 
 {#if data.view === 'landing'}
-	<Landing latest={data.latest} latestError={data.latestError} />
+	<Landing latest={data.latest} latestError={data.latestError} shipFriday={data.shipFriday} />
 {:else}
 	<HomeFeed {...data} me={{ name: data.user?.name ?? '', avatarUrl: data.user?.avatarUrl }} />
 {/if}

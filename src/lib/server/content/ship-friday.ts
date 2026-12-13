@@ -6,6 +6,7 @@
 import type { Db } from '../db.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { ulid } from '../../shared/ulid.ts';
+import type { BuildCardData, BuildStatus } from '../../shared/view-types.ts';
 import { bayesRating } from '../../shared/build-score.ts';
 import {
 	SHIP_FRIDAY_HELPFUL,
@@ -176,15 +177,8 @@ export async function scoreWeek(env: Env, week: string, now = Date.now()) {
 
 export type ShipFridayResult = {
 	rank: number | null;
-	score: number | null;
-	id: string;
-	url: string;
-	name: string;
-	oneLiner: string;
-	status: string;
-	coverKey: string | null;
-	author: { handle: string; name: string };
-	upvotes: number;
+	finalScore: number | null;
+	build: BuildCardData;
 };
 
 export async function loadWeek(db: Db, me: SessionUser | null, week: string, limit = 50) {
@@ -195,17 +189,18 @@ export async function loadWeek(db: Db, me: SessionUser | null, week: string, lim
 		slug: string;
 		name: string;
 		one_liner: string;
-		build_status: string;
-		cover_key: string | null;
+		build_status: BuildStatus;
+		stack: string;
+		feedback_count: number;
 		score: number;
 		handle: string;
 		display_name: string;
 	}>(
-		`SELECT s.rank, s.final_score, s.build_id, p.slug, b.name, b.one_liner, b.build_status, b.cover_key, p.score,
-		        u.handle, u.display_name
+		`SELECT s.rank, s.final_score, s.build_id, p.slug, b.name, b.one_liner, b.build_status, b.stack,
+		        b.feedback_count, p.score, u.handle, u.display_name
 		   FROM ship_friday s INDEXED BY ship_friday_week_rank
 		   JOIN posts p ON p.id = s.build_id JOIN builds b ON b.post_id = s.build_id JOIN users u ON u.id = s.user_id
-		  WHERE s.week = ? AND p.status = 'live'
+		  WHERE s.week = ? AND p.status = 'live' AND u.status != 'banned'
 		  ORDER BY s.rank IS NULL, s.rank, s.created_at LIMIT ?`,
 		week,
 		limit
@@ -214,16 +209,29 @@ export async function loadWeek(db: Db, me: SessionUser | null, week: string, lim
 	const m = (s: string) => (mask ? maskText(s) : s);
 	return rows.map((r): ShipFridayResult => ({
 		rank: r.rank,
-		score: r.final_score,
-		id: r.build_id,
-		url: `/b/${r.build_id}/${r.slug}`,
-		name: m(r.name),
-		oneLiner: m(r.one_liner),
-		status: r.build_status,
-		coverKey: r.cover_key,
-		author: { handle: r.handle, name: r.display_name },
-		upvotes: Math.round(r.score)
+		finalScore: r.final_score,
+		build: {
+			id: r.build_id,
+			url: `/b/${r.build_id}/${r.slug}`,
+			name: m(r.name),
+			oneLiner: m(r.one_liner),
+			status: r.build_status,
+			cover: null,
+			builder: { handle: r.handle, name: r.display_name },
+			stack: parseStack(r.stack),
+			score: Math.round(r.score),
+			feedbackCount: r.feedback_count
+		}
 	}));
+}
+
+function parseStack(raw: string): string[] {
+	try {
+		const v: unknown = JSON.parse(raw);
+		return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+	} catch {
+		return [];
+	}
 }
 
 /** The most recent week that has results, for the landing page and the results index. */
@@ -232,4 +240,28 @@ export async function latestScoredWeek(db: Db): Promise<string | null> {
 		'SELECT week FROM ship_friday INDEXED BY ship_friday_week_rank WHERE rank = 1 ORDER BY week DESC LIMIT 1'
 	);
 	return row?.week ?? null;
+}
+
+/** Past weeks with results, newest first. */
+export async function pastWeeks(db: Db, limit = 12): Promise<string[]> {
+	const rows = await db.all<{ week: string }>(
+		'SELECT week FROM ship_friday INDEXED BY ship_friday_week_rank WHERE rank = 1 ORDER BY week DESC LIMIT ?',
+		limit
+	);
+	return rows.map((r) => r.week);
+}
+
+/** "2026-W50" → "8–14 Dec 2026" (Monday to Sunday, IST). */
+export function weekLabel(week: string): string {
+	const b = weekBounds(week);
+	if (!b) return week;
+	const IST = IST_MS;
+	const f = (t: number, year: boolean) =>
+		new Date(t + IST).toLocaleDateString('en-IN', {
+			day: 'numeric',
+			month: 'short',
+			...(year ? { year: 'numeric' } : {}),
+			timeZone: 'UTC'
+		});
+	return `${f(b.start, false)} – ${f(b.end - DAY_MS, true)}`;
 }
