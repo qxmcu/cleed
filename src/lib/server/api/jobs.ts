@@ -1,6 +1,7 @@
 // /api/jobs/*: scheduled jobs (notification outbox, daily counter reset, ban-list sync and the
 // weekly Ship Friday scoring).
 // Only GitHub Actions calls these, signed with JOBS_HMAC_KEY.
+import { pruneDms } from '../dm/retention.ts';
 import { clearBacklog } from '../moderation/review.ts';
 import { dailyCount } from '../moderation/metrics.ts';
 import { expireTrackA } from '../moderation/cases.ts';
@@ -95,16 +96,18 @@ export function jobRoutes() {
 		]);
 		// Teen sign-ups whose parent link ran out, accounts past their 14-day grace, and the
 		// 3-monthly rules reminder by email for members who haven't visited (Takedown deadlines).
-		const [teens, wiped, reminded] = [
+		const [teens, wiped, reminded, dms] = [
 			await expireRequests(c.env, now),
 			await wipeDueAccounts(c.env, now),
-			await remindInactive(c.env, now)
+			await remindInactive(c.env, now),
+			await pruneDms(c.env, now)
 		];
 		return c.json({
 			deleted: res.map((x) => x.meta.changes ?? 0),
 			...teens,
 			...wiped,
-			...reminded
+			...reminded,
+			...dms
 		});
 	});
 

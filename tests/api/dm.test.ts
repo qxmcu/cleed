@@ -582,3 +582,22 @@ describe('reports and moderator access', () => {
 		).toBe(404);
 	});
 });
+
+describe('retention', () => {
+	it('deletes messages 30 days after both people delete them', async () => {
+		const { pruneDms } = await import('#lib/server/dm/retention.ts');
+		const a = await member();
+		const b = await member();
+		const { id } = await (await start(a, b, 'keep me for now')).data();
+		await call('POST', `/dm/${id}/accept`, { cookie: b.cookie });
+		await send(b, id, 'reply');
+		await call('POST', `/dm/${id}/clear`, { cookie: a.cookie });
+		await pruneDms(env, Date.now() + 31 * 86_400_000);
+		expect(await count(env, 'dm_messages', 'conversation_id = ?', id)).toBe(2);
+		await call('POST', `/dm/${id}/clear`, { cookie: b.cookie });
+		await pruneDms(env, Date.now() + 10 * 86_400_000);
+		expect(await count(env, 'dm_messages', 'conversation_id = ?', id)).toBe(2);
+		await pruneDms(env, Date.now() + 31 * 86_400_000);
+		expect(await count(env, 'dm_messages', 'conversation_id = ?', id)).toBe(0);
+	});
+});

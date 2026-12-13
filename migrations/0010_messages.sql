@@ -147,3 +147,6 @@ CREATE TABLE trusted_parent_links (
 	created_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX trusted_parent_links_teen ON trusted_parent_links (teen_id, created_at);
+
+-- Retention: the daily job finds conversations both people deleted 30+ days ago.
+CREATE INDEX dm_members_cleared ON dm_members (cleared_at) WHERE cleared_at IS NOT NULL;
