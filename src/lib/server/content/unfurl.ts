@@ -111,14 +111,18 @@ const decodeEntities = (s: string) =>
 			m
 	);
 
-function meta(html: string, prop: string): string | null {
+export function meta(html: string, prop: string): string | null {
 	const re = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*>`, 'i');
 	const tag = re.exec(html)?.[0];
 	const content = tag && /content=["']([^"']{0,400})["']/i.exec(tag)?.[1];
 	return content ? decodeEntities(content).trim().slice(0, 200) || null : null;
 }
 
-export async function unfurl(env: Env, raw: string): Promise<LinkMeta | null> {
+/** Fetches an HTML page under the unfurl rules; null on any refusal or failure. */
+export async function safeFetchHtml(
+	env: Env,
+	raw: string
+): Promise<{ url: URL; html: string } | null> {
 	const deadline = Date.now() + 3000;
 	let url = urlAllowed(raw);
 	for (let hop = 0; url && hop <= MAX_REDIRECTS; hop++) {
@@ -137,19 +141,25 @@ export async function unfurl(env: Env, raw: string): Promise<LinkMeta | null> {
 				continue;
 			}
 			if (!res.ok || !(res.headers.get('content-type') ?? '').includes('text/html')) return null;
-			const html = await readCapped(res);
-			const title =
-				meta(html, 'og:title') ??
-				(/<title[^>]*>([^<]{1,200})<\/title>/i.exec(html)?.[1]?.trim() || null);
-			return {
-				url: url.toString(),
-				title: title ? decodeEntities(title) : null,
-				description: meta(html, 'og:description') ?? meta(html, 'description'),
-				site: meta(html, 'og:site_name') ?? url.hostname
-			};
+			return { url, html: await readCapped(res) };
 		} catch {
 			return null;
 		}
 	}
 	return null;
+}
+
+export async function unfurl(env: Env, raw: string): Promise<LinkMeta | null> {
+	const page = await safeFetchHtml(env, raw);
+	if (!page) return null;
+	const { url, html } = page;
+	const title =
+		meta(html, 'og:title') ??
+		(/<title[^>]*>([^<]{1,200})<\/title>/i.exec(html)?.[1]?.trim() || null);
+	return {
+		url: url.toString(),
+		title: title ? decodeEntities(title) : null,
+		description: meta(html, 'og:description') ?? meta(html, 'description'),
+		site: meta(html, 'og:site_name') ?? url.hostname
+	};
 }

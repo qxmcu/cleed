@@ -2,8 +2,8 @@
 // into a user, identity, consents and session in one batch; steps 2–5 save as they go so a
 // member resumes at the same step.
 import { ApiError, errors } from './errors.ts';
-import { clearCookie, parseCookies, setCookie } from './http.ts';
-import { keyedHash, seal, unseal } from './keys.ts';
+import { clearCookie } from './http.ts';
+import { keyedHash } from './keys.ts';
 import { encrypt } from './crypto.ts';
 import { ulid } from '../shared/ulid.ts';
 import { handleProblem } from '../shared/handle.ts';
@@ -15,10 +15,8 @@ import { consentStatement, CONSENT_VERSIONS } from './consent.ts';
 import { importable, listRepos, passesBuilderCheck, type Repo } from './builder.ts';
 import type { Db } from './db.ts';
 
-/** Holds the GitHub/GitLab token for the repo import at step 3 (same 30-minute life as the pending cookie). */
-export const IMPORT_COOKIE = '__Host-cleed_import';
-const IMPORT_TTL_MS = 30 * 60_000;
-type ImportGrant = { p: Provider; t: string; u: string; uid: string };
+import { IMPORT_COOKIE, importGrantCookie, readImportGrant } from './repo-grant.ts';
+export { IMPORT_COOKIE };
 
 export const LAST_STEP = 5;
 export const MAX_IMPORTS = 10;
@@ -175,18 +173,13 @@ export async function submitStep1(
 
 	const cookies = [...clearPending, ...session.cookies];
 	if (pending.token && importable(repos).length) {
-		const grant: ImportGrant = {
-			p: pending.provider,
-			t: pending.token,
-			u: pending.providerUserId,
-			uid: userId
-		};
 		cookies.push(
-			setCookie(
-				IMPORT_COOKIE,
-				await seal(env.DATA_KEY, IMPORT_COOKIE, grant, IMPORT_TTL_MS),
-				IMPORT_TTL_MS / 1000
-			)
+			await importGrantCookie(env, {
+				p: pending.provider,
+				t: pending.token,
+				u: pending.providerUserId,
+				uid: userId
+			})
 		);
 	}
 	return { ok: true, userId, cookies };
@@ -198,12 +191,8 @@ export async function importableRepos(
 	request: Request,
 	me: SessionUser
 ): Promise<{ provider: Provider; repos: Repo[] } | null> {
-	const grant = await unseal<ImportGrant>(
-		env.DATA_KEY,
-		IMPORT_COOKIE,
-		parseCookies(request.headers.get('cookie'))[IMPORT_COOKIE]
-	);
-	if (!grant || grant.uid !== me.id) return null;
+	const grant = await readImportGrant(env, request, me.id);
+	if (!grant) return null;
 	const repos = await listRepos(env, grant.p, grant.t, grant.u).catch(() => null);
 	if (!repos) return null;
 	return { provider: grant.p, repos: importable(repos).slice(0, 50) };

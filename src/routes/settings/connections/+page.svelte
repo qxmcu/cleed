@@ -1,7 +1,7 @@
 <!--
   Settings › Connections: Telegram (Connect opens the bot with a one-time code; Disconnect)
   and a Discord webhook URL (paste, test message, remove). Each shows the Legal checkpoint 10
-  notice before connecting.
+  notice before connecting. Repo sync: check GitHub/GitLab again and import new repos as builds.
 -->
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
@@ -10,6 +10,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { toast } from '#lib/components/toast.svelte.ts';
 	import { api } from '#lib/client/api.ts';
+	import RepoPicker from '#lib/components/builder/RepoPicker.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -19,6 +20,12 @@
 	let dcUrl = $state('');
 	let dcBusy = $state(false);
 	let dcError = $state<string | undefined>();
+	const REPO_ERRORS: Record<string, string> = {
+		taken: 'That account is already a separate Cleed account.',
+		provider: 'We couldn’t reach your repos just now. Try again in a minute.',
+		cancelled: 'Repo check cancelled.',
+		unverified: 'That account has no verified email.'
+	};
 
 	async function telegram(action: 'connect' | 'disconnect') {
 		tgBusy = true;
@@ -123,6 +130,34 @@
 			{/if}
 		</article>
 	{/if}
+	<article class="card" aria-labelledby="repos">
+		<h3 id="repos">GitHub and GitLab repos</h3>
+		{#if data.repoError}
+			<p class="error" role="alert">{REPO_ERRORS[data.repoError] ?? 'Something went wrong.'}</p>
+		{/if}
+		{#if data.repos}
+			<RepoPicker
+				provider={data.repos.provider}
+				repos={data.repos.repos}
+				isBuilder={data.repos.isBuilder}
+				needsAck={data.repos.needsAck}
+				ondone={() => invalidateAll()}
+			/>
+		{:else}
+			<p class="notice">
+				Sign in with GitHub or GitLab again to see your public repos and import new ones as builds.
+				Cleed reads the list once and doesn’t keep your access token.
+			</p>
+			<div class="row">
+				<Button href="/auth/github/start?repos=sync" data-sveltekit-reload>
+					Check GitHub repos
+				</Button>
+				<Button href="/auth/gitlab/start?repos=sync" data-sveltekit-reload>
+					Check GitLab repos
+				</Button>
+			</div>
+		{/if}
+	</article>
 </section>
 
 <style>
@@ -140,6 +175,17 @@
 	h3 {
 		font-size: var(--text-small-heading);
 		margin: 0;
+	}
+
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.error {
+		margin: 0;
+		color: var(--terracotta-text);
 	}
 
 	p {

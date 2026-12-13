@@ -97,7 +97,7 @@
 	<EmptyState
 		illustration="import"
 		title="Add your first build"
-		text="Once setup is done, add a build from the editor, or verify as a Builder in Settings › Sign-in methods to post builds straight away."
+		text="Once setup is done, add a build from the editor, or verify as a Builder at /verify-builder to post builds straight away."
 	/>
 	<Skip step={3} />
 {/if}

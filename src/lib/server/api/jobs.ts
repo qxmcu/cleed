@@ -7,6 +7,7 @@ import { errors } from '../errors.ts';
 import { SIG_HEADER, TS_HEADER, verifyJob } from '../jobs.ts';
 import { flushOutbox } from '../notify/flush.ts';
 import { istWeek, scoreWeek, weekBounds } from '../content/ship-friday.ts';
+import { pendingChecks, recordResults } from '../content/builder-checks.ts';
 
 export function jobRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -41,6 +42,27 @@ export function jobRoutes() {
 			week = picked;
 		}
 		return c.json(await scoreWeek(c.env, week, now));
+	});
+
+	// Builder bio checks (Behance, Dribbble, itch.io): Actions asks for the open checks, fetches
+	// each profile page and posts back what it found.
+	r.post('/jobs/builder-checks', async (c) => c.json({ checks: await pendingChecks(c.env) }));
+	r.post('/jobs/builder-checks/results', async (c) => {
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(await c.req.text());
+		} catch {
+			parsed = null;
+		}
+		const list = (parsed as { results?: unknown } | null)?.results;
+		if (!Array.isArray(list)) throw errors.badRequest('results must be a list', 'results');
+		const results = list.flatMap((x) => {
+			const o = x as { id?: unknown; found?: unknown; reachable?: unknown };
+			return typeof o.id === 'string'
+				? [{ id: o.id, found: o.found === true, reachable: o.reachable === true }]
+				: [];
+		});
+		return c.json(await recordResults(c.env, results));
 	});
 
 	r.post('/jobs/notify-flush', async (c) => c.json(await flushOutbox(c.env)));

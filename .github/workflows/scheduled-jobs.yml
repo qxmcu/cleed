@@ -8,13 +8,14 @@ on:
     - cron: '17 * * * *' # ban-list sync
     - cron: '35 18 * * *' # daily counter reset (00:05 IST)
     - cron: '30 4 * * 1' # Ship Friday scoring (Monday 10:00 IST)
+    - cron: '5,20,35,50 * * * *' # Builder bio checks
   workflow_dispatch:
     inputs:
       job:
         description: Job to run
         required: true
         type: choice
-        options: [notify-flush, ban-sync, daily-reset, ship-friday]
+        options: [notify-flush, ban-sync, daily-reset, ship-friday, builder-checks]
       week:
         description: Ship Friday week to re-score (e.g. 2026-W50); empty = last week
         required: false
@@ -47,6 +48,7 @@ jobs:
             '17 * * * *') job=ban-sync ;;
             '35 18 * * *') job=daily-reset ;;
             '30 4 * * 1') job=ship-friday ;;
+            '5,20,35,50 * * * *') job=builder-checks ;;
             *) job="$INPUT" ;;
           esac
           echo "job=$job" >> "$GITHUB_OUTPUT"
@@ -54,4 +56,9 @@ jobs:
         env:
           JOBS_HMAC_KEY: ${{ secrets.JOBS_HMAC_KEY }}
           SHIP_FRIDAY_WEEK: ${{ inputs.week }}
-        run: node scripts/job.ts "${{ steps.pick.outputs.job }}"
+        run: |
+          if [ "${{ steps.pick.outputs.job }}" = builder-checks ]; then
+            node scripts/builder-checks.ts
+          else
+            node scripts/job.ts "${{ steps.pick.outputs.job }}"
+          fi

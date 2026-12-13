@@ -18,6 +18,8 @@ import { enforceRateLimit } from '../ratelimit.ts';
 import { sendNewDeviceEmail, sendProviderEmail } from '../security-email.ts';
 import { notify } from '../notify/notify.ts';
 import { ulid } from '../../shared/ulid.ts';
+import { listRepos, passesBuilderCheck } from '../builder.ts';
+import { importGrantCookie } from '../repo-grant.ts';
 import {
 	authorizeUrl,
 	exchangeCode,
@@ -40,8 +42,8 @@ type OAuthState = {
 	s: string; // state
 	v: string; // PKCE verifier
 	n: string; // next
-	m: 'signin' | 'link';
-	u?: string; // user id when linking
+	m: 'signin' | 'link' | 'repos';
+	u?: string; // user id when linking or checking repos
 };
 
 /** The verified identity waiting for onboarding step 1, plus the token for the repo import. */
@@ -53,6 +55,7 @@ const signinError = (code: string, extra: Record<string, string> = {}) =>
 	`/signin?${new URLSearchParams({ error: code, ...extra })}`;
 const linkResult = (params: Record<string, string>) =>
 	`/settings/sign-in?${new URLSearchParams(params)}`;
+const REPOS_RETURN = { verify: '/verify-builder', sync: '/settings/connections' } as const;
 
 export async function startOAuth(
 	env: Env,
@@ -68,11 +71,19 @@ export async function startOAuth(
 	}
 	const next = safeNext(url.searchParams.get('next'));
 	const linking = url.searchParams.get('link') === '1';
+	// ?repos=verify (/verify-builder) or ?repos=sync (Settings › Connections): a signed-in
+	// member re-checks their GitHub/GitLab repos and gets a fresh 30-minute import grant.
+	const repos = url.searchParams.get('repos');
+	const reposBack =
+		(provider === 'github' || provider === 'gitlab') && (repos === 'verify' || repos === 'sync')
+			? REPOS_RETURN[repos]
+			: null;
 	let userId: string | undefined;
 
-	if (linking) {
+	if (linking || reposBack) {
+		const back = reposBack ?? '/settings/sign-in';
 		const user = await loadSession(env, new Db(env.DB), sessionTokenFrom(request));
-		if (!user) return redirect(`/signin?next=${encodeURIComponent('/settings/sign-in')}`);
+		if (!user) return redirect(`/signin?next=${encodeURIComponent(back)}`);
 		userId = user.id;
 	}
 
@@ -80,8 +91,8 @@ export async function startOAuth(
 		p: provider,
 		s: randomToken(24),
 		v: randomToken(48),
-		n: linking ? '/settings/sign-in' : next,
-		m: linking ? 'link' : 'signin',
+		n: reposBack ?? (linking ? '/settings/sign-in' : next),
+		m: reposBack ? 'repos' : linking ? 'link' : 'signin',
 		u: userId
 	};
 	const cookie = await seal(env.DATA_KEY, OAUTH_COOKIE, state, OAUTH_TTL_MS);
@@ -118,7 +129,11 @@ export async function oauthCallback(
 	}
 	const fail = (code: string, extra: Record<string, string> = {}) =>
 		redirect(
-			state.m === 'link' ? linkResult({ error: code, ...extra }) : signinError(code, extra),
+			state.m === 'link'
+				? linkResult({ error: code, ...extra })
+				: state.m === 'repos'
+					? `${state.n}?${new URLSearchParams({ error: code, ...extra })}`
+					: signinError(code, extra),
 			clear
 		);
 
@@ -154,6 +169,18 @@ export async function oauthCallback(
 
 	if (state.m === 'link') {
 		return linkIdentity(env, request, state, identity, existing?.user_id ?? null, clear, waitUntil);
+	}
+	if (state.m === 'repos') {
+		return checkRepos(
+			env,
+			request,
+			state,
+			identity,
+			token,
+			existing?.user_id ?? null,
+			clear,
+			waitUntil
+		);
 	}
 
 	if (existing) {
@@ -248,6 +275,18 @@ async function linkIdentity(
 	if (ownerId === current.id) {
 		return redirect(linkResult({ linked: identity.provider }), clear);
 	}
+	await addIdentity(env, current.id, identity, waitUntil);
+	return redirect(linkResult({ linked: identity.provider }), clear);
+}
+
+/** Links a verified identity to an account, with a bell notice and a security email. */
+async function addIdentity(
+	env: Env,
+	userId: string,
+	identity: ProviderIdentity,
+	waitUntil: Waiter
+): Promise<void> {
+	const current = { id: userId };
 	const email = verifiedEmail(identity);
 	const now = Date.now();
 	await env.DB.prepare(
@@ -279,7 +318,51 @@ async function linkIdentity(
 			sendProviderEmail(env, current.id, identity.provider, 'linked')
 		])
 	);
-	return redirect(linkResult({ linked: identity.provider }), clear);
+}
+
+/**
+ * Repo re-check for /verify-builder and Settings › Connections: the identity must be this
+ * member's own (linked here if it belongs to no account yet). Passing the check makes them a
+ * Builder; either way the token goes into a 30-minute import grant for the repo picker.
+ */
+async function checkRepos(
+	env: Env,
+	request: Request,
+	state: OAuthState,
+	identity: ProviderIdentity,
+	token: string,
+	ownerId: string | null,
+	clear: string[],
+	waitUntil: Waiter
+): Promise<Response> {
+	const current = await loadSession(env, new Db(env.DB), sessionTokenFrom(request));
+	if (!current || current.id !== state.u) return redirect(signinError('state'), clear);
+	const back = (params: Record<string, string>, cookies: string[] = []) =>
+		redirect(`${state.n}?${new URLSearchParams(params)}`, [...clear, ...cookies]);
+	if (ownerId && ownerId !== current.id)
+		return back({ error: 'taken', provider: identity.provider });
+	if (!ownerId) await addIdentity(env, current.id, identity, waitUntil);
+	const repos = await listRepos(env, identity.provider, token, identity.providerUserId).catch(
+		() => null
+	);
+	if (!repos) return back({ error: 'provider', provider: identity.provider });
+	const passed = passesBuilderCheck(repos);
+	if (passed && !current.isBuilder) {
+		await env.DB.prepare(
+			'UPDATE users SET is_builder = 1, builder_method = ?, updated_at = ? WHERE id = ? AND is_builder = 0'
+		)
+			.bind(identity.provider, Date.now(), current.id)
+			.run();
+	}
+	const grant = await importGrantCookie(env, {
+		p: identity.provider,
+		t: token,
+		u: identity.providerUserId,
+		uid: current.id
+	});
+	return back({ checked: identity.provider, builder: passed || current.isBuilder ? '1' : '0' }, [
+		grant
+	]);
 }
 
 /** Reads and checks the pending-identity cookie (onboarding step 1). */
