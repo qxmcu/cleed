@@ -21,15 +21,21 @@ export function reportRoutes() {
 			ruleId?: unknown;
 		}>(c.req.raw);
 		const target = typeof body.target === 'string' ? body.target : '';
-		const m = /^(post|comment|user|community):([0-9A-Za-z_-]{1,40})$/.exec(target);
+		const m = /^(post|comment|user|community|feedback|career):([0-9A-Za-z_-]{1,40})$/.exec(target);
 		if (!m) throw errors.badRequest();
 		const reason = REPORT_REASONS.find((x) => x.id === body.reason);
 		if (!reason) throw errors.badRequest('Pick a reason.', 'reason_required');
-		if (reason.id === 'fake_role' && m[1] !== 'user') throw errors.badRequest();
+		if (reason.id === 'fake_role' && m[1] !== 'user' && m[1] !== 'career')
+			throw errors.badRequest();
 		const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
-		const table = { post: 'posts', comment: 'comments', user: 'users', community: 'communities' }[
-			m[1] as 'post'
-		];
+		const table = {
+			post: 'posts',
+			comment: 'comments',
+			user: 'users',
+			community: 'communities',
+			feedback: 'feedback',
+			career: 'career_entries'
+		}[m[1] as 'post'];
 		if (!(await c.get('db').first(`SELECT 1 FROM ${table} WHERE id = ?`, m[2])))
 			throw errors.notFound();
 		const already = await c

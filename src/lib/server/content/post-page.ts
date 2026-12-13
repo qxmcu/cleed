@@ -55,6 +55,15 @@ export type PostPage = {
 			links: Record<string, string>;
 			stack: string[];
 			feedbackCount: number;
+			coverKey: string | null;
+			score: number;
+			feedbackPrivate: boolean;
+			featured: boolean;
+			queued: boolean;
+			collaborators: { id: string; handle: string; name: string }[];
+			invited: boolean;
+			collaborator: boolean;
+			hub: { slug: string; name: string } | null;
 		} | null;
 	};
 	matureMode: 'blurred' | 'hidden' | 'shown';
@@ -87,6 +96,7 @@ type Row = {
 	images: string;
 	slug: string;
 	community_id: string | null;
+	hub_id: string | null;
 	handle: string | null;
 	display_name: string | null;
 	author_status: string | null;
@@ -104,7 +114,7 @@ export async function loadPostPage(
 	const p = await db.first<Row>(
 		`SELECT p.id, p.author_id, p.type, p.title, p.body_html, p.body_html_masked, p.flair, p.status, p.is_locked,
 		        p.is_mature, p.ai_assisted, p.feedback_mode, p.score, p.comment_count, p.created_at, p.edited_at,
-		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id,
+		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id, p.hub_id,
 		        u.handle, u.display_name, u.status AS author_status, u.is_builder
 		   FROM posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.id = ?`,
 		id
@@ -124,8 +134,14 @@ export async function loadPostPage(
 					links: string;
 					stack: string;
 					feedback_count: number;
+					cover_key: string | null;
+					build_score: number;
+					feedback_private: number;
+					featured_order: number | null;
+					queued_at: number | null;
 				}>(
-					'SELECT name, one_liner, build_status, links, stack, feedback_count FROM builds WHERE post_id = ?',
+					`SELECT name, one_liner, build_status, links, stack, feedback_count, cover_key, build_score,
+					        feedback_private, featured_order, queued_at FROM builds WHERE post_id = ?`,
 					p.id
 				)
 			: null,
@@ -161,6 +177,25 @@ export async function loadPostPage(
 	]);
 
 	const gone = p.status === 'deleted' || p.status === 'removed';
+	// Collaborators show on the build only once they confirm; the viewer sees their own invite.
+	const [collabs, hub] =
+		build && !gone
+			? await Promise.all([
+					db.all<{ user_id: string; handle: string; display_name: string; confirmed: number }>(
+						`SELECT c.user_id, u.handle, u.display_name, c.confirmed FROM collaborators c
+						   JOIN users u ON u.id = c.user_id
+						  WHERE c.build_id = ? AND c.left_at IS NULL AND u.status = 'active'
+						  ORDER BY c.created_at`,
+						p.id
+					),
+					p.hub_id
+						? db.first<{ slug: string; name: string }>(
+								'SELECT slug, name FROM hubs WHERE id = ? AND archived = 0',
+								p.hub_id
+							)
+						: null
+				])
+			: [[], null];
 	const suspended = p.author_status === 'banned';
 	let link: PostPage['post']['link'] = null;
 	if (!gone && p.link_url) {
@@ -235,7 +270,18 @@ export async function loadPostPage(
 							status: build.build_status,
 							links: safeJson(build.links),
 							stack: safeJson(build.stack),
-							feedbackCount: build.feedback_count
+							feedbackCount: build.feedback_count,
+							coverKey: build.cover_key,
+							score: build.build_score,
+							feedbackPrivate: build.feedback_private === 1,
+							featured: own && build.featured_order !== null,
+							queued: build.queued_at !== null,
+							collaborators: collabs
+								.filter((c) => c.confirmed === 1)
+								.map((c) => ({ id: c.user_id, handle: c.handle, name: c.display_name })),
+							invited: !!me && collabs.some((c) => c.user_id === me.id && c.confirmed === 0),
+							collaborator: !!me && collabs.some((c) => c.user_id === me.id && c.confirmed === 1),
+							hub: hub ?? null
 						}
 					: null
 		},

@@ -36,6 +36,7 @@ import { renderMarkdown } from '../content/markdown.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { canPostLinks } from '../permissions.ts';
 import { firstPostHumanCheck, readTurnstileToken } from '../turnstile.ts';
+import { buildCountStatement, recomputeBuildScore, refreshProgress } from '../content/builds.ts';
 
 const THEMES = ['dark', 'paper', 'system'] as const;
 
@@ -390,6 +391,8 @@ export function onboardingRoutes() {
 								'UPDATE users SET human_check = ? WHERE id = ? AND human_check IS NULL'
 							).bind(humanCheck, me.id)
 						);
+					if (post.status === 'live' && !holdIt)
+						statements.push(buildCountStatement(env, me.id, 1));
 					if (holdIt)
 						statements.push(
 							env.DB.prepare(
@@ -399,6 +402,8 @@ export function onboardingRoutes() {
 					await env.DB.batch(statements);
 					url = postUrl({ id: post.id, slug: post.slug, type: 'build' });
 					if (post.status === 'live' && !holdIt) {
+						await recomputeBuildScore(env, post.id);
+						c.executionCtx.waitUntil(refreshProgress(env, me.id));
 						c.executionCtx.waitUntil(
 							afterPublish(env, actor, {
 								id: post.id,

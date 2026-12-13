@@ -10,6 +10,7 @@ import { canDownvote, type Actor } from '../permissions.ts';
 import { ulid } from '../../shared/ulid.ts';
 import { ASK_DOWNVOTE_REASONS } from '../../shared/catalog.ts';
 import { notify } from '../notify/notify.ts';
+import { recomputeBuildScore } from './builds.ts';
 
 export const DOWNVOTES_PER_AUTHOR_PER_WEEK = 3;
 export const UPVOTE_KARMA_DAILY_CAP = 50;
@@ -180,6 +181,8 @@ export async function castVote(
 		}
 	}
 	if (statements.length) await env.DB.batch(statements);
+
+	if (scoreDelta !== 0 && t.post_type === 'build') await recomputeBuildScore(env, target.id);
 
 	const after = await env.DB.prepare(
 		`SELECT score FROM ${target.type === 'post' ? 'posts' : 'comments'} WHERE id = ?`
