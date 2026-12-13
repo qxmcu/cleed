@@ -3,6 +3,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { Db } from '#lib/server/db.ts';
 import { importableRepos, LAST_STEP, pendingPrefill, suggestions } from '#lib/server/onboarding.ts';
 import { suggestHandle } from '#lib/shared/handle.ts';
+import { turnstileFor } from '#lib/server/turnstile.ts';
 import { INTEREST_TOPICS } from '#lib/shared/interests.ts';
 import type { PageServerLoad } from './$types';
 
@@ -94,6 +95,7 @@ export const load: PageServerLoad = async ({ params, locals, request }) => {
 		needsAck: !(await db.first(
 			"SELECT 1 FROM consents WHERE user_id = ? AND type = 'content_ack' LIMIT 1",
 			me.id
-		))
+		)),
+		humanCheck: turnstileFor(env, me)
 	};
 };

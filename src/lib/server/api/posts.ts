@@ -4,7 +4,7 @@ import { uploadsEnabled } from './media.ts';
 import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
 import { ApiError, errors } from '../errors.ts';
-import { enforceRateLimit } from '../ratelimit.ts';
+import { enforceRateLimit, enforceWriteLimit } from '../ratelimit.ts';
 import { asActor, masksSwears, requireWriter } from '../permissions.ts';
 import { renderMarkdown } from '../content/markdown.ts';
 import { BODY_MAX } from '../../shared/post-rules.ts';
@@ -30,7 +30,7 @@ export function postRoutes() {
 
 	r.post('/posts', async (c) => {
 		const me = requireWriter(c.get('me'));
-		await enforceRateLimit(c.env.RL_WRITE, `user:${me.id}`);
+		await enforceWriteLimit(c.env, me);
 		const input = parsePostInput(await jsonBody(c.req.raw), uploadsEnabled(c.env));
 		const actor = await asActor(c.env, me);
 		const res = await createPost(c.env, c.req.raw, actor, input, (p) =>

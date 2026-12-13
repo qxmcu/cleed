@@ -29,7 +29,7 @@
 		{:else if data.view === 'follow'}
 			<Step4 people={data.people} communities={data.communities} />
 		{:else if data.view === 'first'}
-			<Step5 builds={data.builds} needsAck={data.needsAck} />
+			<Step5 builds={data.builds} needsAck={data.needsAck} humanCheck={data.humanCheck} />
 		{/if}
 	{/key}
 </div>

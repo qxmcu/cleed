@@ -23,6 +23,7 @@ export async function createUser(
 		prefs?: Record<string, unknown>;
 		session?: boolean;
 		ageBand?: '14-17' | '18+';
+		humanCheck?: 'passed' | 'unverified' | null;
 	} = {}
 ): Promise<Fixture> {
 	n += 1;
@@ -33,8 +34,8 @@ export async function createUser(
 	await env.DB.batch([
 		env.DB.prepare(
 			`INSERT INTO users (id, handle, display_name, status, karma, is_builder, role, created_at, post_count,
-			                    prefs, age_band, birth_ym, onboarding_step, terms_version, privacy_version)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '1990-01', 6, '1.0', '1.0')`
+			                    prefs, age_band, human_check, birth_ym, onboarding_step, terms_version, privacy_version)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '1990-01', 6, '1.0', '1.0')`
 		).bind(
 			id,
 			handle,
@@ -46,7 +47,8 @@ export async function createUser(
 			opts.createdAt ?? now - 30 * 86_400_000,
 			opts.postCount ?? 10,
 			JSON.stringify(opts.prefs ?? {}),
-			opts.ageBand ?? '18+'
+			opts.ageBand ?? '18+',
+			opts.humanCheck === undefined ? 'passed' : opts.humanCheck
 		),
 		env.DB.prepare(
 			`INSERT INTO identities (id, user_id, provider, provider_user_id, email_enc, email_verified, email_hash, linked_at)

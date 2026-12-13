@@ -6,6 +6,8 @@ import { sha256Hex } from '../keys.ts';
 import { ulid } from '../../shared/ulid.ts';
 import { FLAIRS, type Flair } from '../../shared/catalog.ts';
 import { buildPosting, canPostLinks, type Actor } from '../permissions.ts';
+import { firstPostHumanCheck, readTurnstileToken } from '../turnstile.ts';
+import { clientIp } from '../http.ts';
 import { consentStatement, latestConsent } from '../consent.ts';
 import { maskText } from './swears.ts';
 import { mentionedHandles, plainExcerpt, renderMarkdown } from './markdown.ts';
@@ -69,6 +71,8 @@ export type PostInput = {
 	images: ImageInput[];
 	build: BuildInput | null;
 	contentAck: boolean;
+	/** Turnstile token for the first-post human check; null when the widget couldn't load. */
+	turnstileToken: string | null;
 };
 
 const fail = (code: string, message: string, status = 400) => new ApiError(status, code, message);
@@ -189,7 +193,8 @@ export function parsePostInput(raw: Record<string, unknown>, uploadsEnabled: boo
 		link,
 		images,
 		build,
-		contentAck: raw.contentAck === true
+		contentAck: raw.contentAck === true,
+		turnstileToken: readTurnstileToken(raw.turnstileToken)
 	};
 }
 
@@ -284,7 +289,14 @@ async function checkReferences(env: Env, me: Actor, input: PostInput) {
 	}
 }
 
-export type CreateResult = { id: string; slug: string; status: 'live' | 'held'; url: string };
+export type HeldReason = 'builder_queue' | 'human_check';
+export type CreateResult = {
+	id: string;
+	slug: string;
+	status: 'live' | 'held';
+	heldReason: HeldReason | null;
+	url: string;
+};
 
 export function postUrl(p: { id: string; slug: string; type: string }) {
 	return p.type === 'build' ? `/b/${p.id}/${p.slug}` : `/p/${p.id}/${p.slug}`;
@@ -306,11 +318,18 @@ export async function createPost(
 		throw fail('content_ack_required', 'Please read and accept the posting notice first.', 428);
 	}
 
+	// Fail-open human check, once, on the first post (blueprint › Bot shield). No valid token
+	// (ad blocker, script blocked, siteverify down) still posts: held for review, and the
+	// account gets the stricter new-account limits (permissions.ts › isUnverifiedNew).
+	const humanCheck = await firstPostHumanCheck(env, me, input.turnstileToken, clientIp(request));
+	if (humanCheck) me = { ...me, humanCheck };
+
 	if (containsLink(input) && !canPostLinks(me, now)) {
 		throw fail('link_blocked', 'New accounts can add links after their first 24 hours.', 403);
 	}
 
 	let status: 'live' | 'held' = 'live';
+	let heldReason: HeldReason | null = null;
 	if (input.type === 'build') {
 		const mode = buildPosting(me);
 		if (mode === 'no') throw errors.forbidden('Builds are for Builders.');
@@ -325,7 +344,12 @@ export async function createPost(
 					403
 				);
 			status = 'held';
+			heldReason = 'builder_queue';
 		}
+	}
+	if (humanCheck === 'unverified' && status === 'live') {
+		status = 'held';
+		heldReason = 'human_check';
 	}
 
 	const promo = await isSelfPromo(env, me.id, input);
@@ -349,8 +373,9 @@ export async function createPost(
 		env.DB.prepare(
 			`INSERT INTO posts (id, author_id, type, title, body, body_masked, body_html, body_html_masked, flair,
 			                    community_id, also_main, hub_id, link_url, is_mature, ai_assisted, feedback_mode,
-			                    status, last_activity_at, created_at, listed, newcomer, images, body_hash, slug)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`
+			                    status, held_reason, last_activity_at, created_at, listed, newcomer, images,
+			                    body_hash, slug)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`
 		).bind(
 			id,
 			me.id,
@@ -369,6 +394,7 @@ export async function createPost(
 			input.aiAssisted ? 1 : 0,
 			input.feedbackMode,
 			status,
+			heldReason,
 			now,
 			now,
 			me.postCount < 3 ? 1 : 0,
@@ -378,6 +404,13 @@ export async function createPost(
 		),
 		env.DB.prepare('UPDATE users SET post_count = post_count + 1 WHERE id = ?').bind(me.id)
 	];
+	if (humanCheck)
+		statements.push(
+			env.DB.prepare('UPDATE users SET human_check = ? WHERE id = ? AND human_check IS NULL').bind(
+				humanCheck,
+				me.id
+			)
+		);
 	if (input.build) {
 		statements.push(
 			env.DB.prepare(
@@ -395,7 +428,7 @@ export async function createPost(
 			)
 		);
 	}
-	if (status === 'held') {
+	if (heldReason === 'builder_queue') {
 		statements.push(
 			env.DB.prepare(
 				'INSERT INTO builder_requests (id, user_id, post_id, created_at) VALUES (?, ?, ?, ?)'
@@ -421,7 +454,7 @@ export async function createPost(
 		waitUntil(
 			labelContent(env, `post:${id}`, [input.title, input.body].filter(Boolean).join('\n\n'))
 		);
-	return { id, slug, status, url };
+	return { id, slug, status, heldReason, url };
 }
 
 /** Background work after a post goes live: AI labels, link preview, mentions, followers' bells. */

@@ -48,6 +48,7 @@ export async function createTestEnv(overrides: Partial<Env> = {}) {
 		RL_AUTH: okLimiter,
 		RL_UPLOAD: okLimiter,
 		RL_READ_IP: okLimiter,
+		RL_WRITE_NEW: okLimiter,
 		AI: { run: async () => ({ response: 'safe' }) },
 		...overrides,
 		waits: [] as Promise<unknown>[]

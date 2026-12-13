@@ -35,6 +35,7 @@ import { maskText } from '../content/swears.ts';
 import { renderMarkdown } from '../content/markdown.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { canPostLinks } from '../permissions.ts';
+import { firstPostHumanCheck, readTurnstileToken } from '../turnstile.ts';
 
 const THEMES = ['dark', 'paper', 'system'] as const;
 
@@ -194,12 +195,13 @@ export function onboardingRoutes() {
 				const status = queue ? 'held' : 'live';
 				statements.push(
 					env.DB.prepare(
-						`INSERT INTO posts (id, author_id, type, flair, status, last_activity_at, created_at, listed, newcomer, slug, body_hash)
-						 VALUES (?, ?, 'build', 'show_and_tell', ?, ?, ?, 0, ?, ?, ?)`
+						`INSERT INTO posts (id, author_id, type, flair, status, held_reason, last_activity_at, created_at, listed, newcomer, slug, body_hash)
+						 VALUES (?, ?, 'build', 'show_and_tell', ?, ?, ?, ?, 0, ?, ?, ?)`
 					).bind(
 						id,
 						me.id,
 						status,
+						queue ? 'builder_queue' : null,
 						now,
 						now + n,
 						me.postCount + n < 3 ? 1 : 0,
@@ -308,7 +310,8 @@ export function onboardingRoutes() {
 							link: null,
 							images: [],
 							build: null,
-							contentAck: body.contentAck === true
+							contentAck: body.contentAck === true,
+							turnstileToken: readTurnstileToken(body.turnstileToken)
 						},
 						(p) => c.executionCtx.waitUntil(p)
 					);
@@ -354,6 +357,13 @@ export function onboardingRoutes() {
 						throw new ApiError(429, 'self_promo_cooldown', 'One Show & Tell every 48 hours.', {
 							'x-available-at': String(at)
 						});
+					const humanCheck = await firstPostHumanCheck(
+						env,
+						me,
+						readTurnstileToken(body.turnstileToken),
+						clientIp(c.req.raw)
+					);
+					const holdIt = humanCheck === 'unverified' && post.status === 'live';
 					const now = Date.now();
 					const statements: D1PreparedStatement[] = [
 						env.DB.prepare(
@@ -374,9 +384,21 @@ export function onboardingRoutes() {
 						statements.push(
 							await consentStatement(env, c.req.raw, me.id, 'content_ack', 'given', 'dialog', now)
 						);
+					if (humanCheck)
+						statements.push(
+							env.DB.prepare(
+								'UPDATE users SET human_check = ? WHERE id = ? AND human_check IS NULL'
+							).bind(humanCheck, me.id)
+						);
+					if (holdIt)
+						statements.push(
+							env.DB.prepare(
+								"UPDATE posts SET status = 'held', held_reason = 'human_check' WHERE id = ?"
+							).bind(post.id)
+						);
 					await env.DB.batch(statements);
 					url = postUrl({ id: post.id, slug: post.slug, type: 'build' });
-					if (post.status === 'live') {
+					if (post.status === 'live' && !holdIt) {
 						c.executionCtx.waitUntil(
 							afterPublish(env, actor, {
 								id: post.id,

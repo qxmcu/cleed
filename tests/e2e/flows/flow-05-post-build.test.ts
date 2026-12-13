@@ -1,7 +1,7 @@
 // Key user flow 5: posting a build. Editor › Build → checks (flair, cooldown; alt text only
 // while uploads are on) → saved and live → swear masking stored → followers' bells.
 import { expect, test, type Browser } from '@playwright/test';
-import { freshIdentity, onboardAdult, signIn, useIdentity } from './helpers.ts';
+import { freshIdentity, hydrated, onboardAdult, signIn, useIdentity } from './helpers.ts';
 
 const BUILDER_REPO = {
 	name: 'rain-cli',
@@ -40,6 +40,7 @@ test('a Builder posts a build: it goes live, swears are masked and followers get
 	// Editor › Build.
 	const { page } = author;
 	await page.goto('/new?type=build');
+	await hydrated(page);
 	await page.getByLabel('Build name').fill('Rain CLI');
 	await page.getByLabel('One-liner').fill('Rain warnings in your terminal');
 	await page.getByLabel('Repo link').fill('https://github.com/example/rain-cli');
@@ -67,6 +68,7 @@ test('a Builder posts a build: it goes live, swears are masked and followers get
 
 	// Checks: one Show & Tell every 48 hours, with the time until the next one.
 	await page.goto('/new?type=build');
+	await hydrated(page);
 	await page.getByLabel('Build name').fill('Second tool');
 	await page.getByLabel('One-liner').fill('Another one');
 	await page.getByLabel('Description').fill('Too soon.');
@@ -80,6 +82,7 @@ test('a Builder posts a build: it goes live, swears are masked and followers get
 test('the editor asks for a flair and keeps a draft across reloads', async ({ browser }) => {
 	const { page, context } = await member(browser, []);
 	await page.goto('/new');
+	await hydrated(page);
 	await page.getByLabel('Body').fill('Release trains for student teams: how do you pick a date?');
 	await page.getByRole('button', { name: 'Post', exact: true }).last().click(); // not the type tab
 	await expect(page.getByRole('alert')).toHaveText('Pick a flair.');

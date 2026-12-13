@@ -18,6 +18,7 @@
 	import Markdown from '../Markdown.svelte';
 	import RelativeTime from '../RelativeTime.svelte';
 	import ContentAckDialog from '../ContentAckDialog.svelte';
+	import HumanCheck from '../HumanCheck.svelte';
 	import ImageUploader, { type UploadedImage } from './ImageUploader.svelte';
 	import { toast } from '../toast.svelte.ts';
 	import { api } from '#lib/client/api.ts';
@@ -60,6 +61,7 @@
 	let error = $state<string | null>(null);
 	let fieldErrors = $state<Record<string, string>>({});
 	let ackOpen = $state(false);
+	let human: HumanCheck | undefined = $state();
 	let contentAck = false;
 
 	const TYPES = $derived(
@@ -162,8 +164,9 @@
 		return () => clearTimeout(previewTimer);
 	});
 
-	function payload() {
+	function payload(turnstileToken: string | null) {
 		return {
+			turnstileToken,
 			type: d.type,
 			title: d.type === 'post' || d.type === 'build' ? null : d.title,
 			body: d.body,
@@ -214,12 +217,20 @@
 		if (busy || !check()) return;
 		busy = true;
 		error = null;
+		const token = human ? await human.token() : null;
 		const res = data.editId
-			? await api<{ url: string }>(`/posts/${data.editId}`, { method: 'PATCH', body: payload() })
-			: await api<{ url: string; status: 'live' | 'held' }>('/posts', { body: payload() });
+			? await api<{ url: string }>(`/posts/${data.editId}`, {
+					method: 'PATCH',
+					body: payload(null)
+				})
+			: await api<{ url: string; status: 'live' | 'held'; heldReason: string | null }>('/posts', {
+					body: payload(token)
+				});
 		busy = false;
 		if (!res.ok) {
 			if (res.status === 428) return void (ackOpen = true);
+			// Turnstile tokens are single-use; the server may have spent this one.
+			human?.refresh();
 			if (res.code === 'self_promo_cooldown') {
 				const at = Number(res.headers.get('x-available-at'));
 				error = at ? `Next Show & Tell in ${untilText(at)}` : res.message;
@@ -228,10 +239,11 @@
 		}
 		localStorage.removeItem(storageKey);
 		const held = 'status' in res.data && res.data.status === 'held';
-		toast(
-			'success',
-			data.editId ? 'Changes saved' : held ? 'Your build is waiting for a quick review.' : 'Posted'
-		);
+		const heldText =
+			'heldReason' in res.data && res.data.heldReason === 'human_check'
+				? 'Your post is waiting for a quick review.'
+				: 'Your build is waiting for a quick review.';
+		toast('success', data.editId ? 'Changes saved' : held ? heldText : 'Posted');
 		const first = !data.editId && data.firstPost;
 		await goto(res.data.url + (first ? '?welcome=1' : ''));
 	}
@@ -401,6 +413,8 @@
 			<Toggle bind:checked={d.isMature}>Mature</Toggle>
 		{/if}
 	</div>
+
+	{#if data.humanCheck}<HumanCheck bind:this={human} config={data.humanCheck} />{/if}
 
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 

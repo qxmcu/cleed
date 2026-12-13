@@ -138,6 +138,10 @@
 		background: var(--hover);
 	}
 
+	.chip:active {
+		background: var(--pressed);
+	}
+
 	.chip[aria-pressed='true'] {
 		background: var(--selected);
 		font-weight: 600;
