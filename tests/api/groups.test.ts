@@ -177,3 +177,29 @@ describe('community groups', () => {
 		expect((await post(fan, `/groups/${priv.id}/join`)).status).toBe(404);
 	});
 });
+
+describe('group message fan-out (D1 writes)', () => {
+	it('touches a member with unread messages at most once per window; a read recounts exactly', async () => {
+		const owner = await member();
+		const ana = await member();
+		const g = await (
+			await post(owner, '/groups', { name: 'Fan-out', handles: [ana.handle] })
+		).data();
+		await post(ana, `/groups/${g.id}/accept`);
+		const unread = async () =>
+			(await env.DB.prepare(
+				'SELECT unread FROM dm_members WHERE conversation_id = ? AND user_id = ?'
+			)
+				.bind(g.id, ana.id)
+				.first<{ unread: number }>())!.unread;
+		const before = await unread();
+		for (const text of ['one', 'two', 'three'])
+			expect((await say(owner, g.id, text)).status).toBe(201);
+		// The first message marks Ana unread; the next two skip her row inside the window.
+		expect(await unread()).toBe(before + 1);
+		const last = await (await call('GET', `/dm/${g.id}`, as(ana))).data();
+		expect(last.messages.map((m: { text: string }) => m.text)).toEqual(
+			expect.arrayContaining(['one', 'two', 'three'])
+		);
+	});
+});

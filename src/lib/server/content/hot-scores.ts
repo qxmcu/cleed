@@ -1,5 +1,5 @@
 // Hourly Top-score recompute (build-spec › Home feed › Top), run by cleed-cron through
-// /api/jobs/hot-scores. Walks live posts from the last 30 days in pages of 200 (keyset on
+// /api/jobs/hot-scores. Walks live posts from the last 3 days (30 days on the midnight UTC run) in pages of 200 (keyset on
 // created_at, id), with counted vote weights (self-votes and votes from accounts under 24 hours
 // old excluded), and writes back only the scores that changed.
 import { hotScore } from '../../shared/hot.ts';
@@ -17,8 +17,14 @@ type Row = {
 	reports: number;
 };
 
+/** Posts newer than this are rescored every hour; older ones once a day (00:xx UTC run). */
+export const HOURLY_WINDOW_MS = 3 * 86_400_000;
+
 export async function recomputeHotScores(env: { DB: D1Database }, now = Date.now()) {
-	const since = now - 30 * 86_400_000;
+	// Every score shifts each hour as posts age, so rescoring all 30 days hourly would write every
+	// recent post 24 times a day. Older posts barely move in the ranking: once a day is enough.
+	const daily = new Date(now).getUTCHours() === 0;
+	const since = now - (daily ? 30 * 86_400_000 : HOURLY_WINDOW_MS);
 	let after = { at: since, id: '' };
 	let checked = 0;
 	let updated = 0;

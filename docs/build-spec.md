@@ -239,7 +239,7 @@ Onboarding state is saved per step, so closing the tab and returning resumes at 
 
 ### Teen path and consent
 
-- **Until an email provider is connected (domain not bought yet), the teen path is switched off in production:** a 14–17 answer at step 1 shows "Cleed accounts for under-18s open soon. You can read everything without an account." and nothing is stored. It works in local dev and preview, with the parent email in the dev outbox.
+- **`TEEN_SIGNUP_ENABLED`:** on in production since 13 Dec 2026 (parent emails go through Resend). When it is off, a 14–17 answer at step 1 shows "Cleed accounts for under-18s open soon. You can read everything without an account." and nothing is stored.
 - **Teen after step 1:** a screen saying "We've emailed your parent or guardian. Until they approve, you can read everything but can't post." Buttons: **Resend email** (max 3 a day), **Change email**, **Continue reading**. A global banner stays until approved.
 - **Parent page (`/consent/:token`, valid 7 days):** what Cleed is, what data is kept, what's different for teens, then the verification step (the chosen Rule 10 method), then **Approve** or **Decline**. Afterwards: "Thanks, you can withdraw anytime at `/legal/teens`."
 - **Declined or expired:** the teen account and its data are deleted, and the teen sees "Your account wasn't approved" on the next visit.

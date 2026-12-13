@@ -76,3 +76,27 @@ describe('hot-scores job', () => {
 		expect(row!.hot_score).toBeGreaterThan(0);
 	});
 });
+
+describe('hot-scores write budget', () => {
+	it('rescores posts older than 3 days only on the midnight UTC run', async () => {
+		const { recomputeHotScores } = await import('#lib/server/content/hot-scores.ts');
+		const author = await createUser(env);
+		const id = ulid();
+		const day = Date.UTC(2026, 11, 20);
+		const created = day - 10 * 86_400_000;
+		await env.DB.prepare(
+			`INSERT INTO posts (id, author_id, type, title, body, body_masked, body_html, body_html_masked, flair, last_activity_at, created_at, slug, hot_score)
+			 VALUES (?, ?, 'post', 'Old', 'b', 'b', '<p>b</p>', '<p>b</p>', 'discussion', ?, ?, 'old', 123)`
+		)
+			.bind(id, author.id, created, created)
+			.run();
+		const score = async () =>
+			(await env.DB.prepare('SELECT hot_score FROM posts WHERE id = ?').bind(id).first<{
+				hot_score: number;
+			}>())!.hot_score;
+		await recomputeHotScores(env, day + 5 * 3_600_000);
+		expect(await score()).toBe(123);
+		await recomputeHotScores(env, day + 10 * 60_000);
+		expect(await score()).not.toBe(123);
+	});
+});
