@@ -67,6 +67,22 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in Phase 6, News (13 Dec 2026)
+- Migration `0008_news.sql`: `news_topics` (one row per topic, kept in step by triggers) for indexed filter chips and For you, `news_hidden` for "Less like this", `news_items.slug`, `news_sources.credit` and `last_item_at`, `users.news_synced_at`, and the seeded allowlist: Tier A PIB, GOV.UK, CISA, GitHub Advisory Database, arXiv cs.AI and cs.CR; Tier B GitHub, Cloudflare, Google Developers, OpenAI, Mozilla Hacks, Rust, Python, Node, The Hindu, BBC, Ars Technica, The Verge and the Hacker News front page. Admins edit the list in `/admin/news-sources`.
+- `.github/workflows/news-ingest.yml` runs `scripts/news-ingest.ts` at :12 and :42 every hour: it asks the Worker for the enabled sources (`/api/jobs/news-sources`), fetches and parses each feed (RSS, Atom, and the GitHub Advisory REST API), and POSTs signed batches of up to 20 items to `/api/ingest`, then calls `/api/jobs/news-prune`. Only the feed excerpt leaves the job for Tier B sources. A weekly heartbeat commit (`.github/heartbeat`, `[skip ci]`) keeps the schedule from being disabled.
+- `/api/ingest` (HMAC with `JOBS_HMAC_KEY`, 5-minute window) dedupes by the SHA-256 of the canonical URL, tags 1–3 topics (source topic, keywords, AI), writes ≤ 60-word Tier B briefs with Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`, feed text inside delimiters, JSON schema checked, invalid = no brief), stores body text for Tier A only, and records failing sources (items keep their last version). Items older than 30 days without discussions are deleted.
+- `/news` and `/news/for-you`: For you (members, default), Latest, Most discussed; chips All, India, AI, Security, Web, Open source; news cards with Read / Read at source, Discuss, bookmark and "Why you see this" with "Less like this". For you ranks the last 7 days by topic match × freshness × source weight × discussion boost.
+- `/news/:id/:slug`: Tier A reader with source and licence credit; Tier B headline, excerpt, "AI summary — can be wrong" and Read at source; both list Cleed discussions. Discuss opens the editor as a Discussion with the news card attached; the post page shows the card and the item counts it.
+- Learn from what I read (adults who turned it on): opens and Discuss clicks are tallied in the browser and synced once per session (+0.05 per open, at most +0.25 per topic per sync). Teens never get learning, and "Less like this" only hides the item for them.
+- Settings › Preferences now edits interests (at least 3); kept topics keep their learned weight.
+- Tests: `tests/api/news.test.ts` (14, including "no Tier B row ever stores body text" and "For you changes when interests change") and `tests/e2e/news.test.ts` at 3 widths.
+
+## Decisions to review (Phase 6, 13 Dec 2026)
+- Anthropic is not seeded: it publishes no RSS feed. It can be added from `/admin/news-sources` if one appears.
+- GOV.UK, BBC and The Verge default to the Startups topic and Ars Technica to Hardware; keyword and AI tags add more. These can be changed per source.
+- Feed URLs were picked from each publisher's documented feed and could not be fetched from the build container; the first scheduled run shows each source's result on `/admin/news-sources`.
+- The read sync only re-weights interests a member already picked; it never adds new ones.
+
 ## Done in Phase 5, legal and teen consent (13 Dec 2026)
 - **Policy pages**: 18 in all. The new Transparency Report (`legal/transparency.md`) is shown at `/transparency` with live monthly counts for the last three months (actions by type, AI-flagged actions and how many were overturned, grievances and notices received and resolved), cached for a day.
 - **Teen path** (Key user flow 2) behind `TEEN_SIGNUP_ENABLED` (`"false"` in production in `wrangler.jsonc`, `"true"` in local dev and tests):
@@ -166,6 +182,7 @@ Updated by the AI coding agent at the end of every task.
 - Tests use the stub server; no localhost OAuth apps.
 
 ## In progress
+- News: check the first scheduled ingest run in Actions and the source statuses on `/admin/news-sources`; disable or fix any source that keeps failing.
 - Push on Android Chrome: not solved yet. `VAPID_PRIVATE_KEY` is set in production; the UI now shows a short error code to narrow it down. Real delivery on a phone still needs a check, and `wrangler tail` needs a Cloudflare API token, which the build session does not have.
 - Teen sign-up in production: switch `TEEN_SIGNUP_ENABLED` to `"true"` once email works and the Rule 10 verification provider is chosen and wired into `ParentVerifier`.
 - Phase 4 production checks still open:
