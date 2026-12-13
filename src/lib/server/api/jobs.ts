@@ -116,7 +116,7 @@ export function jobRoutes() {
 		const now = Date.now();
 		const res = await c.env.DB.batch([
 			c.env.DB.prepare(
-				"DELETE FROM counters WHERE (key LIKE 'karma_up:%' OR key LIKE 'push_last:%' OR key LIKE 'ai_neurons:%' OR key LIKE 'signup_queue:%' OR key LIKE 'first_post:%' OR key LIKE 'push_failures:%' OR key LIKE 'kv_writes:%') AND created_at < ?"
+				"DELETE FROM counters WHERE (key LIKE 'karma_up:%' OR key LIKE 'push_last:%' OR key LIKE 'ai_neurons:%' OR key LIKE 'signup_queue:%' OR key LIKE 'first_post:%' OR key LIKE 'push_failures:%' OR key LIKE 'kv_writes:%' OR key LIKE 'work_email:%') AND created_at < ?"
 			).bind(now - 2 * 86_400_000),
 			c.env.DB.prepare('DELETE FROM notifications WHERE created_at < ?').bind(
 				now - 30 * 86_400_000

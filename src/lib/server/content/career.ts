@@ -634,6 +634,9 @@ export function verificationAvailable(env: Env): boolean {
 	return env.APP_ENV !== 'production' || env.EMAIL_MODE !== 'dev_outbox';
 }
 
+/** Work-email verification codes a member can request per UTC day. */
+export const WORK_EMAIL_CODES_PER_DAY = 3;
+
 export async function startVerification(
 	env: Env,
 	me: SessionUser,
@@ -655,6 +658,24 @@ export async function startVerification(
 			'free_email',
 			'Use your work email at the company’s domain, not a free email address.'
 		);
+	// Codes go to any address the member types, so they are capped per member per day: this keeps
+	// Cleed from being used to send mail to strangers and protects the Resend daily quota that
+	// parent-consent and security emails share.
+	const counterKey = `work_email:${me.id}:${new Date(now).toISOString().slice(0, 10)}`;
+	const sent = await env.DB.prepare('SELECT value FROM counters WHERE key = ?')
+		.bind(counterKey)
+		.first<{ value: number }>();
+	if ((sent?.value ?? 0) >= WORK_EMAIL_CODES_PER_DAY)
+		throw fail(
+			'code_limit',
+			`You can request up to ${WORK_EMAIL_CODES_PER_DAY} codes a day. Try again tomorrow.`,
+			429
+		);
+	await env.DB.prepare(
+		'INSERT INTO counters (key, value) VALUES (?, 1) ON CONFLICT (key) DO UPDATE SET value = value + 1'
+	)
+		.bind(counterKey)
+		.run();
 	const code = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000).padStart(6, '0');
 	const [codeHash, emailHash] = await Promise.all([
 		hmacHex(env.DATA_KEY, `career-code:${id}:${code}`),

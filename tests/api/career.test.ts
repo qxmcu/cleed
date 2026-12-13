@@ -312,6 +312,17 @@ describe('work-email verification', () => {
 		expect((await careerOf(u)).entries[0]!.verifiedDomain).toBeNull();
 	});
 
+	it('caps codes at 3 a day per member', async () => {
+		const u = await createUser(env);
+		const id = (await (await add(u, job({ organisation: 'Zoho' }))).data()).id;
+		const ask = () =>
+			api('POST', `/me/career/${id}/verify`, { cookie: u.cookie, body: { email: 'a@zoho.com' } });
+		for (let i = 0; i < 3; i++) expect((await ask()).status).toBe(200);
+		const fourth = await ask();
+		expect(fourth.status).toBe(429);
+		expect((await fourth.data()).error.code).toBe('code_limit');
+	});
+
 	it('only a current job can be verified', async () => {
 		const u = await createUser(env);
 		const id = (await (await add(u, job({ current: false, end: '2026-08' }))).data()).id;

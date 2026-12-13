@@ -203,6 +203,9 @@ async function sendable(db: Db, me: SessionUser, c: ConversationRow & Partial<Me
 }
 
 /** Statements that append one message and update every member. */
+/** How long a group member with unread messages goes without their row being touched again. */
+export const GROUP_FANOUT_MS = 30 * 60_000;
+
 export function appendStatements(
 	env: Env,
 	c: { id: string },
@@ -236,13 +239,19 @@ export function appendStatements(
 			c.id
 		),
 		// The sender has read everything up to their own message; the other member gets +1 unread.
+		// Groups (up to 250 people) would write every member's row on every message, so there a
+		// member who already has unread messages is only touched again after GROUP_FANOUT_MS: their
+		// unread count reads "at least 1" and the inbox order lags by at most that long. Reading the
+		// chat recounts exactly.
 		env.DB.prepare(
 			`UPDATE dm_members SET last_message_at = ?2,
 			   last_read_seq = CASE WHEN user_id = ?1 THEN (SELECT last_seq FROM dm_conversations WHERE id = ?3) ELSE last_read_seq END,
 			   unread = CASE WHEN user_id = ?1 OR ?4 = 'system' THEN unread ELSE unread + 1 END,
 			   folder = CASE WHEN folder = 'hidden' THEN 'inbox' ELSE folder END
-			 WHERE conversation_id = ?3`
-		).bind(m.sender ?? '', m.now, c.id, m.kind)
+			 WHERE conversation_id = ?3
+			   AND (user_id = ?1 OR unread = 0 OR last_message_at < ?2 - ?5
+			        OR (SELECT kind FROM dm_conversations WHERE id = ?3) != 'group')`
+		).bind(m.sender ?? '', m.now, c.id, m.kind, GROUP_FANOUT_MS)
 	];
 }
 
