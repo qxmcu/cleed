@@ -25,7 +25,12 @@ const ts = String(Date.now());
 const sig = createHmac('sha256', secret).update(`${ts}.POST.${path}.${body}`).digest('hex');
 const res = await fetch(origin + path, {
 	method: 'POST',
-	headers: { 'x-cleed-timestamp': ts, 'x-cleed-signature': sig },
+	headers: {
+		// A string body defaults to text/plain, which SvelteKit rejects as a cross-site form post.
+		'content-type': 'application/json',
+		'x-cleed-timestamp': ts,
+		'x-cleed-signature': sig
+	},
 	body
 });
 const text = await res.text();

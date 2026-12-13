@@ -17,7 +17,11 @@ async function call(path: string, body: string) {
 	const sig = createHmac('sha256', secret!).update(`${ts}.POST.${path}.${body}`).digest('hex');
 	const res = await fetch(origin + path, {
 		method: 'POST',
-		headers: { 'x-cleed-timestamp': ts, 'x-cleed-signature': sig },
+		headers: {
+			'content-type': 'application/json',
+			'x-cleed-timestamp': ts,
+			'x-cleed-signature': sig
+		},
 		body
 	});
 	if (!res.ok) throw new Error(`${path}: ${res.status} ${(await res.text()).slice(0, 200)}`);
