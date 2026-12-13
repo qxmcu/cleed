@@ -22,7 +22,6 @@ import {
 	TITLE_MAX,
 	VISIBILITIES,
 	type CareerDetails,
-	type CareerInput,
 	type CareerKind,
 	type Visibility
 } from '../../shared/career.ts';
@@ -574,7 +573,7 @@ export async function loadCareer(
 			)
 		: {};
 	const entries: CareerEntryView[] = visible.map((r) => {
-		let details: CareerDetails = {};
+		let details: CareerDetails;
 		try {
 			details = JSON.parse(r.details) as CareerDetails;
 		} catch {
@@ -616,7 +615,7 @@ export async function skillUsage(db: Db, userId: string, skills: string[]) {
 	const want = new Set(skills.map((s) => s.toLowerCase()));
 	const out: Record<string, number> = {};
 	for (const r of rows) {
-		let tags: string[] = [];
+		let tags: string[];
 		try {
 			tags = JSON.parse(r.stack) as string[];
 		} catch {
