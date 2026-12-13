@@ -35,7 +35,7 @@ async function runOAuth(
 	opts: { jar?: Jar; link?: boolean; query?: string; mutateCallback?: (u: URL) => void } = {}
 ) {
 	const jar = opts.jar ?? new Jar();
-	const q = opts.link ? 'link=1' : (opts.query ?? 'cf-turnstile-response=ok&next=/p/abc');
+	const q = opts.link ? 'link=1' : (opts.query ?? 'next=/p/abc');
 	const start = jar.take(
 		await startOAuth(
 			env,
@@ -64,11 +64,7 @@ describe('GET /auth/:provider/start', () => {
 	it('redirects to the provider with state, PKCE S256 and the right scopes, and seals the state in a cookie', async () => {
 		const jar = new Jar();
 		const res = jar.take(
-			await startOAuth(
-				env,
-				new Request(`${ORIGIN}/auth/github/start?cf-turnstile-response=ok`),
-				'github'
-			)
+			await startOAuth(env, new Request(`${ORIGIN}/auth/github/start`), 'github')
 		);
 		expect(res.status).toBe(302);
 		const loc = new URL(res.headers.get('location')!);
@@ -85,15 +81,17 @@ describe('GET /auth/:provider/start', () => {
 		expect(jar.get(OAUTH_COOKIE)).not.toContain(loc.searchParams.get('state')!);
 	});
 
-	it('refuses to start without a passing Turnstile token', async () => {
-		const none = await startOAuth(env, new Request(`${ORIGIN}/auth/google/start`), 'google');
-		expect(none.headers.get('location')).toBe('/signin?error=turnstile');
-		const failed = await startOAuth(
-			env,
-			new Request(`${ORIGIN}/auth/google/start?cf-turnstile-response=fail`),
-			'google'
-		);
-		expect(failed.headers.get('location')).toBe('/signin?error=turnstile');
+	it('starts sign-in with no Turnstile token (ad blockers must not break sign-in)', async () => {
+		const res = await startOAuth(env, new Request(`${ORIGIN}/auth/google/start`), 'google');
+		expect(res.status).toBe(302);
+		expect(new URL(res.headers.get('location')!).hostname).not.toBe('localhost');
+		expect(res.headers.get('location')).not.toContain('error=');
+	});
+
+	it('still rate-limits sign-in starts per IP', async () => {
+		const limited = { ...env, RL_AUTH: { limit: async () => ({ success: false }) } } as typeof env;
+		const res = await startOAuth(limited, new Request(`${ORIGIN}/auth/google/start`), 'google');
+		expect(res.headers.get('location')).toBe('/signin?error=rate_limited');
 	});
 
 	it('uses the scopes from the spec for each provider', async () => {
@@ -104,11 +102,7 @@ describe('GET /auth/:provider/start', () => {
 			gitlab: 'read_user'
 		};
 		for (const p of Object.keys(scopes) as Provider[]) {
-			const res = await startOAuth(
-				env,
-				new Request(`${ORIGIN}/auth/${p}/start?cf-turnstile-response=ok`),
-				p
-			);
+			const res = await startOAuth(env, new Request(`${ORIGIN}/auth/${p}/start`), p);
 			expect(new URL(res.headers.get('location')!).searchParams.get('scope')).toBe(scopes[p]);
 		}
 	});
@@ -227,13 +221,7 @@ describe('callback tampering', () => {
 
 	it('rejects a missing or altered state cookie', async () => {
 		const jar = new Jar();
-		jar.take(
-			await startOAuth(
-				env,
-				new Request(`${ORIGIN}/auth/github/start?cf-turnstile-response=ok`),
-				'github'
-			)
-		);
+		jar.take(await startOAuth(env, new Request(`${ORIGIN}/auth/github/start`), 'github'));
 		const sealed = jar.get(OAUTH_COOKIE)!;
 		const flipped = sealed.slice(0, -2) + (sealed.endsWith('A') ? 'B' : 'A') + sealed.slice(-1);
 		for (const cookie of ['', `${OAUTH_COOKIE}=${flipped}`]) {
@@ -250,11 +238,7 @@ describe('callback tampering', () => {
 	it('rejects a state cookie issued for another provider', async () => {
 		const jar = new Jar();
 		const start = jar.take(
-			await startOAuth(
-				env,
-				new Request(`${ORIGIN}/auth/google/start?cf-turnstile-response=ok`),
-				'google'
-			)
+			await startOAuth(env, new Request(`${ORIGIN}/auth/google/start`), 'google')
 		);
 		const state = new URL(start.headers.get('location')!).searchParams.get('state')!;
 		const res = await oauthCallback(
@@ -301,7 +285,7 @@ describe('callback tampering', () => {
 				'github',
 				{ id: pid },
 				{
-					query: `cf-turnstile-response=ok&next=${encodeURIComponent(next)}`
+					query: `next=${encodeURIComponent(next)}`
 				}
 			);
 			expect(location).toBe('/');

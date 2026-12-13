@@ -16,7 +16,6 @@ import { keyedHash, pkceChallenge, randomToken, seal, timingSafeEqual, unseal } 
 import { outboundUrl } from '../outbound.ts';
 import { enforceRateLimit } from '../ratelimit.ts';
 import { sendNewDeviceEmail, sendProviderEmail } from '../security-email.ts';
-import { verifyTurnstile } from '../turnstile.ts';
 import { notify } from '../notify/notify.ts';
 import { ulid } from '../../shared/ulid.ts';
 import {
@@ -75,9 +74,6 @@ export async function startOAuth(
 		const user = await loadSession(env, new Db(env.DB), sessionTokenFrom(request));
 		if (!user) return redirect(`/signin?next=${encodeURIComponent('/settings/sign-in')}`);
 		userId = user.id;
-	} else {
-		const ok = await verifyTurnstile(env, url.searchParams.get('cf-turnstile-response'), ip);
-		if (!ok) return redirect(signinError('turnstile', next !== '/' ? { next } : {}));
 	}
 
 	const state: OAuthState = {

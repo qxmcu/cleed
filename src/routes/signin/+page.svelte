@@ -1,4 +1,5 @@
-<!-- Sign in (build-spec › Sign in): 4 providers, Turnstile, ?next=, and the error states. -->
+<!-- Sign in (build-spec › Sign in): 4 providers, ?next=, and the error states. No Turnstile: the
+     OAuth provider is the bot check, and RL_AUTH limits attempts per IP. -->
 <script lang="ts">
 	import Logo from '#lib/components/Logo.svelte';
 	import ProviderLogo from '#lib/components/ProviderLogo.svelte';
@@ -20,8 +21,6 @@
 				return "You're going a bit fast. Try again in 30 seconds.";
 			case 'email_match':
 				return `Sign in with ${name(data.provider)}, then link ${name(data.newProvider)} in Settings.`;
-			case 'turnstile':
-				return "We couldn't confirm you're a person. Try again.";
 			case 'expired':
 			case 'state':
 			case 'provider':
@@ -34,9 +33,6 @@
 
 <svelte:head>
 	<title>Sign in · cleed.</title>
-	{#if data.turnstileSiteKey}
-		<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-	{/if}
 </svelte:head>
 
 <div class="signin">
@@ -52,16 +48,6 @@
 
 	<form method="GET" class="providers">
 		<input type="hidden" name="next" value={data.next} />
-		{#if data.turnstileSiteKey}
-			<div
-				class="cf-turnstile"
-				data-sitekey={data.turnstileSiteKey}
-				data-appearance="interaction-only"
-				data-theme="auto"
-			></div>
-		{:else if data.devToken}
-			<input type="hidden" name="cf-turnstile-response" value="dev" />
-		{/if}
 		{#each PROVIDER_ORDER as p (p)}
 			<button type="submit" class="provider" formaction={`/auth/${p}/start`}>
 				<ProviderLogo provider={p} />
