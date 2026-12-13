@@ -3,6 +3,7 @@
 Updated by the AI coding agent at the end of every task.
 
 ## Done
+- **Landing page redesign (13 Dec 2026):** signed-out pages no longer collapse into the 240 px nav column at 1200 px and up (a CSS order bug in `AppShell.svelte`). The landing page is now an animated scroll story of every feature plus a full safety section (`src/lib/components/landing/`), with `tests/e2e/landing.test.ts`.
 - **About Cleed**: the public `/about` page describes the portfolio, feedback and open moderation, and is available from the shell footer and right rail.
 - Repo created; docs uploaded.
 - Kickoff (12 Dec 2026):
