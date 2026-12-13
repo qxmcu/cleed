@@ -120,7 +120,11 @@ export async function ingest(env: Env, batch: IngestBatch, now = Date.now()) {
 				).map((r) => r.url_hash)
 			: []
 	);
-	const fresh = candidates.filter((c) => !existing.has(c.hash));
+	// Tier B items wait for a brief: at most BRIEFS_PER_BATCH per call are stored, and the rest
+	// stay in the feed for the next run (every 30 minutes) instead of being stored without one.
+	const unseen = candidates.filter((c) => !existing.has(c.hash));
+	const fresh = source.tier === 'B' ? unseen.slice(0, BRIEFS_PER_BATCH) : unseen;
+	const deferred = unseen.length - fresh.length;
 
 	const provider = briefProvider(env);
 	let briefed = 0;
@@ -130,7 +134,7 @@ export async function ingest(env: Env, batch: IngestBatch, now = Date.now()) {
 		const excerpt = excerptSource ? clipChars(excerptSource, EXCERPT_MAX) : null;
 		let brief: string | null = null;
 		let aiTopics: string[] = [];
-		if (source.tier === 'B' && briefed < BRIEFS_PER_BATCH) {
+		if (source.tier === 'B') {
 			const out = await provider.brief({
 				title: item.title,
 				excerpt: excerpt ?? '',
@@ -168,6 +172,30 @@ export async function ingest(env: Env, batch: IngestBatch, now = Date.now()) {
 			)
 		);
 	}
+	// Spare brief capacity goes to older Tier B items that were stored without one.
+	const spare = source.tier === 'B' ? BRIEFS_PER_BATCH - fresh.length : 0;
+	if (spare > 0) {
+		const backlog = await db.all<{ id: string; title: string; excerpt: string | null }>(
+			`SELECT id, title, excerpt FROM news_items INDEXED BY news_items_unbriefed
+			  WHERE source_id = ? AND ai_brief IS NULL ORDER BY published_at DESC LIMIT ?`,
+			source.id,
+			spare
+		);
+		for (const old of backlog) {
+			const out = await provider.brief({
+				title: old.title,
+				excerpt: old.excerpt ?? '',
+				source: source.name
+			});
+			briefed++;
+			if (out.brief)
+				statements.push(
+					env.DB.prepare(
+						'UPDATE news_items SET ai_brief = ? WHERE id = ? AND ai_brief IS NULL'
+					).bind(out.brief, old.id)
+				);
+		}
+	}
 	statements.push(
 		env.DB.prepare(
 			`UPDATE news_sources SET last_fetch_at = ?, last_fetch_status = 'ok',
@@ -175,7 +203,12 @@ export async function ingest(env: Env, batch: IngestBatch, now = Date.now()) {
 		).bind(now, fresh.length ? Math.max(...fresh.map((f) => f.publishedAt!)) : null, source.id)
 	);
 	await env.DB.batch(statements);
-	return { inserted: fresh.length, skipped: batch.items.length - fresh.length, briefed };
+	return {
+		inserted: fresh.length,
+		skipped: batch.items.length - fresh.length - deferred,
+		deferred,
+		briefed
+	};
 }
 
 /** Deletes news older than 30 days that nobody discussed, 200 rows per call. */

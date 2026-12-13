@@ -72,3 +72,6 @@ INSERT OR IGNORE INTO community_rules (id, community_id, position, title, text) 
 	('01M9PB6000VZTJSKQJYHJJ10F2', '01M9PB6000GGHNT6W42RARYAZ3', 1, 'Tech related', 'Memes should be about tech, coding or building.'),
 	('01M9PB6000ATR3MS3M4EVYGF26', '01M9PB6000GGHNT6W42RARYAZ3', 2, 'Punch up, not down', 'No jokes that target a person, group or beginner.'),
 	('01M9PB6000X9F73TX7D3P97QW8', '01M9PB6000GGHNT6W42RARYAZ3', 3, 'No reposts of the week', 'Search before posting a meme that is already doing the rounds.');
+
+-- News: Tier B items stored before they got a brief are briefed on later runs.
+CREATE INDEX news_items_unbriefed ON news_items (source_id, published_at) WHERE ai_brief IS NULL;

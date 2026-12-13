@@ -148,6 +148,15 @@ describe('/api/ingest', () => {
 		expect(again).toMatchObject({ inserted: 0, skipped: 1 });
 	});
 
+	it('stores at most 10 Tier B items per call so each one gets a brief; the rest wait', async () => {
+		const items = Array.from({ length: 14 }, () => item());
+		const first = await (await ingest({ sourceId: 'verge', status: 'ok', items })).data();
+		expect(first).toMatchObject({ inserted: 10, deferred: 4, briefed: 10 });
+		const second = await (await ingest({ sourceId: 'verge', status: 'ok', items })).data();
+		expect(second).toMatchObject({ inserted: 4, deferred: 0, skipped: 10 });
+		expect(await count(env, 'news_items', "source_id = 'verge' AND ai_brief IS NULL")).toBe(0);
+	});
+
 	it('stores Tier A full text, records failures, and refuses unknown sources', async () => {
 		const a = item({ title: 'Advisory for VPN appliances' });
 		await ingest({ sourceId: 'cisa', status: 'ok', items: [a] });
