@@ -116,3 +116,18 @@ CREATE TABLE discover_votes (
 	PRIMARY KEY (post_id, user_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX discover_votes_user ON discover_votes (user_id, created_at);
+
+-- Group chats (item 6). A group is a dm_conversations row with kind 'group' and pair_key
+-- 'group:<id>'. Groups are split by age: 'teen' groups hold only under-18s (teen chat rules:
+-- no links or own photos, safety checks), 'none' groups only adults. Community groups belong
+-- to a community: access 'community' means any member can join from the community page;
+-- 'invite' groups (inside a community or not) are private, joined only by invitation.
+ALTER TABLE dm_conversations ADD COLUMN kind TEXT NOT NULL DEFAULT 'direct' CHECK (kind IN ('direct', 'group'));
+ALTER TABLE dm_conversations ADD COLUMN name TEXT CHECK (name IS NULL OR length(name) BETWEEN 1 AND 60);
+ALTER TABLE dm_conversations ADD COLUMN community_id TEXT REFERENCES communities (id) ON DELETE CASCADE;
+ALTER TABLE dm_conversations ADD COLUMN group_access TEXT CHECK (group_access IS NULL OR group_access IN ('community', 'invite'));
+ALTER TABLE dm_conversations ADD COLUMN member_count INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX dm_groups_community ON dm_conversations (community_id, group_access) WHERE kind = 'group';
+-- Roles in a group: one owner, any number of mods (add and remove members, rename), members.
+ALTER TABLE dm_members ADD COLUMN role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner', 'mod', 'member'));
+CREATE INDEX dm_members_conversation ON dm_members (conversation_id, role);

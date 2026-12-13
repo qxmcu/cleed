@@ -75,6 +75,11 @@ type ConversationRow = {
 	version: number;
 	last_message_at: number | null;
 	created_at: number;
+	kind: 'direct' | 'group';
+	name: string | null;
+	community_id: string | null;
+	group_access: 'community' | 'invite' | null;
+	member_count: number;
 };
 type MemberRow = {
 	folder: 'inbox' | 'requests' | 'hidden';
@@ -82,7 +87,9 @@ type MemberRow = {
 	unread: number;
 	cleared_seq: number;
 	muted: number;
+	role: 'owner' | 'mod' | 'member';
 };
+export type { ConversationRow, MemberRow, Wait };
 type MessageRow = {
 	id: string;
 	seq: number;
@@ -151,9 +158,9 @@ function checkContent(teen: DmTeen, text: string) {
 		throw errors.badRequest('Links are off in teen chats.', 'dm_links_off');
 }
 
-async function loadMembership(db: Db, me: SessionUser, conversationId: string) {
+export async function loadMembership(db: Db, me: SessionUser, conversationId: string) {
 	const row = await db.first<ConversationRow & MemberRow>(
-		`SELECT c.*, m.folder, m.last_read_seq, m.unread, m.cleared_seq, m.muted
+		`SELECT c.*, m.folder, m.last_read_seq, m.unread, m.cleared_seq, m.muted, m.role
 		   FROM dm_members m JOIN dm_conversations c ON c.id = m.conversation_id
 		  WHERE m.conversation_id = ? AND m.user_id = ?`,
 		conversationId,
@@ -164,8 +171,15 @@ async function loadMembership(db: Db, me: SessionUser, conversationId: string) {
 }
 
 /** Can `me` send in this conversation right now? Rechecks blocks, ages and Trusted colleague. */
-async function sendable(db: Db, me: SessionUser, c: ConversationRow) {
+async function sendable(db: Db, me: SessionUser, c: ConversationRow & Partial<MemberRow>) {
 	if (c.state === 'closed') throw new ApiError(403, 'dm_closed', 'This conversation is closed.');
+	if (c.kind === 'group') {
+		// Group members send once they've joined (an invitation waits in Requests until then).
+		if (c.folder === 'requests')
+			throw new ApiError(409, 'dm_waiting', 'Join the group to send messages.');
+		if (me.status !== 'active') throw errors.forbidden();
+		return null;
+	}
 	if (c.state !== 'active')
 		throw new ApiError(
 			409,
@@ -181,8 +195,8 @@ async function sendable(db: Db, me: SessionUser, c: ConversationRow) {
 	return other!;
 }
 
-/** Statements that append one message and update both members. */
-function appendStatements(
+/** Statements that append one message and update every member. */
+export function appendStatements(
 	env: Env,
 	c: { id: string },
 	m: {
@@ -225,7 +239,7 @@ function appendStatements(
 	];
 }
 
-async function bodyEnc(env: Env, text: string) {
+export async function bodyEnc(env: Env, text: string) {
 	return encrypt(text, env.DATA_KEY);
 }
 
@@ -472,16 +486,17 @@ export async function sendMessage(
 		})
 	);
 	wait(publish(env, c.id, { t: 'changed', v: c.version + 1 }));
-	const other = otherId(c.pair_key, me.id);
-	wait(
-		notifyDm(env, {
-			userId: other,
-			type: 'dm',
-			actorId: me.id,
-			conversationId: c.id,
-			text: `New message from ${me.displayName}`
-		}).catch(() => {})
-	);
+	const other = c.kind === 'group' ? null : otherId(c.pair_key, me.id);
+	if (other)
+		wait(
+			notifyDm(env, {
+				userId: other,
+				type: 'dm',
+				actorId: me.id,
+				conversationId: c.id,
+				text: `New message from ${me.displayName}`
+			}).catch(() => {})
+		);
 	if (text) afterSend(env, db, wait, c, me, { id, text });
 	const [message] = await messagesById(env, db, me, c, [id]);
 	return message;
@@ -909,6 +924,7 @@ export async function changes(
 }
 
 async function conversationView(env: Env, db: Db, me: SessionUser, c: ConversationRow & MemberRow) {
+	if (c.kind === 'group') return groupConversationView(env, db, me, c);
 	const otherUser = otherId(c.pair_key, me.id);
 	const [other, theirs, blocked, trusted] = await Promise.all([
 		db.first<{
@@ -967,6 +983,7 @@ async function conversationView(env: Env, db: Db, me: SessionUser, c: Conversati
 		allows: dmAllows(c.teen, uploadsEnabled(env)),
 		// Read receipts show only when both people have them on.
 		theirReadSeq: readReceipts(me) && theirReceipts ? (theirs?.last_read_seq ?? 0) : null,
+		group: null as GroupInfo | null,
 		other: other
 			? {
 					id: other.id,
@@ -977,6 +994,70 @@ async function conversationView(env: Env, db: Db, me: SessionUser, c: Conversati
 	};
 }
 export type ConversationView = Awaited<ReturnType<typeof conversationView>>;
+
+export type GroupInfo = {
+	name: string;
+	role: 'owner' | 'mod' | 'member';
+	invited: boolean;
+	access: 'community' | 'invite';
+	community: { slug: string; name: string } | null;
+	memberCount: number;
+	/** Names for message senders (members past and present that appear in the chat). */
+	people: Record<string, { name: string; handle: string | null }>;
+};
+
+/** A group chat's header data. Group chats have no read receipts. */
+async function groupConversationView(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	c: ConversationRow & MemberRow
+) {
+	const [community, people] = await Promise.all([
+		c.community_id
+			? db.first<{ slug: string; name: string }>(
+					'SELECT slug, name FROM communities WHERE id = ?',
+					c.community_id
+				)
+			: null,
+		db.all<{ id: string; handle: string; display_name: string; status: string }>(
+			`SELECT u.id, u.handle, u.display_name, u.status FROM dm_members m INDEXED BY dm_members_conversation
+			   JOIN users u ON u.id = m.user_id WHERE m.conversation_id = ? LIMIT 300`,
+			c.id
+		)
+	]);
+	const group: GroupInfo = {
+		name: c.name ?? 'Group',
+		role: c.role,
+		invited: c.folder === 'requests',
+		access: c.group_access ?? 'invite',
+		community,
+		memberCount: c.member_count,
+		people: Object.fromEntries(
+			people.map((p) => [
+				p.id,
+				{ name: p.status === 'active' ? p.display_name : 'Cleed member', handle: p.handle }
+			])
+		)
+	};
+	return {
+		id: c.id,
+		state: 'active' as 'active' | 'request' | 'closed',
+		waitingOnMe: c.folder === 'requests',
+		waitingOnThem: false,
+		teen: c.teen,
+		trusted: false,
+		blocked: false,
+		closed: c.state === 'closed',
+		muted: !!c.muted,
+		version: c.version,
+		lastSeq: c.last_seq,
+		allows: dmAllows(c.teen, uploadsEnabled(env)),
+		theirReadSeq: null as number | null,
+		group: group as GroupInfo | null,
+		other: { id: '', handle: null as string | null, name: group.name }
+	};
+}
 
 export async function inbox(
 	env: Env,
@@ -999,9 +1080,11 @@ export async function inbox(
 		teen: DmTeen;
 		trusted_id: string | null;
 		last_seq: number;
+		kind: 'direct' | 'group';
+		name: string | null;
 	}>(
 		`SELECT m.conversation_id, m.unread, m.last_message_at, m.muted, m.cleared_seq,
-		        c.state, c.requester_id, c.pair_key, c.teen, c.trusted_id, c.last_seq
+		        c.state, c.requester_id, c.pair_key, c.teen, c.trusted_id, c.last_seq, c.kind, c.name
 		   FROM dm_members m INDEXED BY dm_members_folder JOIN dm_conversations c ON c.id = m.conversation_id
 		  WHERE m.user_id = ? AND m.folder = ? ${after ? 'AND (m.last_message_at, m.conversation_id) < (?, ?)' : ''}
 		  ORDER BY m.last_message_at DESC, m.conversation_id DESC LIMIT ?`,
@@ -1012,19 +1095,23 @@ export async function inbox(
 	);
 	const page = rows.slice(0, DM_PAGE);
 	if (!page.length) return { items: [], nextCursor: null };
-	const others = page.map((r) => otherId(r.pair_key, me.id));
+	const others = page.filter((r) => r.kind !== 'group').map((r) => otherId(r.pair_key, me.id));
 	const [users, lasts] = await Promise.all([
-		db.all<{ id: string; handle: string; display_name: string; status: string }>(
-			`SELECT id, handle, display_name, status FROM users WHERE id IN (${others.map(() => '?').join(',')})`,
-			...others
-		),
+		others.length
+			? db.all<{ id: string; handle: string; display_name: string; status: string }>(
+					`SELECT id, handle, display_name, status FROM users WHERE id IN (${others.map(() => '?').join(',')})`,
+					...others
+				)
+			: [],
 		db.all<MessageRow & { conversation_id: string }>(
 			`SELECT m.*, m.conversation_id FROM dm_messages m INDEXED BY dm_messages_seq
 			  WHERE ${page.map(() => '(m.conversation_id = ? AND m.seq = ?)').join(' OR ')}`,
 			// A receiver of a request sees the request's own message as the preview.
 			...page.flatMap((r) => [
 				r.conversation_id,
-				r.state !== 'active' && r.requester_id !== me.id ? Math.min(r.last_seq, 2) : r.last_seq
+				r.kind !== 'group' && r.state !== 'active' && r.requester_id !== me.id
+					? Math.min(r.last_seq, 2)
+					: r.last_seq
 			])
 		)
 	]);
@@ -1041,15 +1128,24 @@ export async function inbox(
 					: last.kind === 'image'
 						? 'Photo'
 						: await decryptOrNull(env, last.body_enc);
+		const group = r.kind === 'group';
 		items.push({
 			id: r.conversation_id,
-			name: u?.status === 'active' ? u.display_name : u ? 'Cleed member' : 'Deleted account',
-			handle: u?.handle ?? null,
+			name: group
+				? (r.name ?? 'Group')
+				: u?.status === 'active'
+					? u.display_name
+					: u
+						? 'Cleed member'
+						: 'Deleted account',
+			handle: group ? null : (u?.handle ?? null),
+			group,
 			preview: lastText && mask ? maskText(lastText) : lastText,
 			previewMine: last?.sender_id === me.id,
 			unread: r.unread,
 			muted: !!r.muted,
-			waitingOnThem: r.state !== 'active' && r.state !== 'closed' && r.requester_id === me.id,
+			waitingOnThem:
+				!group && r.state !== 'active' && r.state !== 'closed' && r.requester_id === me.id,
 			teen: r.teen,
 			trusted: !!r.trusted_id,
 			at: r.last_message_at
@@ -1174,7 +1270,7 @@ export async function reportConversation(
 		note,
 		messageIds: ids,
 		priority,
-		subjectId: otherId(c.pair_key, me.id)
+		subjectId: c.kind === 'group' ? null : otherId(c.pair_key, me.id)
 	});
 	wait(p.catch(() => {}));
 	await p;

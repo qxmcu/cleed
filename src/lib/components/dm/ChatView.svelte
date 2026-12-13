@@ -18,7 +18,8 @@
 		ImagePlus,
 		TriangleAlert,
 		Check,
-		CheckCheck
+		CheckCheck,
+		Users
 	} from '@lucide/svelte';
 	import Avatar from '../Avatar.svelte';
 	import Button from '../Button.svelte';
@@ -28,6 +29,7 @@
 	import TextField from '../TextField.svelte';
 	import RelativeTime from '../RelativeTime.svelte';
 	import GifPicker, { type PickedGif } from '../GifPicker.svelte';
+	import GroupInfo from './GroupInfo.svelte';
 	import { api } from '#lib/client/api.ts';
 	import { compressImage } from '#lib/client/compress.ts';
 	import { toast } from '../toast.svelte.ts';
@@ -45,6 +47,8 @@
 	const chat = new Chat(initial);
 	const c = $derived(chat.conversation);
 	const other = $derived(c.other);
+	const group = $derived(c.group);
+	let infoOpen = $state(false);
 
 	let scroller = $state<HTMLDivElement>();
 	let atBottom = true;
@@ -163,12 +167,12 @@
 
 	async function answer(kind: 'accept' | 'decline') {
 		busy = true;
-		const res = await api(`/dm/${c.id}/${kind}`, { method: 'POST' });
+		const res = await api(`/${group ? 'groups' : 'dm'}/${c.id}/${kind}`, { method: 'POST' });
 		busy = false;
 		if (!res.ok) return toast('error', res.message);
 		await invalidate('dm:inbox');
 		if (kind === 'decline') {
-			toast('success', 'Request declined');
+			toast('success', group ? 'Invitation declined' : 'Request declined');
 			await goto('/messages?folder=requests');
 		} else await chat.refresh();
 	}
@@ -204,6 +208,7 @@
 			reportIds = [];
 			reportOpen = true;
 		} else if (id === 'block') blockOpen = true;
+		else if (id === 'info') infoOpen = true;
 		else if (id === 'clear') clearOpen = true;
 	}
 
@@ -240,7 +245,13 @@
 			...(m.editable && canAct ? [{ id: 'edit', label: 'Edit' }] : []),
 			{ id: 'delete-me', label: 'Delete for me' },
 			...(m.mine && !m.deleted
-				? [{ id: 'delete-all', label: 'Delete for both', danger: true }]
+				? [
+						{
+							id: 'delete-all',
+							label: group ? 'Delete for everyone' : 'Delete for both',
+							danger: true
+						}
+					]
 				: []),
 			...(!m.mine && !m.deleted ? [{ id: 'report', label: 'Report', danger: true }] : [])
 		];
@@ -297,9 +308,10 @@
 	const lastMine = $derived([...chat.messages].reverse().find((m) => m.mine && !m.deleted));
 	const canSend = $derived(c.state === 'active' && !c.closed && !c.blocked);
 	const headerItems = $derived([
+		...(group && !c.waitingOnMe ? [{ id: 'info', label: 'Group info and members' }] : []),
 		{ id: 'mute', label: c.muted ? 'Unmute' : 'Mute notifications' },
 		{ id: 'report', label: 'Report conversation', danger: true, separatorBefore: true },
-		...(c.blocked ? [] : [{ id: 'block', label: `Block ${other.name}`, danger: true }]),
+		...(c.blocked || group ? [] : [{ id: 'block', label: `Block ${other.name}`, danger: true }]),
 		{ id: 'clear', label: 'Delete conversation for me', danger: true }
 	]);
 </script>
@@ -309,9 +321,27 @@
 		<a class="icon-btn back" href="/messages" aria-label="Back to messages">
 			<ArrowLeft size={20} strokeWidth={1.5} aria-hidden="true" />
 		</a>
-		<Avatar name={other.name} size={32} decorative />
+		{#if group}
+			<span class="group-icon" aria-hidden="true"><Users size={18} strokeWidth={1.5} /></span>
+		{:else}
+			<Avatar name={other.name} size={32} decorative />
+		{/if}
 		<div class="who">
-			{#if other.handle}
+			{#if group}
+				<button
+					type="button"
+					class="name group-name"
+					onclick={() => (infoOpen = true)}
+					disabled={c.waitingOnMe}
+				>
+					{group.name}
+				</button>
+				<span class="members-line">
+					{group.memberCount}
+					{group.memberCount === 1 ? 'member' : 'members'}{#if group.community}
+						· c/{group.community.slug}{/if}
+				</span>
+			{:else if other.handle}
 				<a class="name" href="/@{other.handle}">{other.name}</a>
 			{:else}
 				<span class="name">{other.name}</span>
@@ -357,6 +387,9 @@
 					<li class="system"><p>{m.text}</p></li>
 				{:else}
 					<li class="msg" class:mine={m.mine}>
+						{#if group && !m.mine && m.senderId}
+							<span class="sender">{group.people[m.senderId]?.name ?? 'Former member'}</span>
+						{/if}
 						<div class="bubble-row">
 							<div class="bubble" class:deleted={m.deleted}>
 								{#if m.replyTo}
@@ -471,12 +504,27 @@
 		</ol>
 	</div>
 
-	<p class="typing" aria-live="polite">{chat.typing ? `${other.name} is typing…` : ''}</p>
+	<p class="typing" aria-live="polite">
+		{chat.typing ? `${group ? 'Someone' : other.name} is typing…` : ''}
+	</p>
 
 	{#if c.blocked}
 		<p class="notice">You can’t message each other. Blocking stops all messages both ways.</p>
 	{:else if c.closed}
 		<p class="notice">This conversation is closed. You can still read it.</p>
+	{:else if c.waitingOnMe && group}
+		<div class="request" role="region" aria-label="Group invitation">
+			<p>
+				You were invited to <strong>{group.name}</strong>. Join to read new messages and reply, or
+				decline and it goes away.
+			</p>
+			<div class="actions">
+				<Button variant="primary" loading={busy} onclick={() => answer('accept')}>
+					Join group
+				</Button>
+				<Button onclick={() => answer('decline')}>Decline</Button>
+			</div>
+		</div>
 	{:else if c.waitingOnMe}
 		<div class="request" role="region" aria-label="Message request">
 			<p>
@@ -586,10 +634,26 @@
 	onconfirm={clearForMe}
 >
 	<p>
-		It disappears from your Messages. {other.name} still has their copy. Messages are deleted for good
-		30 days after you both delete them.
+		It disappears from your Messages. {group
+			? 'Other members still have'
+			: `${other.name} still has`}
+		their copy. Messages are deleted for good 30 days after you both delete them.
 	</p>
 </Dialog>
+
+{#if group}
+	<GroupInfo
+		bind:open={infoOpen}
+		id={c.id}
+		{group}
+		onchange={() => void chat.refresh()}
+		onleave={async () => {
+			await invalidate('dm:inbox');
+			toast('success', 'You left the group');
+			await goto('/messages');
+		}}
+	/>
+{/if}
 
 {#if c.allows.gifs}
 	<GifPicker bind:open={gifOpen} allowUpload={c.allows.photos} onpick={sendGif} />
@@ -640,6 +704,40 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.group-icon {
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border-radius: 50%;
+		background: var(--hover);
+	}
+
+	.group-name {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		font: inherit;
+		font-weight: 600;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.group-name:focus-visible {
+		outline: var(--focus-ring);
+	}
+
+	.members-line,
+	.sender {
+		color: var(--muted);
+		font-size: var(--text-caption);
+	}
+
+	.sender {
+		display: block;
+		margin: 0 0 2px var(--space-2);
 	}
 
 	.trusted {
