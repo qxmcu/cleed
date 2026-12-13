@@ -55,11 +55,34 @@
 		current: boolean;
 		description: string;
 		visibility: Visibility;
-		details: CareerDetails & { skills: string[]; mediaLinks: string[] };
+		details: Required<CareerDetails>;
 		builds: string[];
 	};
 	const draftKey = untrack(() => `cleed:career:${entry?.id ?? `new:${kind}`}`);
 	const split = (ym: string | null) => (ym ? ym.split('-') : ['', '']) as [string, string];
+	// Bindable controls need concrete values, including when a stored entry omits optional fields.
+	function draftDetails(details: CareerDetails = {}): Draft['details'] {
+		return {
+			employmentType: details.employmentType ?? '',
+			location: details.location ?? '',
+			locationType: details.locationType ?? '',
+			skills: details.skills ?? [],
+			mediaLinks: [...(details.mediaLinks ?? []), '', '', ''].slice(0, 3),
+			degree: details.degree ?? '',
+			field: details.field ?? '',
+			grade: details.grade ?? '',
+			activities: details.activities ?? '',
+			noExpiry: details.noExpiry ?? false,
+			credentialId: details.credentialId ?? '',
+			credentialUrl: details.credentialUrl ?? '',
+			cause: details.cause ?? '',
+			associatedWith: details.associatedWith ?? '',
+			proficiency: details.proficiency ?? '',
+			level: details.level ?? '',
+			number: details.number ?? ''
+		};
+	}
+
 	function fromEntry(): Draft {
 		const [sy, sm] = split(entry?.start ?? null);
 		const [ey, em] = split(entry?.end ?? null);
@@ -73,11 +96,7 @@
 			current: entry?.current ?? false,
 			description: entry?.description ?? '',
 			visibility: entry?.visibility ?? defaultVisibility,
-			details: {
-				...entry?.details,
-				skills: entry?.details.skills ?? [],
-				mediaLinks: [...(entry?.details.mediaLinks ?? []), '', '', ''].slice(0, 3)
-			},
+			details: draftDetails(entry?.details),
 			builds: entry?.builds.map((b) => b.id) ?? []
 		};
 	}
@@ -89,7 +108,10 @@
 	onMount(() => {
 		try {
 			const raw = localStorage.getItem(draftKey);
-			if (raw) d = JSON.parse(raw) as Draft;
+			if (raw) {
+				const stored = JSON.parse(raw) as Draft;
+				d = { ...stored, details: draftDetails(stored.details) };
+			}
 		} catch {
 			localStorage.removeItem(draftKey);
 		}
@@ -175,6 +197,7 @@
 		details.mediaLinks = d.details.mediaLinks.filter((l) => l.trim());
 		if (!details.skills?.length) delete details.skills;
 		if (!details.mediaLinks.length) delete details.mediaLinks;
+		if (!details.associatedWith) delete details.associatedWith;
 		const body = {
 			kind,
 			title: d.title,
