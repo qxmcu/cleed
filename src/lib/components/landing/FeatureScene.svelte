@@ -9,6 +9,9 @@
 		| 'portfolio'
 		| 'feedback'
 		| 'devlogs'
+		| 'discover'
+		| 'groups'
+		| 'reposts'
 		| 'ship-friday'
 		| 'communities'
 		| 'news'
@@ -69,6 +72,56 @@
 		<rect class="pc paper-soft" x="158" y="146" width="92" height="9" rx="3" />
 		<rect class="pc paper-soft" x="158" y="226" width="140" height="9" rx="3" />
 		<rect class="pc blue bob" x="300" y="20" width="56" height="40" rx="4" />
+	{:else if name === 'discover'}
+		<rect class="pc raised" x="56" y="44" width="288" height="66" rx="6" />
+		<rect class="pc raised" x="56" y="124" width="288" height="66" rx="6" />
+		<rect class="pc raised" x="56" y="204" width="288" height="66" rx="6" />
+		<rect class="pc terracotta" x="72" y="57" width="40" height="40" rx="8" />
+		<rect class="pc olive" x="72" y="137" width="40" height="40" rx="8" />
+		<rect class="pc blue" x="72" y="217" width="40" height="40" rx="8" />
+		<rect class="bar paper-soft" x="126" y="64" width="130" height="10" rx="3" />
+		<rect class="bar paper-soft" x="126" y="144" width="104" height="10" rx="3" />
+		<rect class="bar paper-soft" x="126" y="224" width="118" height="10" rx="3" />
+		<rect class="pc muted-fill" x="126" y="82" width="84" height="7" rx="3" />
+		<rect class="pc muted-fill" x="126" y="162" width="70" height="7" rx="3" />
+		<rect class="pc muted-fill" x="126" y="242" width="92" height="7" rx="3" />
+		<polygon class="pc ochre bob" points="304,66 318,86 290,86" />
+		<polygon class="pc ochre bob slow" points="304,146 318,166 290,166" />
+		<polygon class="pc ochre bob" points="304,226 318,246 290,246" />
+		<polygon
+			class="pc clay bob slow"
+			points="350,12 357,30 376,30 361,41 367,59 350,48 333,59 339,41 324,30 343,30"
+		/>
+		<path class="ink" pathLength="1" d="M40,290 C120,276 260,300 360,284" />
+	{:else if name === 'groups'}
+		<rect class="pc raised" x="60" y="54" width="210" height="52" rx="20" />
+		<rect class="pc olive" x="130" y="122" width="210" height="52" rx="20" />
+		<rect class="pc raised" x="60" y="190" width="170" height="52" rx="20" />
+		<rect class="pc paper-soft" x="82" y="74" width="140" height="9" rx="3" />
+		<rect class="pc paper-soft" x="152" y="142" width="150" height="9" rx="3" />
+		<rect class="pc paper-soft" x="82" y="210" width="104" height="9" rx="3" />
+		<circle class="pc terracotta" cx="140" cy="276" r="18" />
+		<circle class="pc ochre" cx="168" cy="276" r="18" />
+		<circle class="pc blue" cx="196" cy="276" r="18" />
+		<circle class="pc clay" cx="224" cy="276" r="18" />
+		<circle class="pc paper-soft bob" cx="300" cy="66" r="16" />
+		<polygon class="pc ochre bob slow" points="296,212 330,200 344,232 310,246" />
+		<path class="ink" pathLength="1" d="M252,276 C290,276 320,262 340,240" />
+	{:else if name === 'reposts'}
+		<polygon class="pc raised" points="70,70 260,50 276,190 86,212" />
+		<rect class="pc clay" x="120" y="110" width="220" height="170" rx="6" />
+		<rect class="pc ink-fill" x="140" y="130" width="140" height="10" rx="3" />
+		<rect class="pc raised" x="140" y="156" width="180" height="104" rx="6" />
+		<rect class="pc paper-soft" x="156" y="172" width="110" height="9" rx="3" />
+		<rect class="pc muted-fill" x="156" y="190" width="140" height="7" rx="3" />
+		<rect class="pc ochre" x="156" y="210" width="48" height="36" rx="4" />
+		<path
+			class="ink thick"
+			pathLength="1"
+			d="M300,40 C350,40 366,90 340,108 M340,108 L352,92 M340,108 L322,100"
+		/>
+		<path class="ink" pathLength="1" d="M60,250 C70,280 100,294 120,290" />
+		<circle class="pc terracotta bob" cx="80" cy="40" r="14" />
 	{:else if name === 'ship-friday'}
 		<rect class="pc olive" x="104" y="186" width="64" height="94" rx="3" />
 		<rect class="pc terracotta" x="168" y="150" width="64" height="130" rx="3" />

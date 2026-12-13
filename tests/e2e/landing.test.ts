@@ -42,8 +42,11 @@ test('feature story and safety section render and reveal on scroll', async ({ pa
 		'A portfolio that shows what you shipped.',
 		'Feedback that actually helps.',
 		'Communities for what you build.',
-		'Tech news, picked for builders.',
-		'Private messages, safe by default.'
+		'A launch pad for every build.',
+		'Group chats for your crew.',
+		'Private messages, safe by default.',
+		'Pass it on, or add your take.',
+		'Tech news, tuned to your interests.'
 	]) {
 		const h = page.getByRole('heading', { name, level: 3 });
 		await h.scrollIntoViewIfNeeded();
@@ -53,6 +56,7 @@ test('feature story and safety section render and reveal on scroll', async ({ pa
 	await safety.scrollIntoViewIfNeeded();
 	await expect(page.getByRole('heading', { name: 'Humans decide' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Teen accounts' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'AI slop marks' })).toBeVisible();
 	const card = page.locator('.safety-grid li').first();
 	await expect(card).toHaveClass(/\bin\b/);
 	await expect(card).toHaveCSS('opacity', '1');

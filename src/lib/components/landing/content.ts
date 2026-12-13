@@ -45,6 +45,17 @@ export const CHAPTERS: Chapter[] = [
 		]
 	},
 	{
+		scene: 'discover',
+		kicker: 'Discover',
+		title: 'A launch pad for every build.',
+		body: 'List your build with a logo, a tagline and its links, and let builders upvote what they would actually use.',
+		points: [
+			'Leaderboards for today, this week, this month and all time',
+			'A New board, so fresh builds get seen too',
+			'Fair by design: no voting on your own build, and new accounts wait a week to vote'
+		]
+	},
+	{
 		scene: 'ship-friday',
 		kicker: 'Ship Friday',
 		title: 'Launch on Friday, with everyone.',
@@ -59,18 +70,40 @@ export const CHAPTERS: Chapter[] = [
 		scene: 'communities',
 		kicker: 'Communities',
 		title: 'Communities for what you build.',
-		body: 'Official communities with their own rules, pinned posts and moderators, plus discussions where the best answer rises to the top.',
+		body: 'Communities with their own rules, pinned posts and moderators, plus discussions where the best answer rises to the top.',
 		points: [
+			'Private, invite-only communities for your team, club or class',
 			'Rules are shown before you post, not after you break them',
-			'Ask a question and mark the top answer',
-			'Every community keeps its own public modlog'
+			'Ask a question, mark the top answer, and add a photo or GIF to a comment'
+		]
+	},
+	{
+		scene: 'groups',
+		kicker: 'Group chats',
+		title: 'Group chats for your crew.',
+		body: 'Start a private group with friends, or open a chat for a whole community that any member can join.',
+		points: [
+			'Up to 250 people, with names, mods and invitations',
+			'Owners pick the mods, and mods invite and remove people',
+			'Groups never mix under-18s and adults'
+		]
+	},
+	{
+		scene: 'reposts',
+		kicker: 'Reposts',
+		title: 'Pass it on, or add your take.',
+		body: 'Repost a post, build or news story to your followers, or quote it with your own words to start a conversation.',
+		points: [
+			'Quotes show the original right inside your post',
+			'Authors hear when someone quotes them',
+			'Followers see “reposted by” in their Following feed'
 		]
 	},
 	{
 		scene: 'news',
 		kicker: 'News',
-		title: 'Tech news, picked for builders.',
-		body: 'Stories from India and the world, sorted into AI, Security, Web and Open source. Summaries written by AI are always labelled as AI.',
+		title: 'Tech news, tuned to your interests.',
+		body: 'Stories from India and the world, matched to the topics you pick from 44 interests, from AI and Web to Space and Climate tech. Summaries written by AI are always labelled as AI.',
 		points: [
 			'Read in Cleed or at the source, always credited',
 			'Start a discussion on any story',
@@ -83,7 +116,7 @@ export const CHAPTERS: Chapter[] = [
 		title: 'Private messages, safe by default.',
 		body: 'Message other builders directly. A first message arrives as a request the other person can accept, decline, block or report.',
 		points: [
-			'Replies, reactions, and read receipts you can turn off',
+			'Replies, reactions, photos and GIFs, and read receipts you can turn off',
 			'Messages are encrypted at rest on Cleed’s servers',
 			'Under-18s talk only to teens they follow back, or to Trusted colleagues a parent approves'
 		]
@@ -138,6 +171,21 @@ export const SAFETY: SafetyItem[] = [
 		title: 'Trusted colleagues',
 		text: 'Teens choose who can message them. An adult needs the parent’s approval first, and parents can remove anyone.',
 		tone: 'terracotta'
+	},
+	{
+		title: 'AI slop marks',
+		text: 'Members can mark low-effort AI posts. The label appears only after many marks and never hides or ranks anything down. For under-18s it reads kindly: “Used AI, needs improvement”.',
+		tone: 'clay'
+	},
+	{
+		title: 'Teen-safe group chats',
+		text: 'Group chats never mix under-18s and adults, and chats with teens use only Cleed’s own GIF set.',
+		tone: 'terracotta'
+	},
+	{
+		title: 'Chats that tidy themselves',
+		text: 'Chat photos expire after 30 days and never appear on public pages. Older history is packed away, encrypted.',
+		tone: 'ochre'
 	},
 	{
 		title: 'Report and block',
