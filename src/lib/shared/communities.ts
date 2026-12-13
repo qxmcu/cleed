@@ -1,0 +1,62 @@
+// Community rules shared by the server and the forms (build-spec › Create community).
+export const COMMUNITY_CATEGORIES = [
+	{ id: 'technology', label: 'Technology' },
+	{ id: 'programming', label: 'Programming' },
+	{ id: 'ai', label: 'AI' },
+	{ id: 'security', label: 'Security' },
+	{ id: 'opensource', label: 'Open source' },
+	{ id: 'projects', label: 'Projects' },
+	{ id: 'design', label: 'Design' },
+	{ id: 'help', label: 'Help' },
+	{ id: 'careers', label: 'Careers' },
+	{ id: 'fun', label: 'Fun' },
+	{ id: 'regional', label: 'Regional' },
+	{ id: 'other', label: 'Other' }
+] as const;
+export type CommunityCategory = (typeof COMMUNITY_CATEGORIES)[number]['id'];
+
+export const BANNER_COLORS = ['terracotta', 'ochre', 'olive', 'dusty-blue', 'clay'] as const;
+export const BANNER_MOTIFS = ['leaf', 'spiral', 'sun', 'wave', 'comb', 'seed'] as const;
+export type BannerColor = (typeof BANNER_COLORS)[number];
+
+export const COMMUNITY_SORTS = ['active', 'newest', 'az'] as const;
+export type CommunitySort = (typeof COMMUNITY_SORTS)[number];
+export const COMMUNITY_POST_SORTS = ['hot', 'new', 'top'] as const;
+export type CommunityPostSort = (typeof COMMUNITY_POST_SORTS)[number];
+
+export const NAME_MIN = 3;
+export const NAME_MAX = 21;
+export const ONE_LINER_MAX = 100;
+export const DESCRIPTION_MAX = 1000;
+export const RULES_MAX = 10;
+export const OWNED_MAX = 3;
+export const CREATE_KARMA = 100;
+export const CREATE_DAYS = 30;
+export const PINNED_MAX = 3;
+export const RESERVED_SLUGS = [
+	'new',
+	'admin',
+	'mod',
+	'mods',
+	'cleed',
+	'official',
+	'support',
+	'all'
+];
+
+export const NOTIFY_LEVELS = [
+	{ id: 'all', label: 'All posts' },
+	{ id: 'highlights', label: 'Highlights' },
+	{ id: 'off', label: 'Off' }
+] as const;
+export type NotifyLevel = (typeof NOTIFY_LEVELS)[number]['id'];
+
+export function communitySlug(name: string) {
+	return name
+		.normalize('NFKD')
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.slice(0, NAME_MAX)
+		.replace(/-+$/, '');
+}

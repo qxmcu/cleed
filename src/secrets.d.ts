@@ -21,6 +21,8 @@ interface __BaseEnv_Env {
 	UPLOADS_ENABLED: string;
 	/** "true" opens sign-up for 14–17 year olds (parent consent). Off in production until email works. */
 	TEEN_SIGNUP_ENABLED?: string;
+	/** "true" opens /c/new to Builders with 100+ karma and 30+ days (admins can always create). */
+	COMMUNITY_CREATE_OPEN?: string;
 	VAPID_SUBJECT: string;
 	/** R2 bucket for images; bound once R2 is enabled on the account. */
 	MEDIA?: R2Bucket;

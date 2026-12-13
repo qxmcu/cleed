@@ -17,6 +17,7 @@
 		// Image uploads stay off until R2 is enabled and bound as MEDIA.
 		"UPLOADS_ENABLED": "false",
 		"TEEN_SIGNUP_ENABLED": "false",
+		"COMMUNITY_CREATE_OPEN": "false",
 		"VAPID_SUBJECT": "https://cleed.qxmcu.workers.dev"
 	},
 	"d1_databases": [
