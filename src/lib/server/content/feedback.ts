@@ -6,7 +6,7 @@ import type { Db } from '../db.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { ApiError, errors } from '../errors.ts';
 import { ulid } from '../../shared/ulid.ts';
-import { isAdmin, masksSwears, type Actor } from '../permissions.ts';
+import { canSeeMature, isAdmin, masksSwears, type Actor } from '../permissions.ts';
 import { maskText } from './swears.ts';
 import { notify } from '../notify/notify.ts';
 import {
@@ -453,13 +453,16 @@ export async function listFeedback(
 		feedback_private: number;
 		status: string;
 		edited_at: number | null;
+		is_mature: number;
 	}>(
-		'SELECT p.author_id, b.feedback_private, p.status, p.edited_at FROM builds b JOIN posts p ON p.id = b.post_id WHERE b.post_id = ?',
+		'SELECT p.author_id, b.feedback_private, p.status, p.edited_at, p.is_mature FROM builds b JOIN posts p ON p.id = b.post_id WHERE b.post_id = ?',
 		buildId
 	);
 	if (!b || (b.status !== 'live' && !(me && (me.id === b.author_id || isAdmin(me)))))
 		throw errors.notFound();
 	const isAuthor = !!me && me.id === b.author_id;
+	if (b.is_mature && (me?.ageBand !== '18+' || (!canSeeMature(me) && !isAuthor)))
+		throw errors.notFound();
 	const seeAll = !b.feedback_private || isAuthor || (!!me && isAdmin(me));
 	const cur = decode(opts.cursor);
 	const keyExpr =

@@ -15,11 +15,15 @@ import { jobRoutes } from './jobs.ts';
 import { builderRoutes } from './builder.ts';
 import { reportRoutes } from './reports.ts';
 import { buildRoutes } from './builds.ts';
+import { loadAppealSession, type AppealSession } from '../auth/appeal-session.ts';
+import { appealRouteAllowed } from '../moderation/policy.ts';
+import { requireAdmin } from '../moderation/cases.ts';
+import { moderationRoutes } from './moderation.ts';
 import { profileRoutes } from './profile.ts';
 
 export type ApiEnv = {
 	Bindings: Env;
-	Variables: { me: SessionUser | null; db: Db };
+	Variables: { me: SessionUser | null; appeal: AppealSession | null; db: Db };
 };
 
 /**
@@ -32,11 +36,25 @@ export function createApi() {
 	api.use('*', async (c, next) => {
 		const db = new Db(c.env.DB, c.env.APP_ENV === 'development');
 		c.set('db', db);
+		const appeal = await loadAppealSession(c.env, db, c.req.raw);
+		c.set('appeal', appeal);
+		const path = c.req.path.replace(/\/$/, '');
+		if (appeal && !appealRouteAllowed(path, c.req.method, appeal.caseId)) throw errors.forbidden();
 		const known = requestUsers.get(c.req.raw);
 		c.set(
 			'me',
-			known !== undefined ? known : await loadSession(c.env, db, sessionTokenFrom(c.req.raw))
+			appeal
+				? null
+				: known !== undefined
+					? known
+					: await loadSession(c.env, db, sessionTokenFrom(c.req.raw))
 		);
+		if (/^\/api\/admin(?:\/|$)/.test(path)) {
+			requireAdmin(c.get('me'));
+			c.header('cache-control', 'private, no-store');
+		}
+		if (appeal || /^\/api\/appeals(?:\/|$)/.test(path))
+			c.header('cache-control', 'private, no-store');
 		await next();
 		if (c.env.APP_ENV === 'development') c.header('x-rows-read', String(db.rowsRead));
 	});
@@ -54,6 +72,7 @@ export function createApi() {
 	api.route('/', reportRoutes());
 	api.route('/', buildRoutes());
 	api.route('/', profileRoutes());
+	api.route('/', moderationRoutes());
 
 	api.notFound(() => toErrorResponse(errors.notFound(), ulid()));
 	api.onError((err) => toErrorResponse(err, ulid()));

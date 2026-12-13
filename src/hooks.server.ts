@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { CSRF_COOKIE, CSRF_HEADER, assertCsrf, newCsrfToken } from '#lib/server/csrf.ts';
-import { toErrorResponse } from '#lib/server/errors.ts';
+import { errors, toErrorResponse } from '#lib/server/errors.ts';
 import { applySecurityHeaders } from '#lib/server/headers.ts';
 import { enforceRateLimit } from '#lib/server/ratelimit.ts';
 import { DEFAULT_THEME, THEME_COOKIE, parseTheme } from '#lib/shared/theme.ts';
@@ -9,6 +9,8 @@ import { ulid } from '#lib/shared/ulid.ts';
 import { loadSession, sessionTokenFrom } from '#lib/server/auth/session.ts';
 import { Db } from '#lib/server/db.ts';
 import { requestUsers } from '#lib/server/api/context.ts';
+import { loadAppealSession } from '#lib/server/auth/appeal-session.ts';
+import { appealRouteAllowed } from '#lib/server/moderation/policy.ts';
 import { loadShellUser } from '#lib/server/shell.ts';
 
 // Paths a member who hasn't finished onboarding may still open.
@@ -32,6 +34,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.csrfToken = token;
 	event.locals.user = null;
 	event.locals.me = null;
+	event.locals.appeal = null;
 
 	try {
 		if (!SAFE.has(request.method)) {
@@ -62,7 +65,18 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	const db = new Db(env.DB, env.APP_ENV === 'development');
-	const me = await loadSession(env, db, sessionTokenFrom(request));
+	const appeal = await loadAppealSession(env, db, request);
+	event.locals.appeal = appeal;
+	const path = url.pathname.replace(/\/$/, '') || '/';
+	if (appeal && !appealRouteAllowed(path, request.method, appeal.caseId)) {
+		return applySecurityHeaders(toErrorResponse(errors.forbidden(), event.locals.requestId));
+	}
+	const me = appeal ? null : await loadSession(env, db, sessionTokenFrom(request));
+	if (/^\/admin(?:\/|$)/.test(path) && (!me || me.role !== 'admin' || me.status !== 'active')) {
+		return applySecurityHeaders(
+			toErrorResponse(me ? errors.forbidden() : errors.unauthorized(), event.locals.requestId)
+		);
+	}
 	event.locals.me = me;
 	requestUsers.set(request, me);
 	if (me && !url.pathname.startsWith('/api/')) {

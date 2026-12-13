@@ -12,6 +12,7 @@ declare global {
 		interface Locals {
 			requestId: string;
 			csrfToken: string;
+			appeal: import('#lib/server/auth/appeal-session.ts').AppealSession | null;
 			theme: import('#lib/shared/theme.ts').Theme;
 			/** What the app shell shows about the signed-in member, or null. */
 			user: import('#lib/shared/view-types.ts').ShellUser | null;

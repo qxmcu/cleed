@@ -31,6 +31,9 @@ import {
 	type ProviderIdentity
 } from './providers.ts';
 import { loadSession, prepareSession, SESSION_COOKIE, sessionTokenFrom } from './session.ts';
+import { APPEAL_COOKIE, startAppealSession } from './appeal-session.ts';
+import { expireTrackA } from '../moderation/cases.ts';
+import { control } from '../moderation/review.ts';
 
 export const OAUTH_COOKIE = '__Host-cleed_oauth';
 export const PENDING_COOKIE = '__Host-cleed_pending';
@@ -42,7 +45,7 @@ type OAuthState = {
 	s: string; // state
 	v: string; // PKCE verifier
 	n: string; // next
-	m: 'signin' | 'link' | 'repos';
+	m: 'signin' | 'link' | 'repos' | 'appeal';
 	u?: string; // user id when linking or checking repos
 };
 
@@ -75,6 +78,9 @@ export async function startOAuth(
 		return redirect(signinError('rate_limited'));
 	}
 	const next = safeNext(url.searchParams.get('next'));
+	const appeal = url.searchParams.get('appeal');
+	if (appeal !== null && appeal !== 'latest' && !/^[0-9A-Z]{26}$/.test(appeal))
+		return redirect(signinError('state'));
 	const linking = url.searchParams.get('link') === '1';
 	// ?repos=verify (/verify-builder) or ?repos=sync (Settings › Connections): a signed-in
 	// member re-checks their GitHub/GitLab repos and gets a fresh 30-minute import grant.
@@ -96,8 +102,8 @@ export async function startOAuth(
 		p: provider,
 		s: randomToken(24),
 		v: randomToken(48),
-		n: reposBack ?? (linking ? '/settings/sign-in' : next),
-		m: reposBack ? 'repos' : linking ? 'link' : 'signin',
+		n: appeal ?? reposBack ?? (linking ? '/settings/sign-in' : next),
+		m: appeal ? 'appeal' : reposBack ? 'repos' : linking ? 'link' : 'signin',
 		u: userId
 	};
 	const cookie = await seal(env.DATA_KEY, OAUTH_COOKIE, state, OAUTH_TTL_MS);
@@ -159,18 +165,42 @@ export async function oauthCallback(
 		return fail('unverified', { provider });
 	}
 
-	const banHash = await keyedHash(env.DATA_KEY, 'ban', `${provider}:${identity.providerUserId}`);
-	const banned = await env.DB.prepare('SELECT 1 FROM ban_fingerprints WHERE hmac = ?')
-		.bind(banHash)
-		.first();
-	if (banned) return fail('banned');
-
 	const existing = await env.DB.prepare(
 		`SELECT i.user_id, u.status, u.onboarding_step FROM identities i JOIN users u ON u.id = i.user_id
 		  WHERE i.provider = ? AND i.provider_user_id = ?`
 	)
 		.bind(provider, identity.providerUserId)
 		.first<{ user_id: string; status: string; onboarding_step: number }>();
+
+	if (state.m === 'appeal') {
+		if (!existing) return fail('banned');
+		return (
+			(await startAppealSession(env, existing.user_id, state.n === 'latest' ? null : state.n, [
+				...clear,
+				clearCookie(PENDING_COOKIE)
+			])) ?? fail('banned')
+		);
+	}
+	if (existing?.status === 'banned' && state.m === 'signin') {
+		await expireTrackA(env, Date.now(), existing.user_id);
+		const current = await env.DB.prepare('SELECT status FROM users WHERE id = ?')
+			.bind(existing.user_id)
+			.first<string>('status');
+		if (current === 'banned') {
+			return (
+				(await startAppealSession(env, existing.user_id, null, [
+					...clear,
+					clearCookie(PENDING_COOKIE)
+				])) ?? fail('banned')
+			);
+		}
+		if (current) existing.status = current;
+	}
+	const banHash = await keyedHash(env.DATA_KEY, 'ban', `${provider}:${identity.providerUserId}`);
+	const banned = await env.DB.prepare('SELECT 1 FROM ban_fingerprints WHERE hmac = ?')
+		.bind(banHash)
+		.first();
+	if (banned || existing?.status === 'banned') return fail('banned');
 
 	if (state.m === 'link') {
 		return linkIdentity(env, request, state, identity, existing?.user_id ?? null, clear, waitUntil);
@@ -191,6 +221,19 @@ export async function oauthCallback(
 	if (existing) {
 		if (existing.status === 'banned') return fail('banned');
 		return signInExisting(env, request, existing.user_id, existing, state.n, clear, waitUntil);
+	}
+
+	const db = new Db(env.DB);
+	if (await control(db, 'signup_paused', false)) return fail('signup_paused');
+	if (await control(db, 'viral_mode', false)) {
+		// A queue position is anonymous. No identity is persisted before onboarding.
+		const now = new Date().toISOString().slice(0, 10);
+		const position = await db.first<{ value: number }>(
+			`INSERT INTO counters (key, value) VALUES (?, 1)
+			 ON CONFLICT (key) DO UPDATE SET value = value + 1 RETURNING value`,
+			'signup_queue:' + now
+		);
+		return fail('viral_mode', { position: String(position?.value ?? 1) });
 	}
 
 	// New identity. Never merge by email: if the verified email already belongs to an account,
@@ -260,7 +303,12 @@ async function signInExisting(
 	}
 	const location =
 		user.status === 'onboarding' ? `/onboarding/${Math.min(user.onboarding_step, 5)}` : next;
-	return redirect(location, [...clear, clearCookie(PENDING_COOKIE), ...session.cookies]);
+	return redirect(location, [
+		...clear,
+		clearCookie(PENDING_COOKIE),
+		clearCookie(APPEAL_COOKIE),
+		...session.cookies
+	]);
 }
 
 async function linkIdentity(

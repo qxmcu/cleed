@@ -186,7 +186,7 @@ export async function hubTimeline(
 		`SELECT p.id, p.type, p.title, p.body, p.body_masked, p.slug, p.comment_count, p.created_at, b.name, u.display_name
 		   FROM posts p INDEXED BY posts_hub_created
 		   LEFT JOIN builds b ON b.post_id = p.id LEFT JOIN users u ON u.id = p.author_id
-		  WHERE p.hub_id = ? AND p.status = 'live' AND p.type IN (${types.map(() => '?').join(',')})
+		  WHERE p.hub_id = ? AND p.status = 'live' AND p.is_mature = 0 AND p.type IN (${types.map(() => '?').join(',')})
 		    ${cur ? 'AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?))' : ''}
 		  ORDER BY p.created_at DESC, p.id DESC LIMIT ?`,
 		hubId,
@@ -248,7 +248,7 @@ export async function loadHubPage(
 		}>(
 			`SELECT p.id, p.slug, b.name, b.one_liner, b.build_status, b.stack, b.cover_key, p.score, b.build_score
 			   FROM posts p INDEXED BY posts_hub_created JOIN builds b ON b.post_id = p.id
-			  WHERE p.hub_id = ? AND p.type = 'build' AND p.status = 'live' ORDER BY p.created_at DESC LIMIT 25`,
+			  WHERE p.hub_id = ? AND p.type = 'build' AND p.status = 'live' AND p.is_mature = 0 ORDER BY p.created_at DESC LIMIT 25`,
 			h.id
 		),
 		me

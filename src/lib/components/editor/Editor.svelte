@@ -71,6 +71,10 @@
 	let ackOpen = $state(false);
 	let human: HumanCheck | undefined = $state();
 	let contentAck = false;
+	let suggestedMature = $state('');
+	let checkedMature = '';
+	const draftText = () =>
+		[d.title, d.body, d.type === 'build' ? d.build.oneLiner : ''].filter(Boolean).join('\n');
 
 	const TYPES = $derived(
 		[
@@ -262,6 +266,23 @@
 		if (busy || !check()) return;
 		busy = true;
 		error = null;
+		const content = draftText();
+		if (data.adult && !d.isMature && content && checkedMature !== content) {
+			const result = await api<{ suggest: boolean }>('/moderation/suggest', {
+				body: { kind: 'mature', text: content }
+			});
+			if (draftText() !== content) {
+				busy = false;
+				return;
+			}
+			checkedMature = content;
+			if (!d.isMature && result.ok && result.data.suggest) {
+				suggestedMature = content;
+				busy = false;
+				return;
+			}
+		}
+		suggestedMature = '';
 		const token = human ? await human.token() : null;
 		const res = data.editId
 			? await api<{ url: string }>(`/posts/${data.editId}`, {
@@ -493,6 +514,30 @@
 		<Select label="Feedback mode" options={FEEDBACK} bind:value={d.feedbackMode} />
 		{#if data.adult}
 			<Toggle bind:checked={d.isMature}>Mature</Toggle>
+			{#if suggestedMature && suggestedMature === draftText() && !d.isMature}
+				<div role="status">
+					<p>This may need a Mature label.</p>
+					<Button
+						size="sm"
+						onclick={() => {
+							d.isMature = true;
+							suggestedMature = '';
+						}}
+					>
+						Mark Mature
+					</Button>
+					<Button
+						size="sm"
+						variant="ghost"
+						onclick={() => {
+							suggestedMature = '';
+							void submit();
+						}}
+					>
+						Post anyway
+					</Button>
+				</div>
+			{/if}
 		{/if}
 	</div>
 

@@ -36,6 +36,8 @@
 	let error = $state<string | undefined>();
 	let ackOpen = $state(false);
 	let contentAck = false;
+	let nudge = $state('');
+	let checked = '';
 
 	async function submit(e?: Event) {
 		e?.preventDefault();
@@ -46,6 +48,23 @@
 		}
 		busy = true;
 		error = undefined;
+		const submission = body;
+		if (submission !== checked) {
+			const check = await api<{ suggest: boolean }>('/moderation/suggest', {
+				body: { kind: 'tone', text: submission }
+			});
+			if (body !== submission) {
+				busy = false;
+				return;
+			}
+			checked = submission;
+			if (check.ok && check.data.suggest) {
+				nudge = submission;
+				busy = false;
+				return;
+			}
+		}
+		nudge = '';
 		const res = editId
 			? await api(`/comments/${editId}`, { method: 'PATCH', body: { body } })
 			: await api(`/posts/${postId}/comments`, { body: { body, parentId, contentAck } });
@@ -83,13 +102,29 @@
 		bind:value={body}
 		{error}
 	/>
-	<div class="row">
-		<span class="hint">Markdown works. Ctrl+Enter to post.</span>
-		{#if oncancel}<Button variant="ghost" size="sm" onclick={oncancel}>Cancel</Button>{/if}
-		<Button type="submit" variant="primary" size="sm" loading={busy} needsNetwork>
-			{editId ? 'Save comment' : parentId ? 'Post reply' : 'Post comment'}
-		</Button>
-	</div>
+	{#if nudge && nudge === body}
+		<p role="status">This reads as personal, post anyway?</p>
+		<div class="row">
+			<Button
+				variant="ghost"
+				onclick={() => {
+					nudge = '';
+					checked = '';
+				}}
+			>
+				Edit
+			</Button>
+			<Button type="submit" variant="primary" loading={busy} needsNetwork>Post anyway</Button>
+		</div>
+	{:else}
+		<div class="row">
+			<span class="hint">Markdown works. Ctrl+Enter to post.</span>
+			{#if oncancel}<Button variant="ghost" size="sm" onclick={oncancel}>Cancel</Button>{/if}
+			<Button type="submit" variant="primary" size="sm" loading={busy} needsNetwork>
+				{editId ? 'Save comment' : parentId ? 'Post reply' : 'Post comment'}
+			</Button>
+		</div>
+	{/if}
 </form>
 
 <ContentAckDialog

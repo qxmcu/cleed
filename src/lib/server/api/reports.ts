@@ -38,27 +38,62 @@ export function reportRoutes() {
 		}[m[1] as 'post'];
 		if (!(await c.get('db').first(`SELECT 1 FROM ${table} WHERE id = ?`, m[2])))
 			throw errors.notFound();
-		const already = await c
-			.get('db')
-			.first(
-				"SELECT 1 FROM reports WHERE reporter_id = ? AND target = ? AND status = 'open'",
-				me.id,
-				target
-			);
-		if (!already) {
-			await c
-				.get('db')
-				.run(
-					'INSERT INTO reports (id, reporter_id, target, reason, note) VALUES (?, ?, ?, ?, ?)',
-					ulid(),
-					me.id,
-					target,
-					reason.id === 'community_rule' && typeof body.ruleId === 'string'
-						? `community_rule:${body.ruleId.slice(0, 40)}`
-						: reason.id,
-					note || null
-				);
-		}
+		const db = c.get('db');
+		const community =
+			m[1] === 'post'
+				? await db.first<{ community_id: string | null }>(
+						'SELECT community_id FROM posts WHERE id = ?',
+						m[2]
+					)
+				: m[1] === 'comment'
+					? await db.first<{ community_id: string | null }>(
+							'SELECT p.community_id FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ?',
+							m[2]
+						)
+					: null;
+		// A verified past report is stronger evidence than account age or reputation alone.
+		const trusted = !!(await db.first(
+			`SELECT 1 FROM reports r WHERE r.reporter_id = ? AND r.status = 'actioned' AND EXISTS (
+				SELECT 1 FROM moderation_actions a WHERE a.target = r.target AND a.created_at >= r.created_at
+				AND a.actor_id IS NOT NULL AND a.action IN ('remove','ban_a','ban_b','emergency_hide')
+				AND (a.appeal_status IS NULL OR a.appeal_status = 'upheld')
+			) LIMIT 1`,
+			me.id
+		));
+		const now = Date.now();
+		const id = ulid(now);
+		const inserted = c.env.DB.prepare(
+			`INSERT INTO reports (id, reporter_id, target, reason, note, community_id, weight, created_at)
+			 SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
+				SELECT 1 FROM reports WHERE reporter_id = ? AND target = ? AND status = 'open'
+			 )`
+		).bind(
+			id,
+			me.id,
+			target,
+			reason.id === 'community_rule' && typeof body.ruleId === 'string'
+				? `community_rule:${body.ruleId.slice(0, 40)}`
+				: reason.id,
+			note || null,
+			community?.community_id ?? null,
+			trusted ? 2 : 1,
+			now,
+			me.id,
+			target
+		);
+		if (reason.id === 'spam' && trusted && (m[1] === 'post' || m[1] === 'comment')) {
+			const contentTable = m[1] === 'post' ? 'posts' : 'comments';
+			await c.env.DB.batch([
+				inserted,
+				c.env.DB.prepare(
+					`UPDATE ${contentTable} SET status = 'held', moderation_version = moderation_version + 1
+					 WHERE id = ? AND author_id != ? AND status = 'live' AND EXISTS (SELECT 1 FROM reports WHERE id = ?)
+					 AND (SELECT count(DISTINCT reporter_id) FROM reports
+						WHERE target = ? AND status = 'open' AND reason = 'spam' AND weight >= 2 AND reporter_id != ${contentTable}.author_id) >= 3`
+				).bind(m[2], me.id, id, target)
+			]);
+		} else await inserted.run();
+
 		return c.json({ ok: true }, 201);
 	});
 	return r;

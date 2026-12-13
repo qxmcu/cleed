@@ -41,7 +41,7 @@ export async function loadBuildExtras(
 		}>(
 			`SELECT p.id, p.type, p.slug, p.title, p.body, u.display_name
 			   FROM build_mentions m JOIN posts p ON p.id = m.post_id LEFT JOIN users u ON u.id = p.author_id
-			  WHERE m.build_id = ? AND p.status = 'live' ORDER BY m.created_at DESC LIMIT 10`,
+			  WHERE m.build_id = ? AND p.status = 'live' AND p.is_mature = 0 ORDER BY m.created_at DESC LIMIT 10`,
 			b.id
 		),
 		me && me.id === b.authorId

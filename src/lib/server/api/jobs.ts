@@ -1,6 +1,9 @@
 // /api/jobs/*: scheduled jobs (notification outbox, daily counter reset, ban-list sync and the
 // weekly Ship Friday scoring).
 // Only GitHub Actions calls these, signed with JOBS_HMAC_KEY.
+import { clearBacklog } from '../moderation/review.ts';
+import { dailyCount } from '../moderation/metrics.ts';
+import { expireTrackA } from '../moderation/cases.ts';
 import { Hono } from 'hono';
 import type { ApiEnv } from './app.ts';
 import { errors } from '../errors.ts';
@@ -72,18 +75,25 @@ export function jobRoutes() {
 		const now = Date.now();
 		const res = await c.env.DB.batch([
 			c.env.DB.prepare(
-				"DELETE FROM counters WHERE (key LIKE 'karma_up:%' OR key LIKE 'push_last:%') AND created_at < ?"
+				"DELETE FROM counters WHERE (key LIKE 'karma_up:%' OR key LIKE 'push_last:%' OR key LIKE 'ai_neurons:%' OR key LIKE 'signup_queue:%' OR key LIKE 'first_post:%' OR key LIKE 'push_failures:%' OR key LIKE 'kv_writes:%') AND created_at < ?"
 			).bind(now - 2 * 86_400_000),
 			c.env.DB.prepare('DELETE FROM notifications WHERE created_at < ?').bind(
 				now - 30 * 86_400_000
 			),
-			c.env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now)
+			c.env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now),
+			c.env.DB.prepare('DELETE FROM appeal_sessions WHERE expires_at < ?').bind(now)
 		]);
 		return c.json({ deleted: res.map((x) => x.meta.changes ?? 0) });
 	});
 
 	// Copies banned accounts and fingerprints from D1 to the one KV key the ban list lives in.
+	r.post('/jobs/moderation-recheck', async (c) => {
+		const [backlog, bans] = await Promise.all([clearBacklog(c.env), expireTrackA(c.env)]);
+		return c.json({ backlog, bans });
+	});
+
 	r.post('/jobs/ban-sync', async (c) => {
+		await expireTrackA(c.env);
 		const [users, prints] = await c.env.DB.batch([
 			c.env.DB.prepare("SELECT id FROM users WHERE status = 'banned'"),
 			c.env.DB.prepare('SELECT hmac FROM ban_fingerprints')
@@ -94,6 +104,7 @@ export function jobRoutes() {
 			syncedAt: Date.now()
 		};
 		await c.env.BANS.put('ban_list', JSON.stringify(list));
+		await dailyCount(c.env, 'kv_writes').run();
 		return c.json({ users: list.users.length, fingerprints: list.fingerprints.length });
 	});
 

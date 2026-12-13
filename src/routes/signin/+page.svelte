@@ -17,6 +17,12 @@
 				return `Verify your email with ${name(data.provider)} first`;
 			case 'banned':
 				return "This account can't sign in.";
+			case 'signup_paused':
+				return 'Sign-ups are paused.';
+			case 'viral_mode':
+				return data.position
+					? `Cleed is very busy. Your sign-up queue position is ${data.position}.`
+					: 'Cleed is very busy.';
 			case 'rate_limited':
 				return "You're going a bit fast. Try again in 30 seconds.";
 			case 'email_match':
