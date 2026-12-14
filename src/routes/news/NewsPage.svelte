@@ -114,6 +114,7 @@
 		content="Official updates and respected tech news for builders, with AI briefs and Cleed discussions."
 	/>
 	<link rel="canonical" href="/news" />
+	<link rel="alternate" type="application/rss+xml" title="News · cleed." href="/news/rss.xml" />
 </svelte:head>
 
 <section class="news-page" aria-labelledby="news-h">

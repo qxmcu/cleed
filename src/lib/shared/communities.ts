@@ -21,7 +21,7 @@ export type BannerColor = (typeof BANNER_COLORS)[number];
 
 export const COMMUNITY_SORTS = ['active', 'newest', 'az'] as const;
 export type CommunitySort = (typeof COMMUNITY_SORTS)[number];
-export const COMMUNITY_POST_SORTS = ['hot', 'new', 'top'] as const;
+export const COMMUNITY_POST_SORTS = ['hot', 'active', 'new', 'top', 'controversial'] as const;
 export type CommunityPostSort = (typeof COMMUNITY_POST_SORTS)[number];
 
 export const NAME_MIN = 3;

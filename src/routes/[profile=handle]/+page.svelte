@@ -252,6 +252,12 @@
 		<meta name="twitter:title" content="{p.name} (@{p.handle})" />
 		<meta property="og:type" content="profile" />
 		{#if p.oneLiner}<meta property="og:description" content={p.oneLiner} />{/if}
+		<link
+			rel="alternate"
+			type="application/rss+xml"
+			title="{p.name} on cleed."
+			href="/@{p.handle}/rss.xml"
+		/>
 		<!-- eslint-disable-next-line svelte/no-at-html-tags -- escaped JSON, no user HTML -->
 		{@html `<script type="application/ld+json">${jsonLd}</script>`}
 	{/if}

@@ -94,6 +94,9 @@
 
 	.segmented {
 		display: inline-flex;
+		max-width: 100%;
+		overflow-x: auto;
+		scrollbar-width: none;
 		padding: var(--space-1);
 		border-radius: var(--radius-button);
 		background: var(--fill);

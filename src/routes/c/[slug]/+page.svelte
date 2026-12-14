@@ -1,13 +1,14 @@
 <!--
   Community page (build-spec › Community page). Header: banner, name, one-liner, members,
-  Join / Joined (menu: Leave, Mute), Share, notification level. Tabs: Posts (Hot, New, Top) and
+  Join / Joined (menu: Leave, Mute, Block), Block, Share, notification level, RSS link.
+  Tabs: Posts (Hot, Active, New, Top, Controversial) and
   About (description, numbered rules, mods, created date, modlog). Composer pre-set to this
-  community. States: archived (read-only), banned from this community, Mature-enabled community
+  community. States: archived (read-only), banned from this community, blocked by the member, Mature-enabled community
   behind a one-time 18+ notice, empty ("Be the first to post"), error, signed out.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { ChevronDown, Share2 } from '@lucide/svelte';
 	import Tabs from '#lib/components/Tabs.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -32,6 +33,7 @@
 	let cursor = $state<string | null>(null);
 	let joined = $state(false);
 	let muted = $state(false);
+	let blocked = $state(false);
 	let level = $state('highlights');
 	let members = $state(0);
 	let busy = $state(false);
@@ -47,6 +49,7 @@
 		cursor = data.feed?.nextCursor ?? null;
 		joined = !!data.membership;
 		muted = data.membership?.muted ?? false;
+		blocked = data.blocked;
 		level = data.membership?.notifyLevel ?? 'highlights';
 		savedLevel = level;
 		members = data.community.memberCount;
@@ -71,15 +74,17 @@
 	]);
 	const sorts = $derived([
 		{ id: 'hot', label: 'Hot', href: base },
+		{ id: 'active', label: 'Active', href: `${base}?sort=active` },
 		{ id: 'new', label: 'New', href: `${base}?sort=new` },
-		{ id: 'top', label: 'Top', href: `${base}?sort=top` }
+		{ id: 'top', label: 'Top', href: `${base}?sort=top` },
+		{ id: 'controversial', label: 'Controversial', href: `${base}?sort=controversial` }
 	]);
 	const composeHref = $derived(
 		data.signedIn
 			? `/new?community=${c.id}`
 			: `/signin?next=${encodeURIComponent(`/new?community=${c.id}`)}`
 	);
-	const canPost = $derived(!c.archived && !data.banned);
+	const canPost = $derived(!c.archived && !data.banned && !blocked);
 
 	async function join() {
 		busy = true;
@@ -99,8 +104,23 @@
 		}
 		await goto(`/messages/${id}`);
 	}
+	async function setBlocked(on: boolean) {
+		busy = true;
+		const res = await api(`/communities/${c.slug}/block`, { method: on ? 'PUT' : 'DELETE' });
+		busy = false;
+		if (!res.ok) return void toast('error', res.message);
+		blocked = on;
+		if (on && joined) {
+			joined = false;
+			members = Math.max(0, members - 1);
+		}
+		toast('success', on ? `Blocked c/${c.slug}` : `Unblocked c/${c.slug}`);
+		if (!on) await invalidateAll();
+	}
 	async function menu(id: string) {
-		if (id === 'leave') {
+		if (id === 'block') {
+			await setBlocked(true);
+		} else if (id === 'leave') {
 			const res = await api(`/communities/${c.slug}/leave`, { method: 'POST' });
 			if (!res.ok) return void toast('error', res.message);
 			joined = false;
@@ -147,6 +167,14 @@
 	<title>{c.name} · Communities · cleed.</title>
 	<meta name="description" content={c.oneLiner || c.description.slice(0, 160)} />
 	<link rel="canonical" href={base} />
+	{#if !c.private}
+		<link
+			rel="alternate"
+			type="application/rss+xml"
+			title="{c.name} · cleed."
+			href="{base}/rss.xml"
+		/>
+	{/if}
 </svelte:head>
 
 <section class="community" aria-labelledby="c-h">
@@ -166,14 +194,20 @@
 		<div class="actions">
 			{#if !data.signedIn}
 				<Button href="/signin?next={encodeURIComponent(base)}">Join</Button>
+			{:else if blocked}
+				<Button loading={busy} onclick={() => setBlocked(false)}>Unblock</Button>
 			{:else if !joined}
 				<Button loading={busy} onclick={join} disabled={c.archived}>Join</Button>
+				{#if !data.canModerate}
+					<Button variant="ghost" disabled={busy} onclick={() => setBlocked(true)}>Block</Button>
+				{/if}
 			{:else}
 				<Menu
 					label="Joined"
 					items={[
 						{ id: muted ? 'unmute' : 'mute', label: muted ? 'Unmute' : 'Mute' },
-						{ id: 'leave', label: 'Leave', danger: true }
+						{ id: 'leave', label: 'Leave', danger: true },
+						...(data.canModerate ? [] : [{ id: 'block', label: 'Block community', danger: true }])
 					]}
 					onselect={menu}
 					triggerClass="joined"
@@ -202,7 +236,11 @@
 		{/if}
 	</header>
 
-	{#if c.archived}
+	{#if blocked}
+		<p class="notice" role="status">
+			You blocked this community. Its posts stay out of your feeds and search.
+		</p>
+	{:else if c.archived}
 		<p class="notice" role="status">
 			Read-only since {c.archivedAt ? date(c.archivedAt) : 'it was archived'}.
 		</p>
@@ -266,7 +304,8 @@
 				<p class="muted">Moderated by Cleed’s admins.</p>
 			{/if}
 			<p class="muted">
-				Created {date(c.createdAt)} · <a href="{base}/modlog">Modlog</a> · Legal complaints go to
+				Created {date(c.createdAt)} · <a href="{base}/modlog">Modlog</a>{#if !c.private}
+					· <a href="{base}/rss.xml">RSS feed</a>{/if} · Legal complaints go to
 				<a href="/legal/grievance">Cleed’s grievance officer</a>.
 			</p>
 		</div>
@@ -310,6 +349,12 @@
 			>
 				{#snippet action()}<Button onclick={() => location.reload()}>Try again</Button>{/snippet}
 			</EmptyState>
+		{:else if blocked}
+			<EmptyState
+				illustration="empty-feed"
+				title="Community blocked"
+				text="Unblock it to see its posts again."
+			/>
 		{:else if !items.length && !pinned.length}
 			<EmptyState illustration="empty-feed" title="Be the first to post" text="Nothing here yet." />
 		{:else}

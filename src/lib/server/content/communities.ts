@@ -208,7 +208,7 @@ export async function communityPage(
 	);
 	if (!c) return null;
 	if (!(await canSeeCommunity(db, me, c.id, c.visibility))) return null;
-	const [rules, mods, membership, ban, isMod] = await Promise.all([
+	const [rules, mods, membership, ban, isMod, blocked] = await Promise.all([
 		db.all<{ id: string; position: number; title: string; text: string }>(
 			'SELECT id, position, title, text FROM community_rules WHERE community_id = ? ORDER BY position LIMIT 10',
 			c.id
@@ -235,6 +235,13 @@ export async function communityPage(
 			: null,
 		me
 			? db.first('SELECT 1 FROM community_mods WHERE community_id = ? AND user_id = ?', c.id, me.id)
+			: null,
+		me
+			? db.first(
+					'SELECT 1 FROM community_blocks WHERE user_id = ? AND community_id = ?',
+					me.id,
+					c.id
+				)
 			: null
 	]);
 	const json = (s: string) => {
@@ -270,6 +277,7 @@ export async function communityPage(
 			? { notifyLevel: membership.notify_level, muted: membership.muted === 1 }
 			: null,
 		banned: ban ? { reason: ban.reason, until: ban.expires_at } : null,
+		blocked: !!blocked,
 		canModerate: !!me && (me.role === 'admin' || !!isMod || c.owner_id === me.id),
 		isOwner: !!me && (me.role === 'admin' || c.owner_id === me.id)
 	};
@@ -304,9 +312,56 @@ export async function joinCommunity(env: Env, me: SessionUser | null, slug: stri
 		env.DB.prepare(
 			'INSERT OR IGNORE INTO community_members (community_id, user_id, created_at) VALUES (?, ?, ?)'
 		).bind(c.id, user.id, Date.now()),
+		// Joining a community the member had blocked lifts the block.
+		env.DB.prepare('DELETE FROM community_blocks WHERE user_id = ? AND community_id = ?').bind(
+			user.id,
+			c.id
+		),
 		recount(env, c.id)
 	]);
 	return { joined: true };
+}
+
+/**
+ * Blocks a community for the member only: its posts leave their feeds and search, and they
+ * leave it if they were a member. Owners and mods can't block a community they run.
+ */
+export async function blockCommunity(env: Env, me: SessionUser | null, slug: string) {
+	if (!me) throw errors.unauthorized();
+	const db = new Db(env.DB);
+	const c = await communityBySlug(db, slug);
+	if (
+		await db.first(
+			'SELECT 1 FROM community_mods WHERE community_id = ? AND user_id = ?',
+			c.id,
+			me.id
+		)
+	)
+		throw new ApiError(
+			409,
+			'moderator',
+			'You moderate this community, so you can’t block it. Step down first.'
+		);
+	await env.DB.batch([
+		env.DB.prepare(
+			'INSERT OR IGNORE INTO community_blocks (user_id, community_id, created_at) VALUES (?, ?, ?)'
+		).bind(me.id, c.id, Date.now()),
+		env.DB.prepare('DELETE FROM community_members WHERE community_id = ? AND user_id = ?').bind(
+			c.id,
+			me.id
+		),
+		recount(env, c.id)
+	]);
+	return { blocked: true };
+}
+
+export async function unblockCommunity(env: Env, me: SessionUser | null, slug: string) {
+	if (!me) throw errors.unauthorized();
+	const c = await communityBySlug(new Db(env.DB), slug);
+	await env.DB.prepare('DELETE FROM community_blocks WHERE user_id = ? AND community_id = ?')
+		.bind(me.id, c.id)
+		.run();
+	return { blocked: false };
 }
 
 export async function leaveCommunity(env: Env, me: SessionUser | null, slug: string) {
