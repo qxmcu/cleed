@@ -15,6 +15,8 @@ import { moderationWordLists } from '../moderation/review.ts';
 import { loadPostPage } from '../content/post-page.ts';
 import { reviewAiMark, setAiMark } from '../content/ai-marks.ts';
 import { setRepost } from '../content/reposts.ts';
+import { BOOKMARK_TABS, loadBookmarks, type BookmarkTab } from '../content/bookmarks.ts';
+import { patchBuild } from '../content/builds.ts';
 
 export function postRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -101,6 +103,47 @@ export function postRoutes() {
 				reason
 			)
 		);
+	});
+
+	// Pin to profile (own posts). A build pins into Featured builds; any other post becomes the
+	// one pinned post at the top of the profile's Posts tab.
+	r.put('/posts/:id/pin', async (c) => {
+		const me = requireWriter(c.get('me'));
+		await enforceWriteLimit(c.env, me);
+		const body = await jsonBody<{ on?: unknown }>(c.req.raw);
+		if (typeof body.on !== 'boolean') throw errors.badRequest();
+		const id = c.req.param('id');
+		const p = await c
+			.get('db')
+			.first<{ type: string; author_id: string; status: string; repost: number }>(
+				'SELECT type, author_id, status, repost FROM posts WHERE id = ?',
+				id
+			);
+		if (!p || p.author_id !== me.id || p.status !== 'live' || p.repost) throw errors.notFound();
+		if (p.type === 'build') {
+			const res = await patchBuild(c.env, await asActor(c.env, me), id, { featured: body.on });
+			return c.json({ pinned: res.featured });
+		}
+		await c
+			.get('db')
+			.run(
+				body.on
+					? 'UPDATE users SET pinned_post_id = ? WHERE id = ?'
+					: 'UPDATE users SET pinned_post_id = NULL WHERE id = ? AND pinned_post_id = ?',
+				...(body.on ? [id, me.id] : [me.id, id])
+			);
+		return c.json({ pinned: body.on });
+	});
+
+	// Saved items for /bookmarks (posts or news), 25 a page.
+	r.get('/bookmarks', async (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const t = c.req.query('tab');
+		const tab: BookmarkTab = (BOOKMARK_TABS as readonly string[]).includes(t ?? '')
+			? (t as BookmarkTab)
+			: 'posts';
+		return c.json(await loadBookmarks(c.env, c.get('db'), me, tab, c.req.query('cursor') ?? null));
 	});
 
 	// Plain repost of a post, build or news item: { kind: 'post' | 'news', id, on }.

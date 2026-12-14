@@ -48,6 +48,7 @@
 				{#if item.rule}<span>{clean(item.rule)}</span>{/if}
 				{#if item.ai_flagged}<span>AI flagged first</span>{/if}
 				{#if item.appeal_status}<span>Appeal · {item.appeal_status}</span>{/if}
+				{#if item.self_review}<span>Reviewed by the same moderator</span>{/if}
 			</li>
 		{:else}<li>No moderation actions found.</li>{/each}
 	</ul>

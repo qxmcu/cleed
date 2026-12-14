@@ -560,6 +560,13 @@
 				</Button>
 			</div>
 		</div>
+	{:else if c.declinedByMe}
+		<div class="request" role="region" aria-label="Declined request">
+			<p>You declined this request from <strong>{other.name}</strong>. Accept it to chat.</p>
+			<div class="actions">
+				<Button variant="primary" loading={busy} onclick={() => answer('accept')}>Accept</Button>
+			</div>
+		</div>
 	{:else if c.waitingOnThem}
 		<p class="notice">Request sent. You can send more once {other.name} accepts.</p>
 	{:else if canSend}

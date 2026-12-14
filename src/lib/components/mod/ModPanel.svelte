@@ -24,6 +24,7 @@
 	import CountdownChip from '../CountdownChip.svelte';
 	import { REPORT_REASONS } from '#lib/shared/reports.ts';
 	import { FLAIRS } from '#lib/shared/catalog.ts';
+	import { SELF_REVIEW_MIN } from '#lib/shared/policy.ts';
 	import type { ModRequest } from '#lib/client/moderation.svelte.ts';
 	import type { TriageItem, communityItem } from '#lib/server/moderation/triage.ts';
 
@@ -97,6 +98,7 @@
 	let rule = $state('');
 	let message = $state('');
 	let evidence = $state('');
+	let justification = $state('');
 	let flair = $state('');
 	let removeWithStrike = $state(true);
 	let severeRule = $state('');
@@ -107,6 +109,7 @@
 		rule = s?.rule ?? '';
 		message = s?.message ?? 'Reviewed by a moderator.';
 		evidence = s?.evidence ?? '';
+		justification = '';
 		severeRule = s?.track === 'A' ? (s.rule ?? '') : '';
 		removeWithStrike = item.kind === 'content' && item.content.type !== 'user';
 		editing = false;
@@ -239,7 +242,8 @@
 			body: {
 				decision: item.decision.id,
 				outcome,
-				reason: message.trim() || 'Reviewed by a moderator.'
+				reason: message.trim() || 'Reviewed by a moderator.',
+				...(item.decision.ownDecision ? { justification: justification.trim() } : {})
 			},
 			label: outcome === 'upheld' ? 'Appeal upheld' : 'Appeal approved, decision reversed',
 			undoable: false
@@ -568,18 +572,25 @@
 				{/if}
 				{#if item.decision.appeal_status === 'open'}
 					{#if item.decision.ownDecision}
-						<p class="muted">
-							You made this decision, so a different moderator must review the appeal.
-						</p>
-					{:else}
-						<Button
-							variant={item.decision.awaitingConfirmation ? 'secondary' : 'primary'}
-							onclick={() => resolve('overturned')}
-						>
-							Approve appeal
-						</Button>
-						<Button onclick={() => resolve('upheld')}>Uphold decision</Button>
+						<label class="justify">
+							You made this decision. Explain why your review is fair (at least {SELF_REVIEW_MIN}
+							characters). The modlog shows it was reviewed by the same moderator.
+							<textarea bind:value={justification} rows="3" maxlength="1000"></textarea>
+						</label>
 					{/if}
+					<Button
+						variant={item.decision.awaitingConfirmation ? 'secondary' : 'primary'}
+						onclick={() => resolve('overturned')}
+						disabled={item.decision.ownDecision && justification.trim().length < SELF_REVIEW_MIN}
+					>
+						Approve appeal
+					</Button>
+					<Button
+						onclick={() => resolve('upheld')}
+						disabled={item.decision.ownDecision && justification.trim().length < SELF_REVIEW_MIN}
+					>
+						Uphold decision
+					</Button>
 				{/if}
 			{:else if item.kind === 'community'}
 				<Button variant="danger" onclick={() => community('remove', 'Removed from the community')}>
@@ -883,6 +894,13 @@
 	}
 
 	select,
+	.justify {
+		display: grid;
+		gap: var(--space-2);
+		width: 100%;
+		color: var(--muted);
+	}
+
 	textarea {
 		min-height: var(--tap);
 		padding: var(--space-2) var(--space-3);

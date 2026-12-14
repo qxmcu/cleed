@@ -22,7 +22,11 @@ function policyUpdate(me: SessionUser) {
 }
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ locals }) => {
+export const load: LayoutServerLoad = async ({ locals, depends, url }) => {
+	// The chat badge and bell count live in this load. Reading the path makes it rerun on each
+	// navigation, and 'app:shell' lets pages refresh it right after reading a chat or the bell.
+	depends('app:shell');
+	void url.pathname;
 	const db = new Db(env.DB);
 	const cooloffUntil =
 		locals.me?.status === 'cooloff' && (locals.me.cooloffUntil ?? 0) > Date.now()

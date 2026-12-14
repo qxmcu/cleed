@@ -74,6 +74,11 @@ export function mediaRoutes() {
 					scope
 				);
 		}
+		// Every uploader gets a link to the stored image, so a second member uploading the same
+		// bytes can use it too (the first uploader stays on the media row for audits).
+		await c
+			.get('db')
+			.run('INSERT OR IGNORE INTO media_uploads (sha256, user_id) VALUES (?, ?)', sha, me.id);
 		return c.json({ key: sha, width: info.width, height: info.height, thumbhash }, 201);
 	});
 	// GIPHY search (server-side, so the browser never calls GIPHY's API). G only for under-18s.

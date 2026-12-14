@@ -53,7 +53,15 @@ export const DEFAULT_FROM = 'cleed. <noreply@cleed.fyi>';
 const RESEND_URL = 'https://api.resend.com/emails';
 
 // One plain address: no display name, no list, no line breaks (blocks header injection).
-const ADDRESS = /^[^\s@,;<>"'\\]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$/;
+// Apostrophes are allowed (o'brien@…), and so are punycode top-level domains (xn--p1ai).
+const ADDRESS =
+	/^[^\s@,;<>"\\]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9-]{1,59})$/;
+
+/** The one email check used everywhere an address is collected or sent to. */
+export function isEmailAddress(value: string): boolean {
+	const addr = value.trim();
+	return addr.length <= 254 && ADDRESS.test(addr);
+}
 
 export class EmailAddressError extends Error {}
 
@@ -69,9 +77,8 @@ export function oneLineSubject(subject: string): string {
 }
 
 export function assertAddress(to: string): string {
-	const addr = to.trim();
-	if (addr.length > 254 || !ADDRESS.test(addr)) throw new EmailAddressError('invalid recipient');
-	return addr;
+	if (!isEmailAddress(to)) throw new EmailAddressError('invalid recipient');
+	return to.trim();
 }
 
 export async function sendEmail(env: EmailEnv, email: OutgoingEmail): Promise<SentEmail> {

@@ -121,7 +121,12 @@ export async function submitStep1(
 	let repos: Repo[] = [];
 	if (!teen && pending.token && (pending.provider === 'github' || pending.provider === 'gitlab')) {
 		repos = await listRepos(env, pending.provider, pending.token, pending.providerUserId).catch(
-			() => []
+			(err) => {
+				console.error(
+					JSON.stringify({ level: 'warn', where: 'builder_check', message: String(err) })
+				);
+				return [];
+			}
 		);
 	}
 	// Teens can't post builds, so the Builder check doesn't apply to them.
@@ -185,7 +190,16 @@ export async function submitStep1(
 		if (/UNIQUE/i.test(String(e))) throw fail(409, 'handle_taken', 'That handle is taken.');
 		throw e;
 	}
-	if (parent) await parent.send();
+	// The account and session exist now; a failed parent email must not turn that into a 500.
+	// The waiting screen offers Resend and Change email.
+	if (parent)
+		await parent
+			.send()
+			.catch((err) =>
+				console.error(
+					JSON.stringify({ level: 'error', where: 'parent_email', message: String(err) })
+				)
+			);
 
 	const cookies = [...clearPending, ...session.cookies];
 	if (!teen && pending.token && importable(repos).length) {
@@ -209,7 +223,10 @@ export async function importableRepos(
 ): Promise<{ provider: Provider; repos: Repo[] } | null> {
 	const grant = await readImportGrant(env, request, me.id);
 	if (!grant) return null;
-	const repos = await listRepos(env, grant.p, grant.t, grant.u).catch(() => null);
+	const repos = await listRepos(env, grant.p, grant.t, grant.u).catch((err) => {
+		console.error(JSON.stringify({ level: 'warn', where: 'repo_import', message: String(err) }));
+		return null;
+	});
 	if (!repos) return null;
 	return { provider: grant.p, repos: importable(repos).slice(0, 50) };
 }

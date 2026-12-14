@@ -6,10 +6,13 @@ import { decrypt } from '../crypto.ts';
 import type { UserPrefs } from '../auth/session.ts';
 import { sendPush } from './webpush.ts';
 import { sendDiscord, sendTelegram } from './chat.ts';
+import { channelEnabled, EVENTS, type EventType } from './events.ts';
 
 export const PUSH_BUNDLE_MS = 10 * 60_000;
 const MAX_ATTEMPTS = 5;
 const DISCORD_MAX_FAILURES = 3;
+/** How long a flush holds the rows it claimed; a crashed flush's rows come back after this. */
+const CLAIM_MS = 2 * 60_000;
 
 type Row = {
 	id: string;
@@ -45,7 +48,10 @@ export function bundle(items: Payload[]): {
 		only && NOUNS[only]
 			? `${items.length} new ${NOUNS[only]}`
 			: `${items.length} new notifications`;
-	const url = groups.size === 1 && items[0]!.url ? items[0]!.url : '/notifications';
+	// One link only when every item points at the same page; otherwise the notifications list.
+	const urls = new Set(items.map((p) => p.url));
+	const url =
+		groups.size === 1 && urls.size === 1 && items[0]!.url ? items[0]!.url : '/notifications';
 	return { title: 'Cleed', body, url, tag: only ?? 'bundle' };
 }
 
@@ -58,16 +64,22 @@ export async function flushOutbox(
 	const now = opts.now ?? Date.now();
 	let budget = opts.budget ?? 40; // outbound requests, under the 50-subrequest limit
 	const stats: FlushStats = { sent: 0, deferred: 0, dropped: 0 };
+	// Claim the due rows in one statement (pushing send_after past the claim window), so two
+	// flushes running at once never send the same row twice.
 	const rows = opts.userId
 		? await env.DB.prepare(
-				'SELECT id, user_id, channel, payload, attempts FROM notify_outbox WHERE user_id = ? AND send_after <= ? LIMIT 50'
+				`UPDATE notify_outbox SET send_after = ?
+				  WHERE id IN (SELECT id FROM notify_outbox WHERE user_id = ? AND send_after <= ? LIMIT 50)
+				  RETURNING id, user_id, channel, payload, attempts`
 			)
-				.bind(opts.userId, now)
+				.bind(now + CLAIM_MS, opts.userId, now)
 				.all<Row>()
 		: await env.DB.prepare(
-				'SELECT id, user_id, channel, payload, attempts FROM notify_outbox WHERE send_after <= ? ORDER BY send_after LIMIT 200'
+				`UPDATE notify_outbox SET send_after = ?
+				  WHERE id IN (SELECT id FROM notify_outbox WHERE send_after <= ? ORDER BY send_after LIMIT 200)
+				  RETURNING id, user_id, channel, payload, attempts`
 			)
-				.bind(now)
+				.bind(now + CLAIM_MS, now)
 				.all<Row>();
 	if (!rows.results.length) return stats;
 
@@ -101,21 +113,50 @@ export async function flushOutbox(
 	for (const [key, items] of groups) {
 		if (budget <= 0) break;
 		const [userId, channel] = key.split('|') as [string, Row['channel']];
-		const ids = items.map((r) => r.id);
-		const msg = bundle(items.map((r) => JSON.parse(r.payload) as Payload));
 		const prefs = prefsById.get(userId);
 		if (!prefs) {
-			done.push(...ids);
-			stats.dropped += ids.length;
+			done.push(...items.map((r) => r.id));
+			stats.dropped += items.length;
 			continue;
 		}
+		// Settings may have changed since the item was queued: drop what the member turned off.
+		const wanted = items.filter((r) => {
+			const type = (JSON.parse(r.payload) as Payload).type;
+			return !(type in EVENTS) || channelEnabled(prefs, type as EventType, channel);
+		});
+		if (wanted.length < items.length) {
+			done.push(...items.filter((r) => !wanted.includes(r)).map((r) => r.id));
+			stats.dropped += items.length - wanted.length;
+		}
+		if (!wanted.length) continue;
+		const ids = wanted.map((r) => r.id);
+		const msg = bundle(wanted.map((r) => JSON.parse(r.payload) as Payload));
 
 		if (channel === 'push') {
+			const subs = await env.DB.prepare(
+				'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ? LIMIT 10'
+			)
+				.bind(userId)
+				.all<{ id: string; endpoint: string; p256dh: string; auth: string }>();
+			if (!subs.results.length) {
+				done.push(...ids);
+				stats.dropped += ids.length;
+				continue;
+			}
 			if (prefs.bundlePush !== false) {
-				const last = await env.DB.prepare('SELECT value FROM counters WHERE key = ?')
-					.bind(`push_last:${userId}`)
-					.first<{ value: number }>();
-				if (last && now - last.value < PUSH_BUNDLE_MS) {
+				// Take the 10-minute slot before sending, so a second flush can't send in parallel.
+				const slot = await env.DB.prepare(
+					`INSERT INTO counters (key, value) VALUES (?1, ?2)
+					 ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE counters.value <= ?3`
+				)
+					.bind(`push_last:${userId}`, now, now - PUSH_BUNDLE_MS)
+					.run();
+				const last = slot.meta.changes
+					? null
+					: await env.DB.prepare('SELECT value FROM counters WHERE key = ?')
+							.bind(`push_last:${userId}`)
+							.first<{ value: number }>();
+				if (last) {
 					// Hold until the 10-minute window ends; the next flush picks it up.
 					after.push(
 						env.DB.prepare(
@@ -126,11 +167,6 @@ export async function flushOutbox(
 					continue;
 				}
 			}
-			const subs = await env.DB.prepare(
-				'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ? LIMIT 10'
-			)
-				.bind(userId)
-				.all<{ id: string; endpoint: string; p256dh: string; auth: string }>();
 			let delivered = false;
 			let retryable = false;
 			for (const s of subs.results) {

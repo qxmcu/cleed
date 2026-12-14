@@ -35,6 +35,8 @@ export type SessionUser = {
 	reauthAt: number | null;
 	rulesRemindedAt: number | null;
 	sessionId: string;
+	/** True when this request moved the session's expiry forward; the cookie is re-sent then. */
+	sessionRenewed?: boolean;
 };
 
 /** Whether GIFs wait for a tap: the member's choice, or on by default for under-18s. */
@@ -117,7 +119,20 @@ export async function loadSession(
 		now
 	);
 	if (!row || row.status === 'banned') return null;
-	if (now - row.last_seen > RENEW_AFTER_MS) {
+	// A mute or suspension that has run out ends here for the member themself; the cron sweep
+	// (endExpiredCooloffs) does the same for everyone else within minutes.
+	if (row.status === 'cooloff' && row.cooloff_until !== null && row.cooloff_until <= now) {
+		await db.run(
+			`UPDATE users SET status = 'active', cooloff_until = NULL
+			  WHERE id = ? AND status = 'cooloff' AND cooloff_until <= ?`,
+			row.id,
+			now
+		);
+		row.status = 'active';
+		row.cooloff_until = null;
+	}
+	const renew = now - row.last_seen > RENEW_AFTER_MS;
+	if (renew) {
 		await db.run(
 			'UPDATE sessions SET last_seen = ?, expires_at = ? WHERE id = ?',
 			now,
@@ -125,6 +140,10 @@ export async function loadSession(
 			sid
 		);
 	}
+	return toSessionUser(row, sid, renew);
+}
+
+function toSessionUser(row: Row, sid: string, renew: boolean): SessionUser {
 	return {
 		id: row.id,
 		handle: row.handle,
@@ -144,8 +163,35 @@ export async function loadSession(
 		privacyVersion: row.privacy_version,
 		reauthAt: row.reauth_at,
 		rulesRemindedAt: row.rules_reminded_at,
-		sessionId: sid
+		sessionId: sid,
+		sessionRenewed: renew
 	};
+}
+
+/** A member as the server sees them, without a session (for work done on their behalf, such as
+ * publishing a post a moderator approved). */
+export async function userById(db: Db, id: string): Promise<SessionUser | null> {
+	const row = await db.first<Row>(
+		`SELECT '' AS sid, 0 AS last_seen, 0 AS expires_at, NULL AS reauth_at, u.id, u.handle, u.display_name, u.status,
+		        u.role, u.is_builder, u.karma, u.age_band, u.prefs, u.created_at, u.post_count,
+		        u.onboarding_step, u.cooloff_until, u.human_check, u.terms_version, u.privacy_version,
+		        u.rules_reminded_at
+		   FROM users u WHERE u.id = ?`,
+		id
+	);
+	return row ? toSessionUser(row, '', false) : null;
+}
+
+/** Ends every mute or suspension whose time has run out (cron: moderation-recheck). */
+export async function endExpiredCooloffs(db: D1Database, now = Date.now()): Promise<number> {
+	const res = await db
+		.prepare(
+			`UPDATE users SET status = 'active', cooloff_until = NULL
+			  WHERE status = 'cooloff' AND cooloff_until <= ?`
+		)
+		.bind(now)
+		.run();
+	return res.meta.changes ?? 0;
 }
 
 export type NewSession = {

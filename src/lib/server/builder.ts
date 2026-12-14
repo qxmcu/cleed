@@ -48,7 +48,9 @@ export async function listRepos(
 	if (provider === 'github') {
 		const res = await outboundFetch(
 			env,
-			'https://api.github.com/user/repos?type=owner&sort=pushed&per_page=100&visibility=public',
+			// `type` can't be combined with `visibility` (GitHub answers 422), so ask for owned public
+			// repos with `affiliation` instead.
+			'https://api.github.com/user/repos?affiliation=owner&visibility=public&sort=pushed&per_page=100',
 			{ headers: { ...headers, 'x-github-api-version': '2022-11-28' } }
 		);
 		if (!res.ok) throw new Error(`github repos ${res.status}`);

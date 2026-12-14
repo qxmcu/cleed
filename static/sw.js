@@ -1,5 +1,7 @@
 // Cleed's service worker does two things only (build-spec › Web Push): show a notification on
 // `push`, and open or focus its URL on `notificationclick`. No offline caching, no fetch handler.
+// Take control of open tabs at once, so the tab that just turned push on can be navigated.
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener('push', (event) => {
 	let data;
 	try {
@@ -9,7 +11,7 @@ self.addEventListener('push', (event) => {
 	}
 	const title = typeof data.title === 'string' ? data.title : 'cleed.';
 	const url =
-		typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/notifications';
+		typeof data.url === 'string' && /^\/(?![/\\])/.test(data.url) ? data.url : '/notifications';
 	event.waitUntil(
 		self.registration.showNotification(title, {
 			body: typeof data.body === 'string' ? data.body : '',
@@ -22,15 +24,18 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
 	event.notification.close();
-	const url = new URL(event.notification.data?.url ?? '/notifications', self.location.origin);
+	let url = new URL(event.notification.data?.url ?? '/notifications', self.location.origin);
+	if (url.origin !== self.location.origin) url = new URL('/notifications', self.location.origin);
+	const open = () => self.clients.openWindow(url.href);
 	event.waitUntil(
 		self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-			for (const c of list) {
-				if (new URL(c.url).origin === url.origin && 'focus' in c) {
-					return c.navigate(url.href).then((w) => (w ?? c).focus());
-				}
-			}
-			return self.clients.openWindow(url.href);
+			const tab = list.find((c) => new URL(c.url).origin === url.origin && 'focus' in c);
+			if (!tab) return open();
+			// navigate() fails for a tab this worker doesn't control yet: open a new one instead.
+			return tab
+				.navigate(url.href)
+				.then((w) => (w ?? tab).focus())
+				.catch(open);
 		})
 	);
 });

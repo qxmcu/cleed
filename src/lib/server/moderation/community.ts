@@ -111,6 +111,9 @@ export async function communityAction(
 			SELECT 1 FROM community_mods m WHERE m.community_id = c.id AND m.user_id = u.id)))`;
 	let target = 'community:' + id;
 	let operation: D1PreparedStatement;
+	const actorAdmin =
+		(await db.first<{ role: string }>('SELECT role FROM users WHERE id = ?', actor))?.role ===
+		'admin';
 	const ops = {
 		remove:
 			'community_hidden = 1, also_main = CASE WHEN also_main = 1 THEN 1 ELSE 0 END, listed = CASE WHEN also_main = 1 THEN listed ELSE 0 END',
@@ -151,6 +154,16 @@ export async function communityAction(
 			);
 		} else {
 			if (content.type !== 'post') throw errors.badRequest();
+			// A site-wide lock by an admin outranks community mods until an admin lifts it.
+			if (action === 'unlock' && !actorAdmin) {
+				const lastLock = await db.first<{ action: string }>(
+					`SELECT action FROM moderation_actions WHERE target = ? AND action IN ('lock', 'community_lock', 'community_unlock')
+					 ORDER BY created_at DESC, id DESC LIMIT 1`,
+					'post:' + postId
+				);
+				if (lastLock?.action === 'lock')
+					throw errors.forbidden('An admin locked this thread, so only an admin can unlock it.');
+			}
 			operation = q(
 				`UPDATE posts SET ${ops[action as keyof typeof ops]}, moderation_version = moderation_version + 1
 				WHERE id = ? AND community_id = ? AND status != 'deleted' AND ${scope}`,
@@ -174,6 +187,22 @@ export async function communityAction(
 		if (!user) throw errors.notFound();
 		if (user.id === actor) throw errors.badRequest();
 		target = 'user:' + user.id;
+		if (action === 'ban' || action === 'unban') {
+			// Nobody bans the owner or a site admin from a community, and only the owner or an
+			// admin can ban another moderator.
+			const standing = await db.first<{ role: string; owner: number; mod: string | null }>(
+				`SELECT u.role, (c.owner_id = u.id OR coalesce(m.is_owner, 0) = 1) AS owner, m.user_id AS mod
+				 FROM users u JOIN communities c ON c.id = ?
+				 LEFT JOIN community_mods m ON m.community_id = c.id AND m.user_id = u.id
+				 WHERE u.id = ?`,
+				id,
+				user.id
+			);
+			if (standing?.role === 'admin' || standing?.owner)
+				throw errors.forbidden('The owner and site admins can’t be banned from a community.');
+			if (standing?.mod && !scoped.owner)
+				throw errors.forbidden('Only the owner can ban another moderator.');
+		}
 		switch (action) {
 			case 'ban': {
 				const days = input.days ? Number(input.days) : null;
@@ -261,15 +290,29 @@ export async function communityAction(
 		const banner = typeof input.banner === 'string' ? input.banner.trim().slice(0, 300) : '';
 		const description =
 			typeof input.description === 'string' ? input.description.trim().slice(0, 1000) : '';
+		// Archiving is the owner's call. An archive or removal by a site admin stays until an admin lifts it.
+		const archived = input.archived ? 1 : 0;
+		const adminArchive = `archived = 1 AND EXISTS (SELECT 1 FROM moderation_actions WHERE target = ?
+			AND action IN ('archive', 'remove_community') AND created_at >= coalesce(archived_at, 0))`;
+		const keep = !scoped.owner;
 		operation = q(
 			`UPDATE communities SET description = ?, banner = ?, allowed_flairs = ?, allow_mature = ?,
-			archived = ?, archived_at = ? WHERE id = ? AND ${scope}`,
+			archived = CASE WHEN ? OR (${adminArchive} AND ?) THEN archived ELSE ? END,
+			archived_at = CASE WHEN ? OR (${adminArchive} AND ?) OR archived = ? THEN archived_at ELSE ? END
+			WHERE id = ? AND ${scope}`,
 			description,
 			JSON.stringify({ text: banner }),
 			JSON.stringify(flairs),
 			input.mature ? 1 : 0,
-			input.archived ? 1 : 0,
-			input.archived ? now : null,
+			keep ? 1 : 0,
+			'community:' + id,
+			actorAdmin ? 0 : 1,
+			archived,
+			keep ? 1 : 0,
+			'community:' + id,
+			actorAdmin ? 0 : 1,
+			archived,
+			archived ? now : null,
 			id,
 			actor,
 			id

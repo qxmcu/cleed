@@ -1,4 +1,5 @@
 import { FLAIRS } from '../../shared/catalog.ts';
+import { SELF_REVIEW_MIN } from '../../shared/policy.ts';
 import { ulid } from '../../shared/ulid.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { decrypt } from '../crypto.ts';
@@ -9,6 +10,7 @@ import { keyedHash } from '../keys.ts';
 import { notify } from '../notify/notify.ts';
 import { DAY, nextStrike, SEVERE_RULES, STRIKE_WINDOW } from './policy.ts';
 import { recordBanFlag } from './metrics.ts';
+import { publishApproved } from '../content/posts.ts';
 import { contentTarget, decisionTarget } from './review.ts';
 
 const BAN_ACTIONS = ['ban_a', 'ban_b'];
@@ -312,6 +314,16 @@ export async function moderate(
 		);
 	}
 
+	if (remove && target.type === 'post') {
+		// A removed build no longer waits in the Builder queue.
+		statements.push(
+			q(
+				`UPDATE builder_requests SET status = 'declined' WHERE post_id = ? AND status = 'open' AND ${hasDecision}`,
+				target.id,
+				id
+			)
+		);
+	}
 	if (action === 'approve' || remove) {
 		statements.push(
 			q(
@@ -414,6 +426,9 @@ export async function moderate(
 	if (!written?.meta.changes)
 		throw new ApiError(409, 'moderation_conflict', 'This item changed. Reload and try again.');
 	if (ban) waitUntil(recordBanFlag(env, row.author_id, id));
+	// A held post that a moderator approves goes live the same way a new post does.
+	if (action === 'approve' && row.status === 'held' && target.type === 'post')
+		waitUntil(publishApproved(env, target.id, waitUntil, now));
 	if (MEMBER_DECISIONS[action])
 		waitUntil(notifyDecision(env, row.author_id, id, input.target, action));
 	return { id, action };
@@ -705,22 +720,33 @@ export async function resolveAppeal(
 	const db = new Db(env.DB);
 	const decision = await caseById(db, input.decision);
 	if (!decision) throw errors.notFound();
-	if (decision.actor_id === actor.id)
-		throw errors.forbidden('A different moderator must review this appeal.');
-	const reason = reasonText(input.reason);
+	// Cleed has one admin for now, so a moderator may review an appeal of their own
+	// decision, but only with a written justification that the modlog marks as such.
+	const selfReview = decision.actor_id === actor.id;
+	let reason = reasonText(input.reason);
+	if (selfReview) {
+		const justification = typeof input.justification === 'string' ? input.justification.trim() : '';
+		if (justification.length < SELF_REVIEW_MIN || justification.length > 1000)
+			throw errors.badRequest(
+				`Write at least ${SELF_REVIEW_MIN} characters explaining why this decision holds up on review.`,
+				'justification_required'
+			);
+		reason = justification;
+	}
 	const outcome = input.outcome;
 	const logId = ulid(now);
 	const q = (sql: string, ...args: unknown[]) => env.DB.prepare(sql).bind(...args);
 	const logged = 'EXISTS (SELECT 1 FROM moderation_actions WHERE id = ?)';
 	const statements = [
 		q(
-			`INSERT INTO moderation_actions (id, actor_id, target, action, rule, reason, ai_flagged, created_at)
-			SELECT ?, ?, target, ?, rule, ?, ai_flagged, ? FROM moderation_actions WHERE id = ?
+			`INSERT INTO moderation_actions (id, actor_id, target, action, rule, reason, ai_flagged, self_review, created_at)
+			SELECT ?, ?, target, ?, rule, ?, ai_flagged, ?, ? FROM moderation_actions WHERE id = ?
 			AND EXISTS (SELECT 1 FROM appeals WHERE action_id = ? AND status = 'open')`,
 			logId,
 			actor.id,
 			'appeal_' + outcome,
 			reason,
+			selfReview ? 1 : 0,
 			now,
 			decision.id,
 			decision.id
@@ -740,6 +766,17 @@ export async function resolveAppeal(
 			logId
 		)
 	];
+	if (outcome === 'upheld' && BAN_ACTIONS.includes(decision.action)) {
+		// An upheld ban appeal is the human confirmation, so the 72-hour auto-lift must not undo it.
+		statements.push(
+			q(
+				`UPDATE moderation_cases SET confirmed_at = coalesce(confirmed_at, ?) WHERE id = ? AND lifted_at IS NULL AND ${logged}`,
+				now,
+				decision.id,
+				logId
+			)
+		);
+	}
 	if (outcome === 'overturned') {
 		statements.push(q(`DELETE FROM strikes WHERE action_id = ? AND ${logged}`, decision.id, logId));
 		statements.push(

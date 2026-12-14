@@ -24,6 +24,7 @@ export function wipeStatements(env: Env, userId: string): D1PreparedStatement[] 
 			  WHERE author_id = ?`
 		).bind(userId),
 		env.DB.prepare('UPDATE media SET uploader_id = NULL WHERE uploader_id = ?').bind(userId),
+		env.DB.prepare('DELETE FROM media_uploads WHERE user_id = ?').bind(userId),
 		env.DB.prepare('DELETE FROM posts WHERE author_id = ?').bind(userId),
 		env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId)
 	];
@@ -122,15 +123,25 @@ export async function remindInactive(env: Env, now = Date.now()) {
 	)
 		.bind(now - RULES_REMINDER_MS, now - RULES_REMINDER_MS)
 		.all<{ id: string }>();
+	let failed = 0;
 	for (const { id } of due.results) {
-		await emailMember(
-			env,
-			id,
-			'rules_reminder',
-			'A reminder of the Cleed rules',
-			`Every few months Cleed reminds members of its rules and what happens when they are broken.\n\nCommunity Guidelines: ${env.PUBLIC_ORIGIN}/legal/guidelines\nHow moderation works: ${env.PUBLIC_ORIGIN}/legal/moderation\n\nBreaking the rules can lead to a warning, a mute, a suspension or a ban. Every decision can be appealed.`
-		);
+		// One undeliverable address is logged and skipped; it still counts as reminded so the same
+		// member doesn't fail every day.
+		try {
+			await emailMember(
+				env,
+				id,
+				'rules_reminder',
+				'A reminder of the Cleed rules',
+				`Every few months Cleed reminds members of its rules and what happens when they are broken.\n\nCommunity Guidelines: ${env.PUBLIC_ORIGIN}/legal/guidelines\nHow moderation works: ${env.PUBLIC_ORIGIN}/legal/moderation\n\nBreaking the rules can lead to a warning, a mute, a suspension or a ban. Every decision can be appealed.`
+			);
+		} catch (err) {
+			failed++;
+			console.error(
+				JSON.stringify({ level: 'warn', job: 'rules_reminder', user: id, message: String(err) })
+			);
+		}
 		await env.DB.prepare('UPDATE users SET rules_reminded_at = ? WHERE id = ?').bind(now, id).run();
 	}
-	return { reminded: due.results.length };
+	return { reminded: due.results.length - failed, reminderFailures: failed };
 }

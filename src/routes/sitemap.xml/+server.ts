@@ -23,7 +23,7 @@ export const GET: RequestHandler = async () => {
 		env.DB.prepare(
 			`SELECT p.id, p.slug, p.type, p.created_at, p.last_activity_at FROM posts p
 			   LEFT JOIN communities c ON c.id = p.community_id
-			  WHERE p.status = 'live' AND p.is_mature = 0 AND p.repost = 0
+			  WHERE p.status = 'live' AND p.is_mature = 0 AND p.repost = 0 AND p.community_hidden = 0
 			    AND (p.community_id IS NULL OR c.visibility = 'public')
 			  ORDER BY p.created_at DESC LIMIT ${LIMIT}`
 		),
@@ -64,7 +64,7 @@ export const GET: RequestHandler = async () => {
 		updated_at: number | null;
 		created_at: number;
 	}[])
-		urls.push({ loc: `/${u.handle}`, mod: day(u.updated_at ?? u.created_at) });
+		urls.push({ loc: `/@${u.handle}`, mod: day(u.updated_at ?? u.created_at) });
 	for (const c of communities!.results as { slug: string; last_post_at: number | null }[])
 		urls.push({ loc: `/c/${c.slug}`, mod: day(c.last_post_at) });
 	for (const n of news!.results as { id: string; slug: string | null; published_at: number }[])

@@ -124,7 +124,9 @@ export async function importRepoBuilds(
 	}
 	if (
 		queue &&
-		(await env.DB.prepare('SELECT 1 FROM builder_requests WHERE user_id = ? LIMIT 1')
+		(await env.DB.prepare(
+			"SELECT 1 FROM builder_requests WHERE user_id = ? AND status = 'open' LIMIT 1"
+		)
 			.bind(me.id)
 			.first())
 	) {

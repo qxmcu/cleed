@@ -138,7 +138,7 @@
 					{#if post.community}
 						<span>· <a href="/c/{post.community.slug}">{post.community.name}</a></span>
 					{/if}
-					<span>· <RelativeTime at={post.createdAt} /></span>
+					<span>· <a class="when" href={post.url}><RelativeTime at={post.createdAt} /></a></span>
 					{#if post.editedAt}<span title="Edited">· edited</span>{/if}
 					<span class="flair"><FlairChip flair={post.flair} /></span>
 				</header>
@@ -154,7 +154,7 @@
 							class="visually-hidden"
 							id="post-{post.id}-title"
 						>
-							Post by {post.author.name}
+							<a href={post.url}>Post by {post.author.name}</a>
 						</svelte:element>
 					{/if}
 					<p class="excerpt">{post.excerpt}</p>
@@ -308,6 +308,15 @@
 
 	.source {
 		color: var(--dusty-blue-text);
+	}
+
+	.when {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.when:hover {
+		text-decoration: underline;
 	}
 
 	.flair {

@@ -23,11 +23,18 @@ export async function canSeeCommunity(
 	if (visibility !== 'private') return true;
 	if (!me) return false;
 	if (me.role === 'admin') return true;
+	// Mods always see it; a member who is banned from the community (and the ban hasn't run out)
+	// no longer does.
 	const row = await db.first(
-		`SELECT 1 FROM community_members WHERE community_id = ?1 AND user_id = ?2
-		 UNION ALL SELECT 1 FROM community_mods WHERE community_id = ?1 AND user_id = ?2 LIMIT 1`,
+		`SELECT 1 FROM community_mods WHERE community_id = ?1 AND user_id = ?2
+		 UNION ALL
+		 SELECT 1 FROM community_members m WHERE m.community_id = ?1 AND m.user_id = ?2
+		    AND NOT EXISTS (SELECT 1 FROM community_bans b WHERE b.community_id = ?1 AND b.user_id = ?2
+		                      AND (b.expires_at IS NULL OR b.expires_at > ?3))
+		 LIMIT 1`,
 		communityId,
-		me.id
+		me.id,
+		Date.now()
 	);
 	return !!row;
 }

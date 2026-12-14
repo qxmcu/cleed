@@ -25,7 +25,8 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 	if ('redirect' in found) redirect(301, `/@${found.redirect}${url.search}`);
 	const u = found.user;
 	if (u.handle !== handle) redirect(301, `/@${u.handle}${url.search}`);
-	if (u.status !== 'active' && u.status !== 'banned' && me?.id !== u.id)
+	// Members in cool-off show a "suspended until" view (decided 14 Dec 2026), not a 404.
+	if (u.status !== 'active' && u.status !== 'banned' && u.status !== 'cooloff' && me?.id !== u.id)
 		error(404, { code: 'not_found', message: 'This page wandered off.' });
 
 	const page = await loadProfile(db, me, u);

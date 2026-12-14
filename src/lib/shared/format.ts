@@ -56,3 +56,18 @@ export function countdown(seconds: number): string {
 	const mm = h ? String(m).padStart(2, '0') : String(m);
 	return h ? `${h}:${mm}:${String(r).padStart(2, '0')}` : `${mm}:${String(r).padStart(2, '0')}`;
 }
+
+const IST_LABEL = 'IST (UTC+5:30)';
+/** Calendar date in IST, for server-rendered dates: "14 Dec 2026". */
+export function istDate(at: number): string {
+	const d = istParts(at);
+	return `${d.day} ${MONTHS[d.month]} ${d.year}`;
+}
+
+/** Date and time in IST with the zone written out: "14 Dec 2026, 3:30 PM IST (UTC+5:30)". */
+export function istDateTime(at: number): string {
+	const d = new Date(at + IST_OFFSET);
+	const h = d.getUTCHours();
+	const m = String(d.getUTCMinutes()).padStart(2, '0');
+	return `${istDate(at)}, ${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'} ${IST_LABEL}`;
+}

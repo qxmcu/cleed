@@ -6,6 +6,7 @@ import { Db } from './db.ts';
 import { asActor, buildPosting, masksSwears } from './permissions.ts';
 import { latestConsent } from './consent.ts';
 import { uploadsEnabled } from './api/media.ts';
+import { mediaUrl } from './build-route.ts';
 import { turnstileFor } from './turnstile.ts';
 import { myHubs } from './content/hubs.ts';
 import type { SessionUser } from './auth/session.ts';
@@ -37,6 +38,10 @@ export type EditorDraft = {
 	newsItemId: string;
 	/** The post or build a quote post quotes (Quote on a card); '' when none. */
 	quoteOf: string;
+	/** Images already on the post (edit only), so saving keeps them. */
+	images?: { key: string; alt: string; ai: boolean; url: string }[];
+	/** The build's current cover (edit only). */
+	cover?: { key: string; url: string } | null;
 	build: {
 		name: string;
 		oneLiner: string;
@@ -106,6 +111,8 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 			feedback_mode: string | null;
 			link_url: string | null;
 			status: string;
+			images: string | null;
+			cover_key: string | null;
 			name: string | null;
 			one_liner: string | null;
 			build_status: string | null;
@@ -113,7 +120,7 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 			stack: string | null;
 		}>(
 			`SELECT p.author_id, p.type, p.title, p.body, p.flair, p.community_id, p.also_main, p.is_mature,
-			        p.ai_assisted, p.feedback_mode, p.link_url, p.status,
+			        p.ai_assisted, p.feedback_mode, p.link_url, p.status, p.images, b.cover_key,
 			        b.name, b.one_liner, b.build_status, b.links, b.stack
 			   FROM posts p LEFT JOIN builds b ON b.post_id = p.id WHERE p.id = ?`,
 			editId
@@ -143,6 +150,16 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 			hubId: '',
 			newsItemId: '',
 			quoteOf: '',
+			images: uploadsEnabled(env)
+				? json<{ key: string; alt: string; ai: boolean }[]>(p.images, []).flatMap((i) => {
+						const url = mediaUrl(i.key);
+						return url ? [{ key: i.key, alt: i.alt, ai: i.ai === true, url }] : [];
+					})
+				: [],
+			cover: (() => {
+				const url = uploadsEnabled(env) ? mediaUrl(p.cover_key) : null;
+				return url && p.cover_key ? { key: p.cover_key, url } : null;
+			})(),
 			build: {
 				name: p.name ?? '',
 				oneLiner: p.one_liner ?? '',

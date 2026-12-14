@@ -5,6 +5,7 @@ import type { Db } from '../db.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { canSeeMature, canDownvote, masksSwears, isAdmin } from '../permissions.ts';
 import { maskText } from './swears.ts';
+import { plainExcerpt } from './markdown.ts';
 import { postUrl } from './posts.ts';
 import { privateLabels } from '../moderation/queries.ts';
 import { loadComments, type CommentSort } from './comments.ts';
@@ -26,6 +27,8 @@ export type PostPage = {
 		type: 'post' | 'discussion' | 'devlog' | 'build';
 		title: string | null;
 		html: string;
+		/** Plain-text start of the body for link previews (empty for Mature or gone posts). */
+		summary: string;
 		flair: Flair;
 		status: 'live' | 'held' | 'removed' | 'deleted';
 		removedReason: string | null;
@@ -106,6 +109,7 @@ type Row = {
 	type: PostPage['post']['type'];
 	title: string | null;
 	body_html: string;
+	body_masked: string;
 	body_html_masked: string;
 	flair: Flair;
 	status: PostPage['post']['status'];
@@ -147,7 +151,7 @@ export async function loadPostPage(
 ): Promise<PostPage | null> {
 	if (!/^[0-9A-Z]{26}$/.test(id)) return null;
 	const p = await db.first<Row>(
-		`SELECT p.id, p.author_id, p.type, p.title, p.body_html, p.body_html_masked, p.flair, p.status, p.is_locked,
+		`SELECT p.id, p.author_id, p.type, p.title, p.body_masked, p.body_html, p.body_html_masked, p.flair, p.status, p.is_locked,
 		        p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.score, p.comment_count, p.created_at, p.edited_at,
 		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id, p.community_hidden, p.also_main, p.hub_id,
 		        p.ai_marks, p.ai_mark_state, u.age_band, u.handle, u.display_name, u.status AS author_status, u.is_builder,
@@ -329,6 +333,7 @@ export async function loadPostPage(
 			type: p.type,
 			title: gone || !title ? null : mask ? maskText(title) : title,
 			html: gone || matureMode === 'hidden' ? '' : mask ? p.body_html_masked : p.body_html,
+			summary: gone || p.is_mature ? '' : plainExcerpt(p.body_masked, 200),
 			flair: p.flair,
 			status: p.status,
 			removedReason: removal?.reason ?? null,

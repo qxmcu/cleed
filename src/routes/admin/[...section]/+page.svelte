@@ -130,6 +130,12 @@
 			{:else}<li>No job has run yet.</li>{/each}
 		</ul>
 		<h2>Queue</h2>
+		{#if Number((data.data.queue as Record<string, number> | null)?.appeals_overdue ?? 0) > 0}
+			<p class="overdue" role="status">
+				{(data.data.queue as Record<string, number>).appeals_overdue} appeal(s) open for more than 7 days.
+				<a href="/admin/queue">Review them in the queue</a>.
+			</p>
+		{/if}
 		{#if data.data.queue}{@render records([data.data.queue as Record<string, number>])}{/if}
 		<h2>AI labels to review</h2>
 		<ul class="cards">
@@ -398,6 +404,11 @@
 	.cards {
 		list-style: none;
 		padding: 0;
+	}
+
+	.overdue {
+		color: var(--terracotta-text);
+		font-weight: 600;
 	}
 
 	.summary {

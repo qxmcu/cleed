@@ -6,7 +6,7 @@
 import { ApiError, errors } from '../errors.ts';
 import { encrypt, decrypt } from '../crypto.ts';
 import { keyedHash, randomToken } from '../keys.ts';
-import { sendEmail } from '../email.ts';
+import { isEmailAddress, sendEmail } from '../email.ts';
 import { ulid } from '../../shared/ulid.ts';
 import { consentStatement } from '../consent.ts';
 import { deleteUnapprovedTeen } from '../account.ts';
@@ -15,13 +15,12 @@ import { istDay } from '../../shared/time.ts';
 
 export const PARENT_LINK_TTL_MS = 7 * 86_400_000;
 export const MAX_RESENDS_PER_DAY = 3;
-const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
 export const teenSignupOpen = (env: Env) => env.TEEN_SIGNUP_ENABLED === 'true';
 
 export function parseParentEmail(raw: unknown, teenEmail: string | null): string {
 	const email = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-	if (!EMAIL_RE.test(email))
+	if (!isEmailAddress(email))
 		throw errors.badRequest("Add your parent or guardian's email.", 'parent_email');
 	if (teenEmail && email === teenEmail.trim().toLowerCase())
 		throw errors.badRequest(

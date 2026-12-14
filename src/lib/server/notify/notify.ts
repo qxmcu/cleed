@@ -33,12 +33,14 @@ export async function notify(env: Env, n: NewNotification, now = Date.now()): Pr
 		prefs = {};
 	}
 	if (n.actorId) {
-		const blocked = await env.DB.prepare(
-			'SELECT 1 FROM blocks WHERE user_id = ? AND blocked_id = ?'
+		// Blocked or muted members don't ring the bell (a mute is quiet on purpose).
+		const silenced = await env.DB.prepare(
+			`SELECT 1 FROM blocks WHERE user_id = ?1 AND blocked_id = ?2
+			 UNION ALL SELECT 1 FROM mutes WHERE user_id = ?1 AND muted_id = ?2 AND kind = 'mute' LIMIT 1`
 		)
 			.bind(n.userId, n.actorId)
 			.first();
-		if (blocked) return;
+		if (silenced) return;
 	}
 
 	if (channelEnabled(prefs, n.type, 'bell')) {

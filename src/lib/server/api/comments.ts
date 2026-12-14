@@ -14,6 +14,7 @@ import {
 	type CommentSort
 } from '../content/comments.ts';
 import { castVote } from '../content/votes.ts';
+import { canSeePostCommunity } from '../content/private-communities.ts';
 
 export function commentRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -27,7 +28,8 @@ export function commentRoutes() {
 			is_mature: number;
 			community_hidden: number;
 			also_main: number;
-		}>('SELECT id, author_id, status, is_mature, community_hidden, also_main FROM posts WHERE id = ?', c.req.param('id'));
+			community_id: string | null;
+		}>('SELECT id, author_id, status, is_mature, community_hidden, also_main, community_id FROM posts WHERE id = ?', c.req.param('id'));
 		if (
 			!post ||
 			(post.community_hidden &&
@@ -35,7 +37,9 @@ export function commentRoutes() {
 				me?.id !== post.author_id &&
 				me?.role !== 'admin') ||
 			(post.is_mature && !canSeeMature(me) && me?.id !== post.author_id) ||
-			(post.status === 'held' && post.author_id !== me?.id && me?.role !== 'admin')
+			(post.status === 'held' && post.author_id !== me?.id && me?.role !== 'admin') ||
+			// Private-community threads are for members only, as on the post page.
+			!(await canSeePostCommunity(c.get('db'), me, post.community_id))
 		)
 			throw errors.notFound();
 		if (

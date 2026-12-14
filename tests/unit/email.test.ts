@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decrypt } from '#lib/server/crypto.ts';
-import { EmailAddressError, oneLineSubject, sendEmail } from '#lib/server/email.ts';
+import { EmailAddressError, isEmailAddress, oneLineSubject, sendEmail } from '#lib/server/email.ts';
 
 const KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
 
@@ -140,4 +140,22 @@ describe('sendEmail (Resend)', () => {
 		expect(sent.subject).toBe('Hi Bcc: x@y.co');
 		expect(oneLineSubject('a\u0000b')).toBe('a b');
 	});
+});
+
+describe('isEmailAddress (one shared validator, bug hunt 4·M4 and 7·H6)', () => {
+	it.each([
+		"mary.o'brien@gmail.com",
+		'a+b@sub.example.co.in',
+		'x@xn--80ak6aa92e.xn--p1ai',
+		'a@b.io'
+	])('accepts %s', (a) => expect(isEmailAddress(a)).toBe(true));
+	it.each([
+		'mom@gmail.com,',
+		'mom@gmail.com.',
+		'a b@x.com',
+		'a@x',
+		'"a"@x.com',
+		'a@-x.com',
+		'a@x.com\nBcc: y@z.com'
+	])('refuses %s', (a) => expect(isEmailAddress(a)).toBe(false));
 });

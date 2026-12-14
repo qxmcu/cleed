@@ -101,6 +101,12 @@ export function channelEnabled(
 	type: EventType,
 	channel: Channel
 ): boolean {
+	// Private messages never go to a Discord webhook: it's often a shared channel (decided
+	// 14 Dec 2026), whatever the stored preference says.
+	if (channel === 'discord' && PRIVATE_EVENTS.has(type)) return false;
 	const set = prefs.notify?.[type]?.[channel];
 	return typeof set === 'boolean' ? set : channelDefault(type, channel);
 }
+
+/** Message events (direct, group, requests, invites). */
+export const PRIVATE_EVENTS = new Set<EventType>(['dm', 'dm_request']);

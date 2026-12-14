@@ -75,6 +75,10 @@ export async function enterShipFriday(env: Env, me: Actor, buildId: string, now 
 	if (!entriesOpen(now)) return false;
 	const eligible = me.isBuilder || me.role === 'admin' || me.isCommunityMod;
 	if (!eligible) return false;
+	const mature = await env.DB.prepare('SELECT is_mature FROM posts WHERE id = ?')
+		.bind(buildId)
+		.first<{ is_mature: number }>();
+	if (!mature || mature.is_mature) return false;
 	if ((await helpfulThisWeek(env, me.id, now)) < SHIP_FRIDAY_HELPFUL) return false;
 	const res = await env.DB.prepare(
 		'INSERT OR IGNORE INTO ship_friday (week, build_id, user_id, created_at) VALUES (?, ?, ?, ?)'
@@ -89,12 +93,21 @@ export async function scoreWeek(env: Env, week: string, now = Date.now()) {
 	const bounds = weekBounds(week);
 	if (!bounds) throw new Error('bad week');
 	if (now < bounds.end) return { week, scored: 0, closed: false };
+	// Only votes and ratings given before the week closed count, so a late run (or a re-run)
+	// ranks the same. Mature builds aren't part of Ship Friday.
 	const entries = await env.DB.prepare(
-		`SELECT s.build_id, s.user_id, b.rating_sum4, b.rating_count, p.slug, b.name, p.status
+		`SELECT s.build_id, s.user_id, p.slug, b.name, p.status,
+		        coalesce(r.sum4, 0) AS rating_sum4, coalesce(r.n, 0) AS rating_count
 		   FROM ship_friday s JOIN builds b ON b.post_id = s.build_id JOIN posts p ON p.id = s.build_id
-		  WHERE s.week = ?`
+		   LEFT JOIN (
+		     SELECT f.build_id, sum(f.idea + f.design + f.execution + f.usefulness) AS sum4, count(*) AS n
+		       FROM feedback f INDEXED BY feedback_build_created
+		      WHERE f.build_id IN (SELECT build_id FROM ship_friday WHERE week = ?1) AND f.created_at < ?2
+		      GROUP BY f.build_id
+		   ) r ON r.build_id = s.build_id
+		  WHERE s.week = ?1 AND p.is_mature = 0`
 	)
-		.bind(week)
+		.bind(week, bounds.end)
 		.all<{
 			build_id: string;
 			user_id: string;
@@ -112,9 +125,10 @@ export async function scoreWeek(env: Env, week: string, now = Date.now()) {
 		const v = await env.DB.prepare(
 			`SELECT COALESCE(SUM(v.value * v.weight), 0) AS w FROM votes v INDEXED BY votes_target
 			   JOIN users u ON u.id = v.user_id
-			  WHERE v.target_type = 'post' AND v.target_id = ? AND v.user_id != ? AND v.created_at - u.created_at >= ?`
+			  WHERE v.target_type = 'post' AND v.target_id = ? AND v.user_id != ? AND v.created_at - u.created_at >= ?
+			    AND v.created_at < ?`
 		)
-			.bind(e.build_id, e.user_id, SHIP_FRIDAY_MIN_VOTER_AGE_MS)
+			.bind(e.build_id, e.user_id, SHIP_FRIDAY_MIN_VOTER_AGE_MS, bounds.end)
 			.first<{ w: number }>();
 		const score =
 			Math.log2(1 + Math.max(0, v?.w ?? 0)) +
@@ -200,7 +214,7 @@ export async function loadWeek(db: Db, me: SessionUser | null, week: string, lim
 		        b.feedback_count, p.score, u.handle, u.display_name
 		   FROM ship_friday s INDEXED BY ship_friday_week_rank
 		   JOIN posts p ON p.id = s.build_id JOIN builds b ON b.post_id = s.build_id JOIN users u ON u.id = s.user_id
-		  WHERE s.week = ? AND p.status = 'live' AND u.status != 'banned'
+		  WHERE s.week = ? AND p.status = 'live' AND p.is_mature = 0 AND u.status != 'banned'
 		  ORDER BY s.rank IS NULL, s.rank, s.created_at LIMIT ?`,
 		week,
 		limit

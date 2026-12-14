@@ -243,12 +243,13 @@ export async function saveListing(
 			throw fail('uploads_disabled', 'Image uploads are not available yet.');
 		const key = typeof raw.logoKey === 'string' ? raw.logoKey : '';
 		const m = /^[a-f0-9]{64}$/.test(key)
-			? await db.first<{ uploader_id: string | null; mime: string; width: number; height: number }>(
-					"SELECT uploader_id, mime, width, height FROM media WHERE sha256 = ? AND scope = 'public'",
-					key
+			? await db.first<{ mime: string; width: number; height: number }>(
+					"SELECT mime, width, height FROM media WHERE sha256 = ? AND scope = 'public' AND EXISTS (SELECT 1 FROM media_uploads u WHERE u.sha256 = media.sha256 AND u.user_id = ?)",
+					key,
+					me.id
 				)
 			: null;
-		if (!m || m.uploader_id !== me.id) throw fail('discover_logo', 'Upload the logo again.');
+		if (!m) throw fail('discover_logo', 'Upload the logo again.');
 		if (
 			m.mime === 'image/gif' ||
 			m.width !== m.height ||

@@ -1,3 +1,4 @@
+import { APPEAL_REVIEW_NOTE } from '#lib/shared/policy.ts';
 import { env } from 'cloudflare:workers';
 import { error, fail } from '@sveltejs/kit';
 import { ApiError } from '#lib/server/errors.ts';
@@ -31,7 +32,7 @@ export const actions: Actions = {
 			return fail(403, { message: 'You don’t have access to this.' });
 		try {
 			await submitAppeal(env, user, params.caseId, Object.fromEntries(await request.formData()));
-			return { message: 'A human will review this within 7 days.' };
+			return { message: APPEAL_REVIEW_NOTE };
 		} catch (problem) {
 			if (problem instanceof ApiError && problem.status < 500)
 				return fail(problem.status, { message: problem.message });

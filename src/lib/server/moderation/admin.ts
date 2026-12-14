@@ -118,7 +118,9 @@ export async function dashboard(env: Env, db: Db, now = Date.now()) {
 		 (SELECT count(*) FROM reports WHERE status = 'open') AS reports,
 		 (SELECT count(*) FROM ai_labels WHERE needs_human = 1 AND overturned = 0) AS ai_flags,
 		 (SELECT count(*) FROM appeals WHERE status = 'open') AS appeals,
-		 (SELECT count(*) FROM posts WHERE ai_mark_state = 'open' AND ai_marks >= ${AI_MARK_THRESHOLD}) AS ai_labels`
+		 (SELECT count(*) FROM appeals WHERE status = 'open' AND created_at < ?) AS appeals_overdue,
+		 (SELECT count(*) FROM posts WHERE ai_mark_state = 'open' AND ai_marks >= ${AI_MARK_THRESHOLD}) AS ai_labels`,
+		now - 7 * DAY
 	);
 	// Posts whose AI label waits for a moderator (oldest first; partial index posts_ai_mark_pending).
 	const aiLabels = (

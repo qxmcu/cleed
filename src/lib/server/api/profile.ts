@@ -41,21 +41,28 @@ export function profileRoutes() {
 		return c.json(await saveProfile(c.env, me, await jsonBody(c.req.raw)));
 	});
 
-	const user = async (db: ApiEnv['Variables']['db'], handle: string) => {
+	// Same rule as the profile page: content shows for active members only (a suspended,
+	// banned, deleting or unfinished account shows none), except to the member themself.
+	const user = async (
+		db: ApiEnv['Variables']['db'],
+		handle: string,
+		me?: { id: string } | null
+	) => {
 		const found = await findProfile(db, handle);
 		const u = found?.user;
-		if (!u || u.status === 'banned') throw errors.notFound();
+		if (!u || (u.status !== 'active' && me?.id !== u.id) || u.status === 'banned')
+			throw errors.notFound();
 		return u;
 	};
 
 	r.get('/users/:handle/career', async (c) => {
-		const u = await user(c.get('db'), c.req.param('handle'));
+		const u = await user(c.get('db'), c.req.param('handle'), c.get('me'));
 		const prefs = JSON.parse(u.prefs || '{}') as Record<string, unknown>;
 		return c.json(await loadCareer(c.get('db'), c.get('me'), { id: u.id, prefs }));
 	});
 
 	r.get('/users/:handle/builds', async (c) => {
-		const u = await user(c.get('db'), c.req.param('handle'));
+		const u = await user(c.get('db'), c.req.param('handle'), c.get('me'));
 		const sort = c.req.query('sort') === 'newest' ? 'newest' : 'score';
 		return c.json(
 			await profileBuilds(c.get('db'), c.get('me'), u, sort, c.req.query('cursor') ?? null)
@@ -63,14 +70,14 @@ export function profileRoutes() {
 	});
 
 	r.get('/users/:handle/posts', async (c) => {
-		const u = await user(c.get('db'), c.req.param('handle'));
+		const u = await user(c.get('db'), c.req.param('handle'), c.get('me'));
 		return c.json(
 			await profilePosts(c.get('db'), c.get('me'), u.id, c.req.query('cursor') ?? null)
 		);
 	});
 
 	r.get('/users/:handle/feedback', async (c) => {
-		const u = await user(c.get('db'), c.req.param('handle'));
+		const u = await user(c.get('db'), c.req.param('handle'), c.get('me'));
 		return c.json(
 			await profileFeedback(c.get('db'), c.get('me'), u.id, c.req.query('cursor') ?? null)
 		);

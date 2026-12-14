@@ -16,6 +16,7 @@ export async function primaryEmail(env: Env, userId: string): Promise<string | n
 }
 
 const settingsUrl = (env: Env) => `${env.PUBLIC_ORIGIN}/settings/sign-in`;
+const sessionsUrl = (env: Env) => `${env.PUBLIC_ORIGIN}/settings/sessions`;
 
 export async function sendNewDeviceEmail(
 	env: Env,
@@ -35,10 +36,10 @@ export async function sendNewDeviceEmail(
 			``,
 			`Device: ${info.device}`,
 			info.city ? `Approximate place: ${info.city}` : null,
-			`Time: ${when} IST`,
+			`Time: ${when} IST (UTC+5:30)`,
 			``,
 			`If this was you, there's nothing to do.`,
-			`If it wasn't, sign out everywhere and check your sign-in methods: ${settingsUrl(env)}`
+			`If it wasn't, sign out everywhere else at ${sessionsUrl(env)}, then check your sign-in methods: ${settingsUrl(env)}`
 		]
 			.filter((l) => l !== null)
 			.join('\n')
@@ -67,7 +68,7 @@ export async function sendProviderEmail(
 				? `${name} can now be used to sign in to your Cleed account.`
 				: `${name} can no longer be used to sign in to your Cleed account.`,
 			``,
-			`If you didn't do this, sign out everywhere and review your sign-in methods: ${settingsUrl(env)}`
+			`If you didn't do this, sign out everywhere else at ${sessionsUrl(env)}, then review your sign-in methods: ${settingsUrl(env)}`
 		].join('\n')
 	});
 }

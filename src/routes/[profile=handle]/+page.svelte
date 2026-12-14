@@ -24,6 +24,7 @@
 	import Cover from '#lib/components/profile/Cover.svelte';
 	import Career from '#lib/components/profile/Career.svelte';
 	import { api } from '#lib/client/api.ts';
+	import { formatCount, istDateTime } from '#lib/shared/format.ts';
 	import { sendReport } from '#lib/client/post-actions.ts';
 	import { canModerate, openModeration } from '#lib/client/moderation.svelte.ts';
 	import { toast } from '#lib/components/toast.svelte.ts';
@@ -247,6 +248,10 @@
 	{#if p.teen || p.suspended}
 		<meta name="robots" content="noindex" />
 	{:else}
+		<meta property="og:title" content="{p.name} (@{p.handle})" />
+		<meta name="twitter:title" content="{p.name} (@{p.handle})" />
+		<meta property="og:type" content="profile" />
+		{#if p.oneLiner}<meta property="og:description" content={p.oneLiner} />{/if}
 		<!-- eslint-disable-next-line svelte/no-at-html-tags -- escaped JSON, no user HTML -->
 		{@html `<script type="application/ld+json">${jsonLd}</script>`}
 	{/if}
@@ -269,7 +274,13 @@
 		</div>
 
 		{#if p.suspended}
-			<p class="notice">This account is suspended.</p>
+			<p class="notice">
+				{#if p.suspendedUntil}
+					This account is suspended until {istDateTime(p.suspendedUntil)}.
+				{:else}
+					This account is suspended.
+				{/if}
+			</p>
 		{:else if data.blocked}
 			<p class="notice">
 				You blocked this person.
@@ -284,8 +295,8 @@
 						{p.city}
 					</span>{/if}
 				<span>Joined {joined}</span>
-				<a href="{base}?tab=posts">{p.followers} followers</a>
-				<span>{p.following} following</span>
+				<span>{formatCount(p.followers)} {p.followers === 1 ? 'follower' : 'followers'}</span>
+				<span>{formatCount(p.following)} following</span>
 			</p>
 			{#if p.openTo.length}
 				<p class="open">
@@ -457,6 +468,7 @@
 							<ul class="plain">
 								{#each [...data.posts.items, ...extraPosts] as post (post.id)}
 									<li>
+										{#if post.pinned}<p class="muted pin">Pinned</p>{/if}
 										<a href={post.url}>{post.title ?? post.excerpt.slice(0, 80)}</a>
 										<p class="muted">
 											<RelativeTime at={post.createdAt} /> · {post.score} points · {post.commentCount}

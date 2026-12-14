@@ -6,6 +6,7 @@ import { ApiError, errors } from '../errors.ts';
 import { encrypt } from '../crypto.ts';
 import { ulid } from '../../shared/ulid.ts';
 import { notify } from '../notify/notify.ts';
+import { isEmailAddress } from '../email.ts';
 
 const HOUR = 3_600_000;
 export const ESCALATE_EVERY_MS = 15 * 60_000;
@@ -31,8 +32,6 @@ export const FORM_KINDS = [
 	'court_or_government',
 	'information_request'
 ] as const satisfies readonly GrievanceKind[];
-
-const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
 function field(v: unknown, label: string, max: number, min = 1) {
 	const s = typeof v === 'string' ? v.trim() : '';
@@ -112,7 +111,7 @@ export async function fileGrievance(env: Env, input: Record<string, unknown>, no
 		throw errors.badRequest('Pick what the complaint is about.', 'kind');
 	const name = field(input.name, 'your name', 120);
 	const email = field(input.email, 'your email', 254);
-	if (!EMAIL_RE.test(email)) throw errors.badRequest('Add a valid email.', 'email');
+	if (!isEmailAddress(email)) throw errors.badRequest('Add a valid email.', 'email');
 	const url =
 		typeof input.url === 'string' && input.url.trim() ? httpsUrl(input.url, 'the link') : null;
 	const description = field(input.description, 'a description', 4000, 10);
@@ -131,7 +130,7 @@ export async function fileGrievance(env: Env, input: Record<string, unknown>, no
 export async function fileCopyright(env: Env, input: Record<string, unknown>, now = Date.now()) {
 	const name = field(input.name, 'the owner’s name', 120);
 	const email = field(input.email, 'your email', 254);
-	if (!EMAIL_RE.test(email)) throw errors.badRequest('Add a valid email.', 'email');
+	if (!isEmailAddress(email)) throw errors.badRequest('Add a valid email.', 'email');
 	const address = field(input.address, 'a postal address', 500);
 	const work = field(input.work, 'a description of the work', 2000, 10);
 	const url = httpsUrl(input.url, 'the link to the copy on Cleed');

@@ -49,13 +49,16 @@ export async function cardAction(action: string, post: PostCardData, hooks: Acti
 				await navigator.share({ url: link, title: post.title ?? undefined }).catch(() => undefined);
 				return;
 			}
-		// falls through to copy when the browser has no share sheet
-		case 'moderate':
-			openModeration('post:' + post.id);
+			// No share sheet (most desktop browsers): copy the link instead.
+			await navigator.clipboard?.writeText(link).catch(() => undefined);
+			toast('success', 'Link copied');
 			return;
 		case 'copy':
 			await navigator.clipboard?.writeText(link).catch(() => undefined);
 			toast('success', 'Link copied');
+			return;
+		case 'moderate':
+			openModeration('post:' + post.id);
 			return;
 		case 'hide': {
 			const res = await api(`/posts/${post.id}/hide`, { body: {} });
@@ -70,6 +73,17 @@ export async function cardAction(action: string, post: PostCardData, hooks: Acti
 			const res = await api(`/mute/${post.author.id}`, { body: {} });
 			if (res.ok) toast('success', `Muted @${post.author.handle}`);
 			else toast('error', res.message);
+			return;
+		}
+		case 'pin': {
+			const on = !post.pinned;
+			const res = await api<{ pinned: boolean }>(`/posts/${post.id}/pin`, {
+				method: 'PUT',
+				body: { on }
+			});
+			if (!res.ok) return void toast('error', res.message);
+			hooks.update({ ...post, pinned: res.data.pinned });
+			toast('success', res.data.pinned ? 'Pinned to your profile' : 'Unpinned from your profile');
 			return;
 		}
 		case 'repost': {
