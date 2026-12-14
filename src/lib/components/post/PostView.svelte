@@ -22,6 +22,7 @@
 	import Button from '../Button.svelte';
 	import Dialog from '../Dialog.svelte';
 	import FlairChip from '../FlairChip.svelte';
+	import CommunityFlairChip from '../community/CommunityFlairChip.svelte';
 	import Markdown from '../Markdown.svelte';
 	import MatureOverlay from '../MatureOverlay.svelte';
 	import Menu, { type MenuItem } from '../Menu.svelte';
@@ -433,6 +434,10 @@
 						{/if}
 						{#if post.author.isBuilder}<Badge kind="builder" />{/if}
 						{#if post.newHere}<Badge kind="new_here" />{/if}
+						{#if post.community?.authorFlair}<CommunityFlairChip
+								flair={post.community.authorFlair}
+								small
+							/>{/if}
 					</p>
 					<p class="muted">
 						{#if !post.author.suspended}@{post.author.handle} ·{/if}
@@ -545,6 +550,7 @@
 
 		<div class="labels">
 			<FlairChip flair={post.flair} />
+			{#if post.community?.flair}<CommunityFlairChip flair={post.community.flair} />{/if}
 			{#if post.isMature}<Badge kind="mature" />{/if}
 			{#if post.aiAssisted}<Badge kind="ai_assisted" />{/if}
 			{#if aiLabel}<Badge kind={aiLabel} />{/if}

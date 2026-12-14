@@ -358,9 +358,12 @@ describe('private communities', () => {
 			).bind(id, owner.id, now),
 			env.DB.prepare(
 				'INSERT INTO community_members (community_id, user_id, created_at) VALUES (?, ?, ?)'
-			).bind(id, owner.id, now)
+			).bind(id, owner.id, now),
+			env.DB.prepare(
+				`INSERT INTO community_flairs (id, community_id, kind, name) VALUES (?, ?, 'post', 'General'), (?, ?, 'post', 'Other')`
+			).bind(id + 'f1', id, id + 'f2', id)
 		]);
-		return { id, slug };
+		return { id, slug, flair: id + 'f1' };
 	}
 
 	it('hides from the directory and outsiders, and joins only by invite', async () => {
@@ -419,6 +422,7 @@ describe('private communities', () => {
 				flair: 'discussion',
 				body: 'Members-only update for the club.',
 				communityId: c.id,
+				communityFlairId: c.flair,
 				alsoMain: true,
 				contentAck: true
 			}

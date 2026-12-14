@@ -1,5 +1,6 @@
 // Shapes the card components render. Loaders map D1 rows onto these.
 import type { BadgeKind, Flair } from './catalog.ts';
+import type { CommunityFlair } from './communities.ts';
 
 export type Author = {
 	id?: string;
@@ -21,6 +22,8 @@ export type PostCardData = {
 	excerpt: string;
 	author: Author;
 	community?: { slug: string; name: string } | null;
+	/** The community's own post flair, shown next to the site flair. */
+	communityFlair?: CommunityFlair | null;
 	createdAt: number;
 	editedAt?: number | null;
 	score: number;

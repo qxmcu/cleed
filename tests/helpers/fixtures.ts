@@ -110,3 +110,28 @@ export async function count(env: TestEnv, table: string, where = '1=1', ...param
 		.first<{ c: number }>();
 	return r?.c ?? 0;
 }
+
+/** Joins a community the way the join dialog does: ticks the rules (when it has any). */
+export async function joinWithRules(
+	env: TestEnv,
+	call: (m: string, p: string, o?: { cookie?: string; body?: unknown }) => Promise<Response>,
+	cookie: string,
+	slug: string,
+	userFlairId?: string
+) {
+	const res = await call('POST', `/communities/${slug}/join`, {
+		cookie,
+		body: { acceptRules: true, ...(userFlairId ? { userFlairId } : {}) }
+	});
+	if (res.status !== 200) throw new Error(`join ${slug} failed: ${res.status}`);
+}
+
+/** A community's first post flair, for posting there in tests. */
+export async function postFlairOf(env: TestEnv, communityId: string) {
+	const row = await env.DB.prepare(
+		`SELECT id FROM community_flairs WHERE community_id = ? AND kind = 'post' ORDER BY position LIMIT 1`
+	)
+		.bind(communityId)
+		.first<{ id: string }>();
+	return row!.id;
+}

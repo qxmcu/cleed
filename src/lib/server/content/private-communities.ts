@@ -3,7 +3,8 @@
 // posts never reach the main feeds. Moderators make invite links (7 days, up to 100 joins);
 // the owner switches visibility.
 import { ApiError, errors } from '../errors.ts';
-import type { Db } from '../db.ts';
+import { Db } from '../db.ts';
+import { communityFlairs, joinStatement } from './community-flairs.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { requireWriter } from '../permissions.ts';
 import { keyedHash, randomToken } from '../keys.ts';
@@ -145,6 +146,21 @@ async function inviteRow(env: Env, token: string, now: number) {
 export async function invitePreview(env: Env, token: string, now = Date.now()) {
 	const row = await inviteRow(env, token, now);
 	if (!row) return null;
+	// What joining asks for: the rules to accept and the user flairs to pick from (usable links only).
+	const db = new Db(env.DB);
+	const [rules, flairs, settings] = row.usable
+		? await Promise.all([
+				db.all<{ id: string; title: string; text: string }>(
+					'SELECT id, title, text FROM community_rules WHERE community_id = ? ORDER BY position LIMIT 10',
+					row.community_id
+				),
+				communityFlairs(db, row.community_id),
+				db.first<{ required: number }>(
+					'SELECT user_flair_required AS required FROM communities WHERE id = ?',
+					row.community_id
+				)
+			])
+		: [[], { post: [], user: [] }, null];
 	return {
 		usable: row.usable,
 		community: {
@@ -153,7 +169,10 @@ export async function invitePreview(env: Env, token: string, now = Date.now()) {
 			oneLiner: row.one_liner ?? '',
 			memberCount: row.member_count,
 			private: row.visibility === 'private'
-		}
+		},
+		rules,
+		userFlairs: flairs.user,
+		userFlairRequired: settings?.required === 1
 	};
 }
 
@@ -161,6 +180,7 @@ export async function acceptInvite(
 	env: Env,
 	me: SessionUser | null,
 	token: string,
+	input: Record<string, unknown> = {},
 	now = Date.now()
 ) {
 	const user = requireWriter(me);
@@ -178,10 +198,11 @@ export async function acceptInvite(
 		.bind(row.community_id, user.id, now)
 		.first();
 	if (banned) throw errors.forbidden('You are banned from that community.');
+	// The same terms as joining a public community: accept the rules, pick a required flair.
+	const join = await joinStatement(env, new Db(env.DB), row.community_id, user.id, input, now);
+	if (!join) return { slug: row.slug, url: `/c/${row.slug}` };
 	const res = await env.DB.batch([
-		env.DB.prepare(
-			'INSERT OR IGNORE INTO community_members (community_id, user_id, created_at) VALUES (?, ?, ?)'
-		).bind(row.community_id, user.id, now),
+		join,
 		env.DB.prepare(
 			'UPDATE community_invites SET uses = uses + changes() WHERE token_hash = ? AND uses < max_uses'
 		).bind(row.token_hash),

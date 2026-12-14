@@ -1,6 +1,8 @@
 // Everything the post page needs (build-spec › Post page): the post with the viewer's
 // masking, its states (deleted, removed, held, locked, Mature, author suspended), the build,
 // community breadcrumb and the first page of comments.
+import { parseFlair } from './community-flairs.ts';
+import type { CommunityFlair } from '../../shared/communities.ts';
 import type { Db } from '../db.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { canSeeMature, canDownvote, isAdmin } from '../permissions.ts';
@@ -72,7 +74,14 @@ export type PostPage = {
 			isBuilder: boolean;
 			following: boolean;
 		} | null;
-		community: { slug: string; name: string } | null;
+		community: {
+			slug: string;
+			name: string;
+			/** The community's post flair on this post. */
+			flair: CommunityFlair | null;
+			/** The author's user flair in this community. */
+			authorFlair: CommunityFlair | null;
+		} | null;
 		hubId: string | null;
 		build: {
 			name: string;
@@ -135,6 +144,7 @@ type Row = {
 	images: string;
 	slug: string;
 	community_id: string | null;
+	community_flair_id: string | null;
 	hub_id: string | null;
 	handle: string | null;
 	display_name: string | null;
@@ -153,7 +163,7 @@ export async function loadPostPage(
 	const p = await db.first<Row>(
 		`SELECT p.id, p.author_id, p.type, p.title, p.body_masked, p.body_html, p.body_html_masked, p.flair, p.status, p.is_locked,
 		        p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.score, p.comment_count, p.created_at, p.edited_at,
-		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id, p.community_hidden, p.also_main, p.hub_id,
+		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id, p.community_flair_id, p.community_hidden, p.also_main, p.hub_id,
 		        p.ai_marks, p.ai_mark_state, u.age_band, u.handle, u.display_name, u.status AS author_status, u.is_builder,
 		        (SELECT json_object('id', n.id, 'slug', n.slug, 'title', n.title, 'source', s.name)
 		           FROM news_items n JOIN news_sources s ON s.id = n.source_id WHERE n.id = p.news_item_id) AS news_json
@@ -229,8 +239,16 @@ export async function loadPostPage(
 				)
 			: null,
 		p.community_id
-			? db.first<{ slug: string; name: string }>(
-					'SELECT slug, name FROM communities WHERE id = ?',
+			? db.first<{ slug: string; name: string; flair: string | null; author_flair: string | null }>(
+					`SELECT c.slug, c.name,
+					        (SELECT json_object('id', f.id, 'name', f.name, 'color', f.color)
+					           FROM community_flairs f WHERE f.id = ?) AS flair,
+					        (SELECT json_object('id', f.id, 'name', f.name, 'color', f.color)
+					           FROM community_members m JOIN community_flairs f ON f.id = m.user_flair_id
+					          WHERE m.community_id = c.id AND m.user_id = ?) AS author_flair
+					   FROM communities c WHERE c.id = ?`,
+					p.community_flair_id,
+					p.author_id,
 					p.community_id
 				)
 			: null,
@@ -371,7 +389,14 @@ export async function loadPostPage(
 						isBuilder: p.is_builder === 1,
 						following: !!following
 					},
-			community: community ?? null,
+			community: community
+				? {
+						slug: community.slug,
+						name: community.name,
+						flair: parseFlair(community.flair),
+						authorFlair: gone ? null : parseFlair(community.author_flair)
+					}
+				: null,
 			hubId: p.hub_id,
 			build:
 				build && !gone

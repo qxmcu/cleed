@@ -129,7 +129,10 @@ describe('blocking a community', () => {
 		expect(await seen()).toBe(true);
 		expect(await found()).toBe(1);
 
-		await api('POST', '/communities/memes/join', { cookie: viewer.cookie });
+		await api('POST', '/communities/memes/join', {
+			cookie: viewer.cookie,
+			body: { acceptRules: true }
+		});
 		const blocked = await api('PUT', '/communities/memes/block', { cookie: viewer.cookie });
 		expect(blocked.status).toBe(200);
 		expect(await seen()).toBe(false);
@@ -141,7 +144,10 @@ describe('blocking a community', () => {
 		await api('DELETE', '/communities/memes/block', { cookie: viewer.cookie });
 		expect(await seen()).toBe(true);
 		await api('PUT', '/communities/memes/block', { cookie: viewer.cookie });
-		await api('POST', '/communities/memes/join', { cookie: viewer.cookie });
+		await api('POST', '/communities/memes/join', {
+			cookie: viewer.cookie,
+			body: { acceptRules: true }
+		});
 		const after = await (await api('GET', '/communities/memes', { cookie: viewer.cookie })).data();
 		expect(after.blocked).toBe(false);
 	});

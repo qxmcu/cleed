@@ -26,6 +26,7 @@
 	import Avatar from './Avatar.svelte';
 	import Badge from './Badge.svelte';
 	import FlairChip from './FlairChip.svelte';
+	import CommunityFlairChip from './community/CommunityFlairChip.svelte';
 	import VoteControl from './VoteControl.svelte';
 	import RelativeTime from './RelativeTime.svelte';
 	import Menu, { type MenuItem } from './Menu.svelte';
@@ -144,6 +145,7 @@
 					<span>· <a class="when" href={post.url}><RelativeTime at={post.createdAt} /></a></span>
 					{#if post.editedAt}<span title="Edited">· edited</span>{/if}
 					<span class="flair"><FlairChip flair={post.flair} /></span>
+					{#if post.communityFlair}<CommunityFlairChip flair={post.communityFlair} />{/if}
 				</header>
 
 				{#snippet body()}
