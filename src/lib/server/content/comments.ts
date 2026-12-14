@@ -2,6 +2,8 @@
 // depth-2 comment keep depth 2 and are read through "Continue thread →". Swear masking is
 // stored at write time. Sorts: Best (score), Newest, Oldest, with keyset paging of top-level
 // comments, 25 per page.
+import { parseFlair } from './community-flairs.ts';
+import type { CommunityFlair } from '../../shared/communities.ts';
 import { hasMutedWord, mutedWords } from './privacy.ts';
 import { GIPHY_KEY, giphyUrl, verifyGiphy } from './giphy.ts';
 import { ApiError, errors } from '../errors.ts';
@@ -29,7 +31,15 @@ export type CommentView = {
 	id: string;
 	parentId: string | null;
 	depth: number;
-	author: { id: string; handle: string; name: string; suspended: boolean; isOp: boolean } | null;
+	author: {
+		id: string;
+		handle: string;
+		name: string;
+		suspended: boolean;
+		isOp: boolean;
+		/** Their user flair in the post's community. */
+		flair?: CommunityFlair | null;
+	} | null;
 	html: string;
 	createdAt: number;
 	editedAt: number | null;
@@ -403,7 +413,7 @@ export async function loadComments(
 	env: Env,
 	db: Db,
 	me: SessionUser | null,
-	post: { id: string; author_id: string },
+	post: { id: string; author_id: string; community_id?: string | null },
 	opts: { sort: CommentSort; cursor: string | null; root?: string | null }
 ) {
 	useMediaOrigin(env);
@@ -548,6 +558,22 @@ export async function loadComments(
 		const ownLabels = labels.get(r.id);
 		if (ownLabels) view.labels = ownLabels;
 		views.set(r.id, view);
+	}
+	// Commenters' user flairs in the post's community (one primary-key lookup per page).
+	if (post.community_id && authorIds.length) {
+		const flairs = await db.all<{ user_id: string; id: string; name: string; color: string }>(
+			`SELECT m.user_id, f.id, f.name, f.color FROM community_members m
+			   JOIN community_flairs f ON f.id = m.user_flair_id
+			  WHERE m.community_id = ? AND m.user_id IN (SELECT value FROM json_each(?))`,
+			post.community_id,
+			JSON.stringify(authorIds)
+		);
+		const byUser = new Map(flairs.map((f) => [f.user_id, parseFlair(JSON.stringify(f))]));
+		for (const r of all) {
+			const v = views.get(r.id);
+			const flair = r.author_id ? byUser.get(r.author_id) : null;
+			if (v?.author && flair && !v.author.suspended) v.author.flair = flair;
+		}
 	}
 	const deeperSet = new Set(deeper.map((d) => d.parent_id));
 	for (const r of [...level1, ...level2]) {

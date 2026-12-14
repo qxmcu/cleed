@@ -272,4 +272,35 @@ describe('rules and user flairs on joining', () => {
 		});
 		expect((await res.data()).error.code).toBe('community_terms');
 	});
+
+	it('shows the commenter’s user flair on comments in the community', async () => {
+		const [developer] = await flairs('user');
+		const [postFlair] = await flairs('post');
+		const fan = await createUser(env);
+		await joinWithRules(env, call, fan.cookie, SLUG, developer!.id);
+		const made = await call('POST', '/posts', {
+			cookie: admin.cookie,
+			body: {
+				type: 'post',
+				body: 'Comment flair test',
+				flair: 'design',
+				communityId: cid,
+				communityFlairId: postFlair!.id,
+				contentAck: true
+			}
+		});
+		expect(made.status, JSON.stringify(await made.data())).toBe(201);
+		await settle(env);
+		const postId = (await made.data()).id as string;
+		const commented = await call('POST', `/posts/${postId}/comments`, {
+			cookie: fan.cookie,
+			body: { body: 'Nice one', contentAck: true }
+		});
+		expect(commented.status).toBe(201);
+		await settle(env);
+		const thread = await (await call('GET', `/posts/${postId}/comments`)).data();
+		expect(thread.items[0].author.flair).toMatchObject({ id: developer!.id, name: 'Developer' });
+		const page = await (await call('GET', `/posts/${postId}`)).data();
+		expect(page.comments.items[0].author.flair).toMatchObject({ id: developer!.id });
+	});
 });

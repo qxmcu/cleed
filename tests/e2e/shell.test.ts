@@ -98,6 +98,7 @@ test('account menu lists the spec items for an admin', async ({ page, viewport }
 		'Bookmarks',
 		'Settings',
 		'Theme',
+		'Support Cleed',
 		'Keyboard shortcuts',
 		'Help and legal',
 		'Admin',
@@ -161,4 +162,30 @@ test('signed-in home links to Ship Friday and Discover builds on phones', async 
 		// From 768 px the left nav already carries both links.
 		await expect(links).toBeHidden();
 	}
+});
+
+test('support page: UPI QR for the maintainer and free ways to help', async ({
+	page,
+	viewport
+}) => {
+	await page.goto('/support');
+	await expect(page.getByRole('heading', { name: 'Support Cleed', level: 1 })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'UPI payment, directly to the maintainer' })
+	).toBeVisible();
+	await expect(page.getByRole('img', { name: /QR code for UPI payment/ })).toBeVisible();
+	await expect(page.getByText('jkoshy564@oksbi')).toBeVisible();
+	const pay = page.getByRole('link', { name: 'Pay with a UPI app' });
+	if (viewport!.width < 768) {
+		await expect(pay).toBeVisible();
+		await expect(pay).toHaveAttribute('href', /^upi:\/\/pay\?pa=jkoshy564@oksbi/);
+	} else await expect(pay).toBeHidden();
+	await expect(page.getByRole('link', { name: 'Star the repo on GitHub' })).toHaveAttribute(
+		'href',
+		'https://github.com/qxmcu/cleed'
+	);
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBeLessThanOrEqual(0);
 });

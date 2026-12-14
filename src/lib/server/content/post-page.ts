@@ -340,7 +340,7 @@ export async function loadPostPage(
 		env,
 		db,
 		me,
-		{ id: p.id, author_id: p.author_id },
+		{ id: p.id, author_id: p.author_id, community_id: p.community_id },
 		{ sort: opts.sort ?? 'best', cursor: null, root: opts.root ?? null }
 	);
 

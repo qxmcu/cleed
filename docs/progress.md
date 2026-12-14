@@ -68,13 +68,20 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done after the community flairs PR (14 Dec 2026, pushed to main)
+- **User flairs on comments:** in a community post's thread, each commenter's user flair shows next to their name (one primary-key lookup per page of comments).
+- **Support Cleed** (`/support`, "Support Cleed" in the account menu, "Support" in the footer):
+  - UPI payment, directly to the maintainer: a QR drawn from the UPI ID (`shared/support.ts`, always dark on light so scanners read it), the UPI ID with Copy, and on phones a "Pay with a UPI app" button (`upi://pay`). Cleed doesn't process or store payments.
+  - Free ways to help: star the repo, share Cleed, stay active.
+- **Phones:** the signed-in home shows Ship Friday and Discover builds links under the composer (the left nav is hidden below 768 px).
+
 ## Done in the community flairs and rules PR (14 Dec 2026)
 Reddit-style flairs and rule acceptance for communities, requested by john on 14 Dec 2026. Community flairs sit next to the site-wide post flairs and post types (john's pick); nothing about the existing flairs changed. Migration `0020_community_flairs.sql`. Tests: `tests/api/community-flairs.test.ts`, plus updates in `tests/api/communities.test.ts`, `addons.test.ts`, `blocks-rss-sorts.test.ts` and `tests/e2e/communities.test.ts`.
 - **Post flairs per community.** Each community has its own list (table `community_flairs`, kind `post`). Every community, old and new, starts with Discussion, Question, Showcase and Resource. Mods rename, recolour, add (up to 20) and delete them on the mod page's new Flairs tab. A community always keeps at least 2, and the server checks that again inside the delete statement. Every new post in a community must pick one (`community_flair_required`), and only that community's flairs are accepted. An edit can switch to another flair or keep the old one. The chip shows on feed cards and on the post page.
 - **User flairs.** Mods add them (kind `user`), and members pick one when they join or later from the Joined menu ("Your flair"). Mods can make a user flair mandatory, but only when at least one exists. While it's mandatory, the last user flair can't be deleted and members can't clear theirs. The author's user flair shows next to their name on community posts.
 - **Rules on joining.** When a community has rules, joining (`POST /communities/:slug/join` or an invite link) opens a dialog. It lists the rules, has an unticked "I accept the rules" box, and shows the user flair picker. The server answers 428 `rules_required` or `user_flair_required` until those are met, and records `rules_accepted_at` on the membership. Members who joined earlier, through onboarding or before a flair became mandatory, see "Finish joining" on the community page. They can't post there (403 `community_terms`) until they finish. Comments aren't gated. Admins post anywhere.
 - Flair changes are logged in the community modlog (`community_save_flair`, `community_delete_flair`, `community_user_flair_required`).
-- Not built (left for later): filtering a community feed by flair, and showing user flairs on comments.
+- Not built (left for later): filtering a community feed by flair.
 
 ## Done in the bug-hunt fixes, batch 5 (14 Dec 2026)
 Batch 5 covers section 7 of `docs/reviews/bug-hunt-2026-12-14.md` (messages, group chats, notifications, push, email, cron, uploads) that batches 1 and 2 hadn't already fixed. Tests: `tests/api/bug-hunt-5.test.ts`, plus updates in `tests/unit/email.test.ts` and `tests/unit/cron-schedule.test.ts`. Migration `0019_bug_hunt_5.sql`.

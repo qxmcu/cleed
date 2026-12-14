@@ -49,6 +49,7 @@ export const FOOTER_LINKS = [
 	{ href: '/modlog', label: 'Modlog' },
 	{ href: '/status', label: 'Status' },
 	{ href: '/changelog', label: 'Changelog' },
+	{ href: '/support', label: 'Support' },
 	{ href: '/legal/terms', label: 'Terms' },
 	{ href: '/legal/privacy', label: 'Privacy' },
 	{ href: '/legal/guidelines', label: 'Guidelines' },

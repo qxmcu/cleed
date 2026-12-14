@@ -16,7 +16,8 @@
 		Shield,
 		Gavel,
 		SunMoon,
-		MessageCircle
+		MessageCircle,
+		Heart
 	} from '@lucide/svelte';
 	import type { ShellUser } from '#lib/shared/view-types.ts';
 	import { badgeCount } from '#lib/shared/format.ts';
@@ -45,6 +46,7 @@
 					{ id: 'bookmarks', label: 'Bookmarks', href: '/bookmarks', icon: Bookmark },
 					{ id: 'settings', label: 'Settings', href: '/settings', icon: Settings },
 					{ id: 'theme', label: 'Theme', icon: SunMoon },
+					{ id: 'support', label: 'Support Cleed', href: '/support', icon: Heart },
 					{ id: 'shortcuts', label: 'Keyboard shortcuts', icon: Keyboard },
 					{ id: 'help', label: 'Help and legal', href: '/legal', icon: CircleHelp },
 					...(user.isAdmin

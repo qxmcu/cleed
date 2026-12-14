@@ -4,6 +4,7 @@
   "Continue thread →". Tapping the thread line collapses the comment and its replies.
 -->
 <script lang="ts">
+	import CommunityFlairChip from '../community/CommunityFlairChip.svelte';
 	import TapGif from '#lib/components/TapGif.svelte';
 	import { Ellipsis } from '@lucide/svelte';
 	import Comment from './Comment.svelte';
@@ -87,6 +88,7 @@
 				<span class="name">{c.author?.name ?? '[deleted]'}</span>
 			{/if}
 			{#if c.author?.isOp}<Badge kind="op" />{/if}
+			{#if c.author?.flair}<CommunityFlairChip flair={c.author.flair} small />{/if}
 			{#if props.topAnswerId === c.id}<span class="top-tag">Top answer</span>{/if}
 			<span class="muted"><RelativeTime at={c.createdAt} /></span>
 			{#if c.editedAt}<span class="muted">· edited</span>{/if}

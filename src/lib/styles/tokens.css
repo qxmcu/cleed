@@ -72,6 +72,10 @@
 	color-scheme: dark;
 
 	--ink: #161513;
+
+	/* QR codes stay dark-on-light in every theme so scanners read them. */
+	--qr-light: #ede6d6;
+	--qr-dark: #161513;
 	--surface: #1f1d1a;
 	--raised: #2a2723;
 	--rule: #3a362f;
@@ -111,6 +115,8 @@
 	color-scheme: light;
 
 	--ink: #ede6d6;
+	--qr-light: #ede6d6;
+	--qr-dark: #1f1d1a;
 	--surface: #e4dcc9;
 	--raised: #d9cfb8;
 	--rule: #c4b99f;
@@ -149,6 +155,8 @@
 		color-scheme: light;
 
 		--ink: #ede6d6;
+		--qr-light: #ede6d6;
+		--qr-dark: #1f1d1a;
 		--surface: #e4dcc9;
 		--raised: #d9cfb8;
 		--rule: #c4b99f;
