@@ -4,7 +4,7 @@ import { ApiError, errors } from '../errors.ts';
 import { ulid } from '../../shared/ulid.ts';
 import { slugify } from '../../shared/slug.ts';
 import { consentStatement, latestConsent } from '../consent.ts';
-import { asActor } from '../permissions.ts';
+import { asActor, buildPosting } from '../permissions.ts';
 import { importableRepos, MAX_IMPORTS } from '../onboarding.ts';
 import { contentHash, ONE_LINER_MAX, postUrl } from './posts.ts';
 import type { SessionUser } from '../auth/session.ts';
@@ -37,6 +37,13 @@ export async function importRepoBuilds(
 			'builds_max'
 		);
 	const actor = await asActor(env, me);
+	// Under-18 members post builds only once they are Builders (permissions matrix).
+	if (buildPosting(actor) === 'no')
+		throw new ApiError(
+			403,
+			'builds_teen',
+			'Members under 18 can post builds once they are verified as a Builder.'
+		);
 	const queue = !actor.isBuilder && actor.role !== 'admin' && !actor.isCommunityMod;
 	if (queue && picks.length > 1)
 		throw new ApiError(

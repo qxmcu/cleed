@@ -1,6 +1,7 @@
 // OAuth sign-in and account linking (build-spec › Sign in, Onboarding, Key user flows 1 and 3).
 // Nothing is written to D1 for a new person until onboarding step 1 passes: the callback keeps
 // the verified identity in a sealed, 30-minute HttpOnly cookie.
+import { promoteAdults } from '../account.ts';
 import { encrypt } from '../crypto.ts';
 import { Db } from '../db.ts';
 import {
@@ -63,7 +64,11 @@ const signinError = (code: string, extra: Record<string, string> = {}) =>
 	`/signin?${new URLSearchParams({ error: code, ...extra })}`;
 const linkResult = (params: Record<string, string>) =>
 	`/settings/sign-in?${new URLSearchParams(params)}`;
-const REPOS_RETURN = { verify: '/verify-builder', sync: '/settings/connections' } as const;
+const REPOS_RETURN = {
+	verify: '/verify-builder',
+	sync: '/settings/connections',
+	onboarding: '/onboarding/3'
+} as const;
 // ?reauth=data|delete: checkpoint 16, a fresh sign-in with a linked provider before export or delete.
 const REAUTH_RETURN = { data: '/settings/data', delete: '/settings/delete' } as const;
 
@@ -75,20 +80,31 @@ export async function startOAuth(
 	const url = new URL(request.url);
 	const ip = clientIp(request);
 	try {
-		await enforceRateLimit(env.RL_AUTH, `ip:${ip}`);
+		// Per network and provider, so a classroom signing up together isn't blocked at once.
+		await enforceRateLimit(env.RL_AUTH, `ip:${ip}:${provider}`);
 	} catch {
-		return redirect(signinError('rate_limited'));
+		// A signed-in member linking or re-confirming goes back to where they started, with the
+		// message, instead of /signin (which sends signed-in members home with no message).
+		const back =
+			url.searchParams.get('link') === '1'
+				? linkResult({ error: 'rate_limited' })
+				: url.searchParams.get('reauth') === 'data' || url.searchParams.get('reauth') === 'delete'
+					? `${REAUTH_RETURN[url.searchParams.get('reauth') as 'data' | 'delete']}?error=rate_limited`
+					: signinError('rate_limited');
+		return redirect(back);
 	}
 	const next = safeNext(url.searchParams.get('next'));
 	const appeal = url.searchParams.get('appeal');
 	if (appeal !== null && appeal !== 'latest' && !/^[0-9A-Z]{26}$/.test(appeal))
 		return redirect(signinError('state'));
 	const linking = url.searchParams.get('link') === '1';
-	// ?repos=verify (/verify-builder) or ?repos=sync (Settings › Connections): a signed-in
-	// member re-checks their GitHub/GitLab repos and gets a fresh 30-minute import grant.
+	// ?repos=verify (/verify-builder), ?repos=sync (Settings › Connections) or ?repos=onboarding
+	// (step 3): a signed-in member re-checks their GitHub/GitLab repos and gets a fresh
+	// 30-minute import grant.
 	const repos = url.searchParams.get('repos');
 	const reposBack =
-		(provider === 'github' || provider === 'gitlab') && (repos === 'verify' || repos === 'sync')
+		(provider === 'github' || provider === 'gitlab') &&
+		(repos === 'verify' || repos === 'sync' || repos === 'onboarding')
 			? REPOS_RETURN[repos]
 			: null;
 	const reauth = url.searchParams.get('reauth');
@@ -299,6 +315,8 @@ async function signInExisting(
 	waitUntil: Waiter
 ): Promise<Response> {
 	const now = Date.now();
+	// A member who turned 18 since their last sign-in moves to the 18+ band now.
+	await promoteAdults(env, userId, now);
 	const session = await prepareSession(env, userId, request, now);
 	const known = await env.DB.prepare(
 		'SELECT 1 FROM known_devices WHERE user_id = ? AND device_hash = ?'
@@ -352,7 +370,8 @@ async function linkIdentity(
 		return redirect(linkResult({ error: 'taken', provider: identity.provider }), clear);
 	}
 	if (ownerId === current.id) {
-		return redirect(linkResult({ linked: identity.provider }), clear);
+		// Already linked: nothing changed, so no security email either.
+		return redirect(linkResult({ already: identity.provider }), clear);
 	}
 	await addIdentity(env, current.id, identity, waitUntil);
 	return redirect(linkResult({ linked: identity.provider }), clear);

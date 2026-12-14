@@ -122,7 +122,13 @@ export async function saveProfile(env: Env, me: SessionUser, raw: unknown, now =
 				)
 					.bind(h, me.id)
 					.first();
-				if (!owned && !(await handleAvailable(new Db(env.DB), h, now)))
+				// Reclaiming an old handle of your own still needs nobody else to have it now.
+				const takenNow = owned
+					? await env.DB.prepare('SELECT 1 FROM users WHERE handle = ? AND id != ?')
+							.bind(h, me.id)
+							.first()
+					: null;
+				if (takenNow || (!owned && !(await handleAvailable(new Db(env.DB), h, now))))
 					throw fail('handle_taken', 'That handle is taken.', 409);
 				// The old handle redirects here for 30 days, then becomes free.
 				statements.push(
@@ -147,7 +153,14 @@ export async function saveProfile(env: Env, me: SessionUser, raw: unknown, now =
 			env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...params, me.id)
 		);
 	}
-	await env.DB.batch(statements);
+	try {
+		await env.DB.batch(statements);
+	} catch (problem) {
+		// Two members saving the same free handle at once: the unique index decides.
+		if (String(problem).includes('UNIQUE') && String(problem).includes('handle'))
+			throw fail('handle_taken', 'That handle is taken.', 409);
+		throw problem;
+	}
 	return { saved: true };
 }
 
@@ -367,6 +380,8 @@ export async function loadProfile(
 			followers: u.follower_count,
 			following: u.following_count,
 			teen: u.age_band === '14-17',
+			/** The member turned off "Allow search engines to show my profile". */
+			searchHidden: prefs.searchIndex === false,
 			suspended: u.status === 'banned' || coolingOff(u),
 			suspendedUntil: coolingOff(u) ? (u.cooloff_until ?? null) : null,
 			headerPicks,

@@ -2,6 +2,7 @@
 // Every query walks an index with a keyset cursor, 25 per page (never OFFSET).
 // Shared pages (Latest, Top, Discussions) are cached for 30 s with the Workers Cache API;
 // the viewer's own votes, bookmarks, hidden posts and mutes are added after the cache.
+import { hasMutedWord, mutedWords } from './privacy.ts';
 import type { Db } from '../db.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { canSeeMature, masksSwears } from '../permissions.ts';
@@ -62,9 +63,12 @@ export function decodeCursor(s: string | null): Cursor | null {
 
 export function parseFeedQuery(url: URL, me: SessionUser | null): FeedQuery {
 	const t = url.searchParams.get('tab');
+	const saved = me?.prefs.defaultTab;
 	const tab: FeedTab = (FEED_TABS as readonly string[]).includes(t ?? '')
 		? (t as FeedTab)
-		: 'latest';
+		: saved && (FEED_TABS as readonly string[]).includes(saved)
+			? (saved as FeedTab)
+			: 'latest';
 	const flairs = (url.searchParams.get('flair') ?? '')
 		.split(',')
 		.filter((f): f is Flair => FLAIRS.some((x) => x.id === f))
@@ -377,10 +381,11 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 	let hidden = new Set<string>();
 	let muted = new Set<string>();
 	let reposted = new Set<string>();
+	let words: string[] = [];
 	if (me && ids.length) {
 		const ph = ids.map(() => '?').join(',');
 		const ah = authorIds.map(() => '?').join(',');
-		const [v, b, h, m, r] = await Promise.all([
+		const [v, b, h, m, r, w] = await Promise.all([
 			db.all<{ target_id: string; value: 1 | -1 }>(
 				`SELECT target_id, value FROM votes WHERE user_id = ? AND target_type = 'post' AND target_id IN (${ph})`,
 				me.id,
@@ -413,8 +418,10 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 				  WHERE author_id = ? AND repost = 1 AND status = 'live' AND quote_of IS NOT NULL AND quote_of IN (${ph})`,
 				me.id,
 				...ids
-			)
+			),
+			mutedWords(db, me.id)
 		]);
+		words = w;
 		reposted = new Set(r.map((x) => x.quote_of));
 		for (const r of v) votes.set(r.target_id, r.value);
 		for (const r of b) bookmarks.add(r.target.slice(5));
@@ -470,6 +477,8 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 			}
 		}
 		if (me) card.reposted = reposted.has(card.id);
+		// Muted words (Settings › Privacy) hide the card for this member.
+		if (words.length && hasMutedWord(`${card.title ?? ''} ${card.excerpt ?? ''}`, words)) continue;
 		// The same post reposted by two people (or posted and reposted) shows once.
 		if (seen.has(card.id)) continue;
 		seen.add(card.id);

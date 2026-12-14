@@ -5,9 +5,10 @@ import { importableRepos, LAST_STEP, pendingPrefill, suggestions } from '#lib/se
 import { suggestHandle } from '#lib/shared/handle.ts';
 import { turnstileFor } from '#lib/server/turnstile.ts';
 import { INTEREST_TOPICS } from '#lib/shared/interests.ts';
+import { asActor, buildPosting } from '#lib/server/permissions.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, locals, request }) => {
+export const load: PageServerLoad = async ({ params, locals, request, url }) => {
 	const step = Number(params.step);
 	if (!Number.isInteger(step) || step < 1 || step > LAST_STEP)
 		error(404, { code: 'not_found', message: 'This page wandered off.' });
@@ -60,11 +61,23 @@ export const load: PageServerLoad = async ({ params, locals, request }) => {
 		};
 	}
 	if (step === 3) {
-		const grant = await importableRepos(env, request, me).catch(() => null);
+		const actor = await asActor(env, me);
+		const canPost = buildPosting(actor) !== 'no';
+		const [grant, linked] = await Promise.all([
+			canPost ? importableRepos(env, request, me).catch(() => null) : null,
+			// Providers that can re-check repos once the 30-minute import grant has run out.
+			db.all<{ provider: 'github' | 'gitlab' }>(
+				"SELECT provider FROM identities WHERE user_id = ? AND provider IN ('github', 'gitlab')",
+				me.id
+			)
+		]);
 		return {
 			view: 'builds' as const,
 			step,
 			isBuilder: me.isBuilder,
+			canPost,
+			repoError: url.searchParams.get('error'),
+			repoProviders: linked.map((l) => l.provider),
 			provider: grant?.provider ?? null,
 			repos: (grant?.repos ?? []).map((r) => ({
 				name: r.name,

@@ -81,12 +81,9 @@ export const SETTINGS_EVENTS: {
 	},
 	{ type: 'dm', label: 'New messages', channels: ['push', 'telegram'] },
 	{ type: 'dm_request', label: 'Message requests', channels: ['push', 'telegram'] },
-	{ type: 'trusted', label: 'Trusted colleague updates', channels: ['bell', 'push'] },
-	{
-		type: 'digest',
-		label: 'Weekly "Best of Cleed"',
-		channels: ['bell', 'push', 'telegram', 'discord']
-	}
+	{ type: 'trusted', label: 'Trusted colleague updates', channels: ['bell', 'push'] }
+	// The weekly "Best of Cleed" digest isn't built yet, so it has no setting here (decided
+	// 14 Dec 2026). Add { type: 'digest', ... } back when the digest job sends it.
 ];
 
 export function channelDefault(type: EventType, channel: Channel): boolean {

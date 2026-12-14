@@ -125,7 +125,11 @@ describe('bio codes through the Actions job', () => {
 });
 
 describe('GitHub/GitLab re-check and repo re-import', () => {
-	async function recheck(u: Fixture, identity: StubIdentity, mode: 'verify' | 'sync') {
+	async function recheck(
+		u: Fixture,
+		identity: StubIdentity,
+		mode: 'verify' | 'sync' | 'onboarding'
+	) {
 		const jar = new Jar({ [SESSION_COOKIE]: u.token });
 		const start = jar.take(
 			await startOAuth(
@@ -167,6 +171,19 @@ describe('GitHub/GitLab re-check and repo re-import', () => {
 			'github'
 		);
 		expect(res.headers.get('location')).toBe('/signin?next=%2Fverify-builder');
+	});
+
+	it('onboarding: a returning member at step 3 gets a fresh grant and comes back to step 3', async () => {
+		const u = await createUser(env, { status: 'onboarding' });
+		await env.DB.prepare('UPDATE users SET onboarding_step = 3 WHERE id = ?').bind(u.id).run();
+		const id = String(800000 + Math.floor(Math.random() * 1e5));
+		const { jar, location } = await recheck(
+			u,
+			{ id, login: `gh${id}`, repos: [repo('kiln')] },
+			'onboarding'
+		);
+		expect(location).toBe('/onboarding/3?checked=github&builder=1');
+		expect(jar.get(IMPORT_COOKIE)).toBeTruthy();
 	});
 
 	it('verify: links the account, passes the check, and hands out an import grant', async () => {

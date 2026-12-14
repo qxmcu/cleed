@@ -7,6 +7,7 @@
 	import Checkbox from '#lib/components/Checkbox.svelte';
 	import Skip from './Skip.svelte';
 	import { submitStep } from './steps.ts';
+	import { applyTheme, type Theme } from '#lib/shared/theme.ts';
 	import { INTEREST_GROUPS, INTERESTS_MAX } from '#lib/shared/interests.ts';
 
 	type Props = {
@@ -44,6 +45,7 @@
 		});
 		busy = false;
 		if (!res.ok) error = res.message;
+		else if (theme) applyTheme(theme as Theme);
 	}
 </script>
 

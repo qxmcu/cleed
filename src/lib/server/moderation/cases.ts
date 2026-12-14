@@ -385,7 +385,10 @@ export async function moderate(
 	if (action === 'mute_24h' || action === 'suspend_7d') {
 		statements.push(
 			q(
-				`UPDATE users SET status = 'cooloff', cooloff_until = ? WHERE id = ? AND ${hasDecision}`,
+				// Only an active (or already cooling-off) account changes; a scheduled deletion stays
+				// scheduled. A new mute never shortens a longer suspension that is running.
+				`UPDATE users SET status = 'cooloff', cooloff_until = max(coalesce(cooloff_until, 0), ?)
+				  WHERE id = ? AND status IN ('active', 'cooloff') AND ${hasDecision}`,
 				now + DAY * (action === 'mute_24h' ? 1 : 7),
 				row.author_id,
 				id

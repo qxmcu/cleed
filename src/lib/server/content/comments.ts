@@ -2,6 +2,7 @@
 // depth-2 comment keep depth 2 and are read through "Continue thread →". Swear masking is
 // stored at write time. Sorts: Best (score), Newest, Oldest, with keyset paging of top-level
 // comments, 25 per page.
+import { hasMutedWord, mutedWords } from './privacy.ts';
 import { GIPHY_KEY, giphyUrl, verifyGiphy } from './giphy.ts';
 import { ApiError, errors } from '../errors.ts';
 import { Db } from '../db.ts';
@@ -528,8 +529,11 @@ export async function loadComments(
 	for (const [index, found] of matches.entries()) {
 		if (found.length) labels.set(labelPage[index]!.id, found);
 	}
+	const words = me ? await mutedWords(db, me.id) : [];
 	const keep = (r: Row) =>
 		(r.status !== 'held' || r.author_id === me?.id || moderator) &&
+		// Muted words (Settings › Privacy) hide others' comments for this member.
+		!(words.length && r.author_id !== me?.id && hasMutedWord(r.body, words)) &&
 		!(
 			r.author_id &&
 			(hiddenForViewer.has(r.author_id) ||

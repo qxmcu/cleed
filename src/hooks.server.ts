@@ -4,6 +4,7 @@ import { CSRF_COOKIE, CSRF_HEADER, assertCsrf, newCsrfToken } from '#lib/server/
 import { errors, toErrorResponse } from '#lib/server/errors.ts';
 import { applySecurityHeaders } from '#lib/server/headers.ts';
 import { enforceRateLimit } from '#lib/server/ratelimit.ts';
+import { sha256Hex } from '#lib/server/keys.ts';
 import { DEFAULT_THEME, THEME_COOKIE, parseTheme } from '#lib/shared/theme.ts';
 import { ulid } from '#lib/shared/ulid.ts';
 import {
@@ -56,8 +57,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	try {
 		if (!SAFE.has(request.method)) {
+			// Writes are limited per signed-in browser (30 a minute), with a much higher ceiling per
+			// network, so people sharing school or event wifi don't use up each other's limit.
 			const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
-			await enforceRateLimit(env.RL_WRITE, `ip:${ip}`);
+			const token = sessionTokenFrom(request);
+			if (token) {
+				await enforceRateLimit(env.RL_WRITE, `session:${await sha256Hex(token)}`);
+				await enforceRateLimit(env.RL_READ_IP, `write-ip:${ip}`);
+			} else await enforceRateLimit(env.RL_WRITE, `ip:${ip}`);
 			if (!CSRF_EXEMPT.has(url.pathname) && !isJob(url.pathname)) {
 				let submitted = request.headers.get(CSRF_HEADER);
 				const type = request.headers.get('content-type') ?? '';
@@ -144,10 +151,19 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	// A visitor who never picked a theme follows their device (System); members default to Dark.
 	const savedTheme = cookies.get(THEME_COOKIE);
-	const theme = savedTheme ? parseTheme(savedTheme) : me ? DEFAULT_THEME : 'system';
+	// On a new device a member gets the theme saved on their account.
+	const accountTheme = me?.theme && me.theme !== 'system' ? me.theme : null;
+	const theme = savedTheme
+		? parseTheme(savedTheme)
+		: me
+			? (accountTheme ?? DEFAULT_THEME)
+			: 'system';
 	event.locals.theme = theme;
 	const response = await resolve(event, {
-		transformPageChunk: ({ html }) => html.replace('%cleed.theme%', theme)
+		transformPageChunk: ({ html }) =>
+			html
+				.replace('%cleed.theme%', theme)
+				.replace('%cleed.motion%', me?.prefs.reduceMotion ? 'true' : 'false')
 	});
 	return applySecurityHeaders(response);
 };
