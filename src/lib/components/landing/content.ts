@@ -70,11 +70,23 @@ export const CHAPTERS: Chapter[] = [
 		scene: 'communities',
 		kicker: 'Communities',
 		title: 'Communities for what you build.',
-		body: 'Communities with their own rules, pinned posts and moderators, plus discussions where the best answer rises to the top.',
+		body: 'Communities with their own rules, flairs, pinned posts and moderators, plus discussions where the best answer rises to the top.',
 		points: [
+			'Every post wears one of the community’s own flairs, and members can pick a flair of their own',
+			'Joining means ticking to accept the rules, so everyone starts on the same page',
 			'Private, invite-only communities for your team, club or class',
-			'Rules are shown before you post, not after you break them',
 			'Ask a question, mark the top answer, and add a photo or GIF to a comment'
+		]
+	},
+	{
+		scene: 'feeds',
+		kicker: 'Your feed',
+		title: 'Your feed, sorted your way.',
+		body: 'Sort any community by Hot, Active, New, Top or Controversial, and take Cleed anywhere with RSS.',
+		points: [
+			'RSS feeds for every community, every profile and the news page',
+			'Block a person or a whole community, just for you',
+			'Mute words and authors without them being told'
 		]
 	},
 	{
@@ -188,6 +200,11 @@ export const SAFETY: SafetyItem[] = [
 		tone: 'ochre'
 	},
 	{
+		title: 'Block people and communities',
+		text: 'Blocking a person or a whole community takes them out of your feeds, search and messages. Only you are affected.',
+		tone: 'clay'
+	},
+	{
 		title: 'Report and block',
 		text: 'On every post, comment, profile and message. Reports from teens go to the front of the queue.',
 		tone: 'ochre'
@@ -210,7 +227,9 @@ export const SMALL_THINGS = [
 	{ title: 'Made for phones', text: 'Works on a 360 px screen and a slow network.' },
 	{ title: 'Keyboard friendly', text: 'Every control has a label and a visible focus.' },
 	{ title: 'Bookmarks', text: 'Save posts and builds into folders for later.' },
-	{ title: 'Collaborators', text: 'Credit everyone who built it with you.' }
+	{ title: 'Collaborators', text: 'Credit everyone who built it with you.' },
+	{ title: 'RSS everywhere', text: 'Follow any community, profile or the news in your reader.' },
+	{ title: 'Support Cleed', text: 'Star the repo, share it, or chip in by UPI.' }
 ];
 
 export const PROMISES = [

@@ -14,6 +14,7 @@
 		| 'reposts'
 		| 'ship-friday'
 		| 'communities'
+		| 'feeds'
 		| 'news'
 		| 'messages'
 		| 'notifications';
@@ -148,7 +149,24 @@
 			class="pc raised bob slow"
 			points="260,34 352,44 346,92 312,90 300,110 296,88 264,84"
 		/>
+		<rect class="pc terracotta bob" x="72" y="236" width="66" height="22" rx="11" />
+		<rect class="pc ochre bob slow" x="292" y="250" width="58" height="22" rx="11" />
 		<path class="ink" pathLength="1" d="M60,250 C110,290 300,300 350,236" />
+	{:else if name === 'feeds'}
+		<rect class="pc raised" x="62" y="44" width="250" height="236" rx="6" />
+		<rect class="pc terracotta" x="80" y="62" width="44" height="16" rx="8" />
+		<rect class="pc muted-fill" x="132" y="62" width="40" height="16" rx="8" />
+		<rect class="pc muted-fill" x="180" y="62" width="34" height="16" rx="8" />
+		<rect class="pc muted-fill" x="222" y="62" width="36" height="16" rx="8" />
+		<rect class="bar ochre" x="80" y="100" width="210" height="34" rx="4" />
+		<rect class="bar olive" x="80" y="146" width="210" height="34" rx="4" />
+		<rect class="bar blue" x="80" y="192" width="210" height="34" rx="4" />
+		<rect class="pc clay" x="80" y="238" width="120" height="24" rx="4" />
+		<circle class="pc ochre bob" cx="336" cy="88" r="9" />
+		<path class="ink thick" pathLength="1" d="M330,58 C350,58 366,74 366,94" />
+		<path class="ink thick" pathLength="1" d="M330,36 C362,36 388,62 388,94" />
+		<circle class="pc paper-soft bob slow" cx="344" cy="226" r="26" />
+		<path class="ink" pathLength="1" d="M326,244 L362,208" />
 	{:else if name === 'news'}
 		<polygon class="pc raised" points="70,56 316,44 330,262 84,278" />
 		<rect class="pc paper-soft" x="98" y="78" width="196" height="16" rx="3" />
