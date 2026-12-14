@@ -202,12 +202,17 @@ export async function oauthCallback(
 
 	if (state.m === 'appeal') {
 		if (!existing) return fail('banned');
-		return (
-			(await startAppealSession(env, existing.user_id, state.n === 'latest' ? null : state.n, [
-				...clear,
-				clearCookie(PENDING_COOKIE)
-			])) ?? fail('banned')
+		const appealSession = await startAppealSession(
+			env,
+			existing.user_id,
+			state.n === 'latest' ? null : state.n,
+			[...clear, clearCookie(PENDING_COOKIE)]
 		);
+		if (appealSession) return appealSession;
+		if (existing.status === 'banned') return fail('banned');
+		// Not a ban (a warning, mute or suspension): a normal sign-in that lands on the decision (6·M9).
+		state.m = 'signin';
+		state.n = state.n === 'latest' ? '/appeal' : '/appeal/' + state.n;
 	}
 	if (existing?.status === 'banned' && state.m === 'signin') {
 		await expireTrackA(env, Date.now(), existing.user_id);

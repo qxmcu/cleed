@@ -1,9 +1,11 @@
 import { ulid } from '../../shared/ulid.ts';
 import { FLAIRS } from '../../shared/catalog.ts';
+import { BANNER_COLORS, BANNER_MOTIFS, parseBanner } from '../../shared/communities.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { Db } from '../db.ts';
 import { errors } from '../errors.ts';
 import { contentTarget } from './review.ts';
+import { notify } from '../notify/notify.ts';
 
 type Scope = {
 	id: string;
@@ -14,13 +16,16 @@ type Scope = {
 	allow_mature: number;
 	description: string | null;
 	visibility: string;
+	banner: string | null;
+	allowed_flairs: string | null;
 };
 
 export async function communityScope(db: Db, slug: string, me: SessionUser | null) {
 	if (!me) throw errors.unauthorized();
 	if (me.status !== 'active') throw errors.forbidden();
 	const row = await db.first<Scope & { mod: string | null }>(
-		`SELECT c.id, c.slug, c.name, c.archived, c.allow_mature, c.description, c.visibility, m.user_id AS mod,
+		`SELECT c.id, c.slug, c.name, c.archived, c.allow_mature, c.description, c.visibility, c.banner,
+		  c.allowed_flairs, m.user_id AS mod,
 		  (c.owner_id = ? OR m.is_owner = 1) AS owner
 		  FROM communities c LEFT JOIN community_mods m ON m.community_id = c.id AND m.user_id = ?
 		  WHERE c.slug = ?`,
@@ -41,10 +46,11 @@ export async function communityQueue(db: Db, scope: Scope, after: string) {
 		is_locked: number;
 		community_pinned: number;
 	}>(
+		// Live posts only (held ones are for the author and admins), newest first (L9).
 		`SELECT id, title, body, is_locked, community_pinned FROM posts
-		 WHERE community_id = ? AND community_hidden = 0 AND id > ? ORDER BY id LIMIT 25`,
+		 WHERE community_id = ? AND community_hidden = 0 AND status = 'live' AND id < ? ORDER BY id DESC LIMIT 25`,
 		scope.id,
-		after
+		after || '~'
 	);
 	const ids = posts.map(({ id }) => 'post:' + id);
 	const [reports, flags] = await Promise.all([
@@ -119,11 +125,16 @@ export async function communityAction(
 			'community_hidden = 1, also_main = CASE WHEN also_main = 1 THEN 1 ELSE 0 END, listed = CASE WHEN also_main = 1 THEN listed ELSE 0 END',
 		pin: 'community_pinned = 1',
 		unpin: 'community_pinned = 0',
+		restore:
+			'community_hidden = 0, listed = CASE WHEN also_main = 1 OR repost = 1 THEN listed ELSE 1 END',
 		lock: 'is_locked = 1',
 		unlock: 'is_locked = 0'
 	} as const;
+	// Extra statements that run after the action, only when it applied (report closing, M5).
+	const after: D1PreparedStatement[] = [];
+	let author: { id: string | null; kind: 'post' | 'comment'; postId: string } | null = null;
 
-	if (Object.hasOwn(ops, action) || action === 'escalate') {
+	if (Object.hasOwn(ops, action) || action === 'escalate' || action === 'dismiss') {
 		target = text(input.target, 40);
 		const content = contentTarget(target);
 		if (!content) throw errors.badRequest();
@@ -138,7 +149,22 @@ export async function communityAction(
 			!(await db.first('SELECT id FROM posts WHERE id = ? AND community_id = ?', postId, id))
 		)
 			throw errors.notFound();
-		if (action === 'escalate') {
+		const contentAuthor = await db.first<{ author_id: string | null }>(
+			`SELECT author_id FROM ${content.table} WHERE id = ?`,
+			content.id
+		);
+		author = { id: contentAuthor?.author_id ?? null, kind: content.type, postId };
+		if (action === 'dismiss') {
+			// Reports the mods looked at and left: they close without touching the content.
+			operation = q(
+				`UPDATE reports SET status = 'dismissed' WHERE target = ? AND community_id = ? AND status = 'open'
+				 AND escalated_at IS NULL AND ${scope}`,
+				target,
+				id,
+				actor,
+				id
+			);
+		} else if (action === 'escalate') {
 			operation = q(
 				`INSERT INTO reports (id, reporter_id, target, reason, note, community_id, escalated_at, created_at)
 			 SELECT ?, ?, ?, 'community_escalation', ?, ?, ?, ? WHERE ${scope}`,
@@ -152,8 +178,32 @@ export async function communityAction(
 				actor,
 				id
 			);
+		} else if (content.type === 'comment') {
+			// Comments have no per-community copy, so a community removal is a removal; restoring
+			// only undoes a removal by community mods, never one by a site admin.
+			if (action !== 'remove' && action !== 'restore') throw errors.badRequest();
+			if (action === 'restore' && !actorAdmin) {
+				const last = await db.first<{ action: string }>(
+					`SELECT action FROM moderation_actions WHERE target = ? AND action IN
+					 ('remove', 'emergency_hide', 'ban_a', 'ban_b', 'community_remove', 'community_restore')
+					 ORDER BY created_at DESC, id DESC LIMIT 1`,
+					target
+				);
+				if (last?.action !== 'community_remove')
+					throw errors.forbidden(
+						'A site admin removed this comment, so only an admin can restore it.'
+					);
+			}
+			operation = q(
+				`UPDATE comments SET status = ?, moderation_version = moderation_version + 1
+				 WHERE id = ? AND status = ? AND ${scope}`,
+				action === 'remove' ? 'removed' : 'live',
+				content.id,
+				action === 'remove' ? 'live' : 'removed',
+				actor,
+				id
+			);
 		} else {
-			if (content.type !== 'post') throw errors.badRequest();
 			// A site-wide lock by an admin outranks community mods until an admin lifts it.
 			if (action === 'unlock' && !actorAdmin) {
 				const lastLock = await db.first<{ action: string }>(
@@ -166,7 +216,7 @@ export async function communityAction(
 			}
 			operation = q(
 				`UPDATE posts SET ${ops[action as keyof typeof ops]}, moderation_version = moderation_version + 1
-				WHERE id = ? AND community_id = ? AND status != 'deleted' AND ${scope}`,
+				WHERE id = ? AND community_id = ? AND status != 'deleted'${action === 'restore' ? ' AND community_hidden = 1' : action === 'remove' ? ' AND community_hidden = 0' : ''} AND ${scope}`,
 				postId,
 				id,
 				actor,
@@ -287,7 +337,18 @@ export async function communityAction(
 		const flairs = Array.isArray(input.flairs) ? input.flairs : [];
 		if (flairs.some((value) => !FLAIRS.some((flair) => flair.id === value)))
 			throw errors.badRequest();
-		const banner = typeof input.banner === 'string' ? input.banner.trim().slice(0, 300) : '';
+		// The banner keeps the {color, motif} shape the community header reads; a field that
+		// wasn't sent keeps its saved value (M4).
+		const saved = parseBanner(scoped.banner);
+		const pick = <T extends string>(raw: unknown, allowed: readonly T[], fallback: T): T => {
+			if (raw === undefined || raw === '') return fallback;
+			if (!allowed.includes(raw as T)) throw errors.badRequest();
+			return raw as T;
+		};
+		const banner = {
+			color: pick(input.banner_color, BANNER_COLORS, saved.color),
+			motif: pick(input.banner_motif, BANNER_MOTIFS, saved.motif as (typeof BANNER_MOTIFS)[number])
+		};
 		const description =
 			typeof input.description === 'string' ? input.description.trim().slice(0, 1000) : '';
 		// Archiving is the owner's call. An archive or removal by a site admin stays until an admin lifts it.
@@ -301,7 +362,7 @@ export async function communityAction(
 			archived_at = CASE WHEN ? OR (${adminArchive} AND ?) OR archived = ? THEN archived_at ELSE ? END
 			WHERE id = ? AND ${scope}`,
 			description,
-			JSON.stringify({ text: banner }),
+			JSON.stringify(banner),
 			JSON.stringify(flairs),
 			input.mature ? 1 : 0,
 			keep ? 1 : 0,
@@ -321,6 +382,15 @@ export async function communityAction(
 		throw errors.badRequest();
 	}
 
+	if (author && (action === 'remove' || action === 'lock'))
+		after.push(
+			q(
+				`UPDATE reports SET status = 'actioned' WHERE target = ? AND community_id = ? AND status = 'open'
+				 AND escalated_at IS NULL`,
+				target,
+				id
+			)
+		);
 	const [changed] = await env.DB.batch([
 		operation,
 		q(
@@ -336,5 +406,27 @@ export async function communityAction(
 		)
 	]);
 	if (!changed?.meta.changes) throw errors.badRequest('The community action could not be applied.');
+	if (after.length) await env.DB.batch(after);
+	// The member hears about community decisions on their content and on their membership (L14).
+	const notice = COMMUNITY_NOTICE[action];
+	const noticeUser = author?.id ?? (target.startsWith('user:') ? target.slice(5) : null);
+	if (notice && noticeUser) {
+		const what = author?.kind === 'comment' ? 'your comment' : 'your post';
+		await notify(env, {
+			userId: noticeUser,
+			type: 'mod_action',
+			target,
+			text: `${notice.replace('{what}', what).replace('{community}', 'c/' + scoped.slug)} Moderator’s note: ${reason.slice(0, 300)}`,
+			url: author ? '/p/' + author.postId : '/c/' + scoped.slug
+		}).catch(() => undefined);
+	}
 	return { ok: true };
 }
+
+const COMMUNITY_NOTICE: Partial<Record<string, string>> = {
+	remove: 'Moderators of {community} removed {what} from the community.',
+	restore: 'Moderators of {community} restored {what}.',
+	lock: 'Moderators of {community} locked comments on your post.',
+	ban: 'Moderators of {community} banned you from the community.',
+	unban: 'Moderators of {community} lifted your ban from the community.'
+};

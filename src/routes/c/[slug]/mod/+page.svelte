@@ -3,6 +3,8 @@
 	import { enhance } from '$app/forms';
 	import Button from '#lib/components/Button.svelte';
 	import { FLAIRS } from '#lib/shared/catalog.ts';
+	import { BANNER_COLORS, BANNER_MOTIFS, parseBanner } from '#lib/shared/communities.ts';
+	import { istDate } from '#lib/shared/format.ts';
 	import { api } from '#lib/client/api.ts';
 	import { toast } from '#lib/components/toast.svelte.ts';
 	import { invalidateAll } from '$app/navigation';
@@ -13,7 +15,16 @@
 	const current = $derived(
 		tabs.find((tab) => tab.toLowerCase() === page.url.searchParams.get('tab')) ?? 'Queue'
 	);
-	const date = (ts: number) => new Date(ts).toLocaleDateString('en', { timeZone: 'UTC' });
+	const banner = $derived(parseBanner(data.scope.banner));
+	const allowedFlairs = $derived.by((): string[] => {
+		try {
+			const list: unknown = JSON.parse(data.scope.allowed_flairs ?? '[]');
+			return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+		} catch {
+			return [];
+		}
+	});
+	const date = istDate;
 
 	// Private communities: invite links for mods, visibility for the owner.
 	let invite = $state<string | null>(null);
@@ -196,20 +207,42 @@
 					value={data.scope.description ?? ''}
 					maxlength="1000"></textarea>
 			</label>
-			<label>Banner <input name="banner" maxlength="300" /></label>
+			<label>
+				Banner colour
+				<select name="banner_color" value={banner.color}>
+					{#each BANNER_COLORS as color (color)}<option value={color}>
+							{color.replace('-', ' ')}
+						</option>{/each}
+				</select>
+			</label>
+			<label>
+				Banner motif
+				<select name="banner_motif" value={banner.motif}>
+					{#each BANNER_MOTIFS as motif (motif)}<option value={motif}>{motif}</option>{/each}
+				</select>
+			</label>
 			<fieldset>
 				<legend>Allowed flairs</legend>
 				{#each FLAIRS as flair (flair.id)}<label class="check">
-						<input name="flairs" type="checkbox" value={flair.id} />
+						<input
+							name="flairs"
+							type="checkbox"
+							value={flair.id}
+							checked={allowedFlairs.includes(flair.id)}
+						/>
 						{flair.label}
 					</label>{/each}
 			</fieldset>
 			<label class="check">
 				<input name="mature" type="checkbox" checked={data.scope.allow_mature === 1} /> Allow Mature
 			</label>
-			<label class="check">
-				<input name="archived" type="checkbox" checked={data.scope.archived === 1} /> Archive
-			</label>
+			{#if data.scope.owner}<label class="check">
+					<input name="archived" type="checkbox" checked={data.scope.archived === 1} /> Archive
+				</label>{:else if data.scope.archived === 1}<input
+					type="hidden"
+					name="archived"
+					value="1"
+				/>{/if}
 			{@render reason()}<Button type="submit" variant="primary" name="action" value="settings">
 				Save settings
 			</Button>

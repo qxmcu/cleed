@@ -39,3 +39,47 @@ export const SELF_REVIEW_MIN = 30;
 /** Shown wherever a member appeals: Cleed has one admin, so self-review is disclosed plainly. */
 export const APPEAL_REVIEW_NOTE =
 	'A human will review this within 7 days. Cleed currently has one admin, so the person who made the decision may also review your appeal. If they do, they must write down why, and the public modlog says so.';
+
+/**
+ * Moderation decisions that count in the public figures (/modlog, /transparency): decisions on
+ * content and members only. Admin housekeeping (controls, news sources, sessions, builder grants),
+ * appeal outcome rows and AI-label rows are left out, so nothing is counted twice (6·M11).
+ */
+export const PUBLIC_DECISIONS = [
+	'approve',
+	'hold',
+	'remove',
+	'emergency_hide',
+	'nudge',
+	'warn',
+	'mute_24h',
+	'suspend_7d',
+	'ban_a',
+	'ban_b',
+	'lock',
+	'fix_flair',
+	'mark_mature',
+	'escalate',
+	'community_remove',
+	'community_restore',
+	'community_lock',
+	'community_unlock',
+	'community_ban',
+	'community_unban'
+] as const;
+/** The same list as SQL text, for IN (...) clauses. Fixed strings only, never user input. */
+export const PUBLIC_DECISIONS_SQL = PUBLIC_DECISIONS.map((a) => `'${a}'`).join(', ');
+
+/** Rows the public modlog lists: the decisions above, plus appeal outcomes and other visible steps. */
+export const PUBLIC_LOG_SQL = [
+	...PUBLIC_DECISIONS,
+	'appeal_upheld',
+	'appeal_overturned',
+	'confirm_ban_a',
+	'ai_mark_confirmed',
+	'ai_mark_dismissed',
+	'community_pin',
+	'community_unpin'
+]
+	.map((a) => `'${a}'`)
+	.join(', ');

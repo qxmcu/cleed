@@ -241,6 +241,33 @@ export function maskText(text: string, extra?: ReadonlySet<string>): string {
 	return out + text.slice(at);
 }
 
+/** Masks only the given words (the admin's slur list), whatever the member's masking setting. */
+export function maskOnly(text: string, words: ReadonlySet<string>): string {
+	if (!words.size) return text;
+	const spans = swearSpans(text, words, false);
+	if (!spans.length) return text;
+	let out = '';
+	let at = 0;
+	for (const s of spans) {
+		out += text.slice(at, s.start) + maskWord(text.slice(s.start, s.end));
+		at = s.end;
+	}
+	return out + text.slice(at);
+}
+
+/**
+ * A title, build name or one-liner as one viewer sees it: swears masked when masking is on, and
+ * the admin's slurs always masked, as bodies are (blueprint: slurs aimed at people are always
+ * masked, whatever the setting; 6·L5).
+ */
+export function maskLine(
+	text: string,
+	mask: boolean,
+	lists?: { masked?: ReadonlySet<string>; always?: ReadonlySet<string> }
+): string {
+	return mask ? maskText(text, lists?.masked) : maskOnly(text, lists?.always ?? new Set());
+}
+
 export function hasSwears(text: string): boolean {
 	return swearSpans(text).length > 0;
 }

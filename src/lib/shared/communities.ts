@@ -61,3 +61,18 @@ export function communitySlug(name: string) {
 		.slice(0, NAME_MAX)
 		.replace(/-+$/, '');
 }
+
+/** A community banner as stored: {color, motif}, with olive and leaf for anything unreadable. */
+export function parseBanner(s: string | null): { color: BannerColor; motif: string } {
+	try {
+		const b = JSON.parse(s ?? '{}') as { color?: string; motif?: string };
+		return {
+			color: (BANNER_COLORS as readonly string[]).includes(b.color ?? '')
+				? (b.color as BannerColor)
+				: 'olive',
+			motif: (BANNER_MOTIFS as readonly string[]).includes(b.motif ?? '') ? b.motif! : 'leaf'
+		};
+	} catch {
+		return { color: 'olive', motif: 'leaf' };
+	}
+}

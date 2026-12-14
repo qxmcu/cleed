@@ -12,6 +12,7 @@ import { FLAIRS } from '../../shared/catalog.ts';
 import { POST_TYPES } from '../../shared/post-rules.ts';
 import type { CommunityCardData } from '../../shared/view-types.ts';
 import {
+	parseBanner,
 	BANNER_COLORS,
 	BANNER_MOTIFS,
 	COMMUNITY_CATEGORIES,
@@ -45,19 +46,7 @@ type Row = {
 	last_post_at: number | null;
 };
 
-export function parseBanner(s: string | null): { color: BannerColor; motif: string } {
-	try {
-		const b = JSON.parse(s ?? '{}') as { color?: string; motif?: string };
-		return {
-			color: (BANNER_COLORS as readonly string[]).includes(b.color ?? '')
-				? (b.color as BannerColor)
-				: 'olive',
-			motif: (BANNER_MOTIFS as readonly string[]).includes(b.motif ?? '') ? b.motif! : 'leaf'
-		};
-	} catch {
-		return { color: 'olive', motif: 'leaf' };
-	}
-}
+export { parseBanner };
 
 const card = (r: Row, joined: Set<string>): CommunityCardData => ({
 	slug: r.slug,

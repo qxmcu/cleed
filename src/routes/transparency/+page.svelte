@@ -60,6 +60,10 @@
 						<dd>{m.aiOverturned}</dd>
 						<dt>All actions overturned on appeal</dt>
 						<dd>{m.appealsOverturned}</dd>
+						<dt>AI labels appealed</dt>
+						<dd>{m.aiLabelAppeals ?? 0}</dd>
+						<dt>AI labels overturned on appeal</dt>
+						<dd>{m.aiLabelsOverturned ?? 0}</dd>
 						{#each m.grievances as g (g.kind)}
 							<dt>{KINDS[g.kind] ?? g.kind}</dt>
 							<dd>{g.received} received, {g.resolved} resolved</dd>

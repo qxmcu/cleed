@@ -4,8 +4,7 @@
 import { ApiError, errors } from '../errors.ts';
 import { handleProblem } from '../../shared/handle.ts';
 import { handleAvailable } from '../onboarding.ts';
-import { masksSwears } from '../permissions.ts';
-import { maskText } from './swears.ts';
+import { line, masking, type Masking } from './masking.ts';
 import { postUrl } from './posts.ts';
 import { craftLabel } from '../../shared/progression.ts';
 import { MARKS } from '../../shared/catalog.ts';
@@ -241,13 +240,13 @@ export type BuildRow = {
 export function buildCard(
 	r: BuildRow,
 	u: { handle: string; display_name: string },
-	mask: boolean
+	mask: Masking
 ): BuildCardData {
 	return {
 		id: r.id,
 		url: postUrl({ id: r.id, slug: r.slug, type: 'build' }),
-		name: mask ? maskText(r.name) : r.name,
-		oneLiner: mask ? maskText(r.one_liner) : r.one_liner,
+		name: line(r.name, mask),
+		oneLiner: line(r.one_liner, mask),
 		status: r.build_status,
 		cover: null,
 		builder: { handle: u.handle, name: u.display_name },
@@ -268,7 +267,7 @@ export async function loadProfile(
 	now = Date.now()
 ) {
 	const own = !!viewer && viewer.id === u.id;
-	const mask = masksSwears(viewer);
+	const mask = await masking(db, viewer);
 	const prefs = json<Record<string, unknown>>(u.prefs, {});
 	// Private-community, community-hidden and Mature builds stay off the profile (spec › Profile).
 	const vis = visiblePostSql(viewer, 'p', now);
@@ -353,7 +352,7 @@ export async function loadProfile(
 		shipping.push({ month: key, count: months.get(key) ?? 0 });
 	}
 	const earned = new Map(marks.map((m) => [m.mark, m.earned_at]));
-	const m = (s: string | null) => (s && mask ? maskText(s) : s);
+	const m = (s: string | null) => line(s, mask);
 	const headerPicks = careerVisible
 		? header
 				.filter((h) => canSee(h.visibility) && !hidden.has(h.kind))
@@ -452,7 +451,7 @@ export async function profileBuilds(
 		...(cur ? [cur.k, cur.k, cur.id] : []),
 		PAGE + 1
 	);
-	const mask = masksSwears(viewer);
+	const mask = await masking(db, viewer);
 	const page = rows.slice(0, PAGE);
 	const last = page.at(-1);
 	return {
@@ -519,13 +518,13 @@ export async function profilePosts(
 				)
 			: null
 	]);
-	const mask = masksSwears(viewer);
+	const mask = await masking(db, viewer);
 	const page = rows.slice(0, PAGE);
 	const last = page.at(-1);
 	return {
 		items: [...(pinned ? [{ ...pinned, pinned: true }] : []), ...page].map((p) => {
-			const body = (mask ? p.body_masked : p.body).replace(/[#>*_`[\]()!-]/g, '').trim();
-			const title = p.title ? (mask ? maskText(p.title) : p.title) : null;
+			const body = (mask.mask ? p.body_masked : p.body).replace(/[#>*_`[\]()!-]/g, '').trim();
+			const title = line(p.title, mask);
 			return {
 				id: p.id,
 				url: postUrl(p),
@@ -573,16 +572,16 @@ export async function profileFeedback(
 		...(cur ? [cur.k, cur.k, cur.id] : []),
 		PAGE + 1
 	);
-	const mask = masksSwears(viewer);
+	const mask = await masking(db, viewer);
 	const page = rows.slice(0, PAGE);
 	const last = page.at(-1);
 	return {
 		items: page.map((f) => ({
 			id: f.id,
-			build: { name: mask ? maskText(f.name) : f.name, url: `/b/${f.build_id}/${f.slug}` },
+			build: { name: line(f.name, mask), url: `/b/${f.build_id}/${f.slug}` },
 			average: Math.round(((f.idea + f.design + f.execution + f.usefulness) / 4) * 10) / 10,
 			isFull: f.is_full === 1,
-			works: f.works && mask ? maskText(f.works) : f.works,
+			works: line(f.works, mask),
 			helpful: !!f.helpful_at,
 			createdAt: f.created_at
 		})),

@@ -1,12 +1,16 @@
 import { LLAMA_GUARD_MODEL, parseGuardOutput, type GuardResult } from './llamaguard.ts';
-import { parseRubric, rubricMessages, type Rubric } from './policy.ts';
+import { parseRubric, rubricMessages, type CommunityRule, type Rubric } from './policy.ts';
 
 export const RUBRIC_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 const GROQ_MODEL = 'llama-3.1-8b-instant';
 
 export interface ModerationProvider {
 	guard(text: string): Promise<GuardResult>;
-	rubric(text: string, guidance?: string): Promise<{ model: string; result: Rubric | null }>;
+	rubric(
+		text: string,
+		guidance?: string,
+		communityRules?: CommunityRule[]
+	): Promise<{ model: string; result: Rubric | null }>;
 }
 
 export const moderationProviders = new WeakMap<Env, ModerationProvider>();
@@ -56,8 +60,8 @@ function workersProvider(env: Env): ModerationProvider {
 				return { ok: false, reason: 'Safety model unavailable.' };
 			}
 		},
-		async rubric(text, guidance) {
-			const messages = rubricMessages(text, guidance);
+		async rubric(text, guidance, communityRules) {
+			const messages = rubricMessages(text, guidance, communityRules);
 			try {
 				const response = (await run(RUBRIC_MODEL, {
 					messages,

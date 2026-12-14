@@ -11,11 +11,21 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 	if (!/^[0-9A-Z]{26}$/.test(params.caseId))
 		error(404, { code: 'not_found', message: 'This page wandered off.' });
 	const user = locals.appeal?.userId ?? locals.me?.id;
-	if (!user) return { caseId: params.caseId, decision: null };
+	if (!user) {
+		// Signed out: the appeal-only sign-in is offered only for bans; other decisions use a
+		// normal sign-in that comes back here (6·M9). Nothing else about the case is shown.
+		const ban = await new Db(env.DB).first(
+			`SELECT 1 FROM moderation_cases c JOIN moderation_actions m ON m.id = c.id
+			 WHERE c.id = ? AND m.action IN ('ban_a', 'ban_b')`,
+			params.caseId
+		);
+		return { caseId: params.caseId, decision: null, ban: !!ban };
+	}
 	try {
 		return {
 			caseId: params.caseId,
-			decision: await appealView(new Db(env.DB), user, params.caseId)
+			decision: await appealView(new Db(env.DB), user, params.caseId),
+			ban: false
 		};
 	} catch (problem) {
 		if (problem instanceof ApiError && problem.status === 404)

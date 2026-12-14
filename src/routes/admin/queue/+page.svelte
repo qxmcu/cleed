@@ -99,9 +99,11 @@
 
 	function act(request: ModRequest) {
 		const key = String(request.body.target ?? item?.key ?? selectedKey);
+		handled.add(key);
 		const removed = advance(key);
 		runDecision(request, {
 			onundo: () => {
+				handled.delete(key);
 				if (removed && !items.some((i) => i.key === removed.key)) {
 					items = [removed, ...items];
 					void open(removed.key, showPanelOnPhone);
@@ -111,14 +113,20 @@
 		});
 	}
 
+	// Keys decided in this visit (bookkeeping, not UI state).
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const handled = new Set<string>();
+
 	async function loadMore() {
 		if (!cursor) return;
 		const res = await api<typeof data.queue>(
 			`/admin/triage?filter=${filter}&cursor=${encodeURIComponent(cursor)}`
 		);
 		if (!res.ok) return void toast('error', res.message);
+		// Each source pages on its own, so a later page can repeat an item already shown or
+		// already decided in this visit; both are dropped (6·L8).
 		const known = new Set(items.map((i) => i.key));
-		items = [...items, ...res.data.items.filter((i) => !known.has(i.key))];
+		items = [...items, ...res.data.items.filter((i) => !known.has(i.key) && !handled.has(i.key))];
 		cursor = res.data.cursor;
 		if (!selectedKey && items[0]) void open(items[0].key, false);
 	}

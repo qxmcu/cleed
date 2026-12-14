@@ -2,6 +2,7 @@
 // src/lib/shared/ai-marks.ts). One mark per member; members can take theirs back. Marks only
 // add a label at the threshold: they never hide, rank down or remove content.
 import { ApiError, errors } from '../errors.ts';
+import { ulid } from '../../shared/ulid.ts';
 import type { SessionUser } from '../auth/session.ts';
 import {
 	AI_MARK_MIN_ACCOUNT_MS,
@@ -88,15 +89,34 @@ export async function reviewAiMark(
 	decision: 'confirm' | 'dismiss',
 	now = Date.now()
 ): Promise<{ state: AiMarkState }> {
-	const post = await env.DB.prepare('SELECT community_id, ai_marks, status FROM posts WHERE id = ?')
+	const post = await env.DB.prepare(
+		'SELECT community_id, author_id, ai_marks, status FROM posts WHERE id = ?'
+	)
 		.bind(postId)
-		.first<{ community_id: string | null; ai_marks: number; status: string }>();
+		.first<{ community_id: string | null; author_id: string; ai_marks: number; status: string }>();
 	if (!post || post.status !== 'live') throw errors.notFound();
 	if (!(await moderatesPost(env, me, post.community_id))) throw errors.forbidden();
+	// Nobody reviews the label on their own post, a mod or admin included (6·M14).
+	if (post.author_id === me.id)
+		throw errors.forbidden('Another moderator has to review the label on your own post.');
 	if (post.ai_marks < AI_MARK_THRESHOLD)
 		throw new ApiError(400, 'ai_mark_below_threshold', 'This post has no AI label to review.');
 	const state: AiMarkState = decision === 'confirm' ? 'confirmed' : 'dismissed';
-	await env.DB.prepare('UPDATE posts SET ai_mark_state = ? WHERE id = ?').bind(state, postId).run();
-	console.log(JSON.stringify({ event: 'ai_mark_review', post: postId, by: me.id, state, at: now }));
+	// The review is logged like every other moderation decision.
+	await env.DB.batch([
+		env.DB.prepare('UPDATE posts SET ai_mark_state = ? WHERE id = ?').bind(state, postId),
+		env.DB.prepare(
+			`INSERT INTO moderation_actions (id, actor_id, community_id, target, action, reason, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?)`
+		).bind(
+			ulid(now),
+			me.id,
+			post.community_id,
+			'post:' + postId,
+			'ai_mark_' + state,
+			decision === 'confirm' ? 'AI-use label confirmed.' : 'AI-use label dismissed.',
+			now
+		)
+	]);
 	return { state };
 }

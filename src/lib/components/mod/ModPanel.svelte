@@ -268,6 +268,16 @@
 		});
 	}
 
+	// Reports on a community, feedback reply, career entry or deleted content: dismiss only.
+	function dismissClosed() {
+		act({
+			path: '/admin/actions',
+			body: { action: 'approve', target: item.key, reason: 'Reviewed by a moderator.' },
+			label: 'Reports dismissed',
+			undoable: true
+		});
+	}
+
 	// Community mods: actions limited to their community.
 	function community(action: string, label: string) {
 		if (item.kind !== 'community' || !item.content.community_slug) return;
@@ -317,6 +327,31 @@
 			</p>{/if}
 		<Button href="/admin/grievances#{item.grievance.id}" variant="primary">
 			Open in Grievances
+		</Button>
+	{:else if item.kind === 'closed'}
+		<header class="head">
+			<h2>Reports on {item.what.toLowerCase()}</h2>
+		</header>
+		<p class="body">
+			{item.what} has no decision of its own here{item.what.startsWith('A deleted')
+				? ' because it no longer exists'
+				: ''}. Dismissing closes its open reports.
+		</p>
+		{#if item.url}<p>
+				<a href={item.url}>
+					Open it <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
+				</a>
+			</p>{/if}
+		{#if item.reports.length}
+			<ul class="reports">
+				{#each item.reports as r (r.reason)}
+					<li><strong>{r.label}</strong> · {r.count}</li>
+				{/each}
+			</ul>
+		{/if}
+		<Button variant="primary" onclick={dismissClosed}>
+			{#snippet icon()}<Check size={20} strokeWidth={1.5} aria-hidden="true" />{/snippet}
+			Dismiss reports
 		</Button>
 	{:else}
 		{#if item.kind === 'case'}
@@ -593,9 +628,22 @@
 					</Button>
 				{/if}
 			{:else if item.kind === 'community'}
-				<Button variant="danger" onclick={() => community('remove', 'Removed from the community')}>
-					Remove from community
-				</Button>
+				{#if item.hidden}
+					<Button onclick={() => community('restore', 'Restored to the community')}>Restore</Button>
+				{:else}
+					<Button
+						variant="danger"
+						onclick={() => community('remove', 'Removed from the community')}
+					>
+						Remove from community
+					</Button>
+				{/if}
+				{#if item.reports.length}
+					<Button onclick={() => community('dismiss', 'Reports dismissed')}>
+						{#snippet icon()}<Check size={20} strokeWidth={1.5} aria-hidden="true" />{/snippet}
+						Dismiss reports
+					</Button>
+				{/if}
 				{#if content?.type === 'post'}
 					<Button
 						onclick={() =>
@@ -609,17 +657,21 @@
 					</Button>
 					<Button onclick={() => community('pin', 'Pinned')}>Pin</Button>
 				{/if}
-				<Button onclick={() => community('escalate', 'Escalated to Cleed')}>
-					Escalate to Cleed
-				</Button>
+				{#if !item.escalated}<Button onclick={() => community('escalate', 'Escalated to Cleed')}>
+						Escalate to Cleed
+					</Button>{/if}
 			{/if}
 		</div>
 		{#if item.kind === 'content' && !isProfile}
 			<div class="more" aria-label="More actions">
 				{#if content?.type === 'post'}
-					<Button size="sm" variant="ghost" onclick={() => other('mark_mature', 'Marked Mature')}>
-						Mark Mature
-					</Button>
+					{#if member?.age_band === '18+'}<Button
+							size="sm"
+							variant="ghost"
+							onclick={() => other('mark_mature', 'Marked Mature')}
+						>
+							Mark Mature
+						</Button>{/if}
 					{#if flair}<Button
 							size="sm"
 							variant="ghost"

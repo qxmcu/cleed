@@ -1,7 +1,10 @@
 // Maps post rows to the card shapes the UI renders, applying the viewer's swear masking.
 import type { PostCardData, QuoteData } from '../../shared/view-types.ts';
 import type { Flair } from '../../shared/catalog.ts';
-import { maskText } from './swears.ts';
+import { maskLine } from './swears.ts';
+
+const line = (text: string, viewer: Pick<Viewer, 'mask' | 'extra' | 'always'>) =>
+	maskLine(text, viewer.mask, { masked: viewer.extra, always: viewer.always });
 import { plainExcerpt } from './markdown.ts';
 import { postUrl } from './posts.ts';
 import { aiMarkView, type AiMarkState } from '../../shared/ai-marks.ts';
@@ -66,6 +69,8 @@ export type Viewer = {
 	mask: boolean;
 	/** The admin's extra masked words (swear and slur lists), so titles mask like bodies (L14). */
 	extra?: ReadonlySet<string>;
+	/** The admin's slur list, masked in titles even when masking is off (6·L5). */
+	always?: ReadonlySet<string>;
 	votes: Map<string, 1 | -1>;
 	bookmarks: Set<string>;
 };
@@ -92,11 +97,9 @@ export function toCard(
 						? 'build'
 						: 'devlog',
 		flair: p.flair,
-		title: title ? (viewer.mask ? maskText(title, viewer.extra) : title) : null,
+		title: title ? line(title, viewer) : null,
 		excerpt: build
-			? viewer.mask
-				? maskText(build.one_liner, viewer.extra)
-				: build.one_liner
+			? line(build.one_liner, viewer)
 			: plainExcerpt(body, p.type === 'post' ? 500 : 280),
 		author: {
 			id: suspended ? undefined : author?.id,
@@ -142,7 +145,7 @@ export type NewsBits = {
 export function toQuote(
 	q: PostRow | undefined,
 	author: AuthorRow | undefined,
-	viewer: Pick<Viewer, 'mask' | 'extra'>,
+	viewer: Pick<Viewer, 'mask' | 'extra' | 'always'>,
 	build?: BuildBits
 ): QuoteData {
 	if (!q || q.status !== 'live')
@@ -153,12 +156,8 @@ export function toQuote(
 	return {
 		kind: q.type === 'build' ? 'build' : 'post',
 		url: postUrl(q),
-		title: title ? (viewer.mask ? maskText(title, viewer.extra) : title) : null,
-		excerpt: build
-			? viewer.mask
-				? maskText(build.one_liner, viewer.extra)
-				: build.one_liner
-			: plainExcerpt(body, 200),
+		title: title ? line(title, viewer) : null,
+		excerpt: build ? line(build.one_liner, viewer) : plainExcerpt(body, 200),
 		author: author
 			? {
 					handle: suspended ? '' : author.handle,
