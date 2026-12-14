@@ -5,7 +5,8 @@
 // people and communities are left out.
 import type { SessionUser } from '../auth/session.ts';
 import type { Db } from '../db.ts';
-import { canSeeMature } from '../permissions.ts';
+import { canSeeMature, masksSwears } from '../permissions.ts';
+import { maskText } from './swears.ts';
 
 export const SEARCH_TYPES = ['top', 'posts', 'builds', 'people'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -73,10 +74,11 @@ function postSql(rank: boolean, mature: boolean, cursor: boolean, viewer = false
 		${cursor ? 'AND f.rowid < ?' : ''}
 		ORDER BY ${rank ? 'f.rank' : 'f.rowid DESC'} LIMIT ?`;
 }
-function buildSql(rank: boolean, cursor: boolean, viewer = false) {
+function buildSql(rank: boolean, mature: boolean, cursor: boolean, viewer = false) {
 	return `SELECT p.id, p.slug, b.name, b.one_liner, u.handle AS author, b.build_status, b.seq
 		FROM builds_fts f JOIN builds b ON b.seq = f.rowid JOIN posts p ON p.id = b.post_id JOIN users u ON u.id = p.author_id
-		WHERE builds_fts MATCH ? AND p.status = 'live' AND p.listed = 1 AND u.status IN ('active', 'cooloff')
+		WHERE builds_fts MATCH ? AND p.status = 'live' AND p.listed = 1 AND p.community_hidden = 0
+		AND u.status IN ('active', 'cooloff') ${mature ? '' : 'AND p.is_mature = 0'}
 		AND (p.community_id IS NULL OR NOT EXISTS (SELECT 1 FROM communities c
 		     WHERE c.id = p.community_id AND c.visibility = 'private'))
 		${viewer ? NOT_BLOCKED : ''}
@@ -118,17 +120,17 @@ export async function search(
 	if (type === 'top') {
 		const [posts, builds, people] = await db.batchAll<PostHit & BuildHit & PersonHit>([
 			{ sql: postSql(true, mature, false, viewer), params: [query, ...two, TOP_EACH] },
-			{ sql: buildSql(true, false, viewer), params: [query, ...two, TOP_EACH] },
+			{ sql: buildSql(true, mature, false, viewer), params: [query, ...two, TOP_EACH] },
 			{ sql: peopleSql(true, false, viewer), params: [query, ...one, TOP_EACH] }
 		]);
-		return { ...empty, posts: posts!, builds: builds!, people: people! };
+		return { ...empty, ...masked(me, { posts: posts!, builds: builds!, people: people! }) };
 	}
 	const cursor = cursorValue && /^\d{1,15}$/.test(cursorValue) ? Number(cursorValue) : null;
 	const sql =
 		type === 'posts'
 			? postSql(false, mature, cursor !== null, viewer)
 			: type === 'builds'
-				? buildSql(false, cursor !== null, viewer)
+				? buildSql(false, mature, cursor !== null, viewer)
 				: peopleSql(false, cursor !== null, viewer);
 	const rows = await db.all<PostHit & BuildHit & PersonHit>(
 		sql,
@@ -140,22 +142,45 @@ export async function search(
 	const page = rows.slice(0, PAGE);
 	return {
 		...empty,
-		[type]: page,
+		...masked(me, { [type]: page }),
 		cursor: rows.length > PAGE ? String(page.at(-1)!.seq) : null
 	};
 }
 
+/** Swear masking (teens always, adults by preference) on the text search shows (M9). */
+function masked(
+	me: SessionUser | null,
+	r: { posts?: PostHit[]; builds?: BuildHit[]; people?: PersonHit[] }
+) {
+	if (!masksSwears(me)) return r;
+	const m = (s: string | null) => (s ? maskText(s) : s);
+	return {
+		...(r.posts && { posts: r.posts.map((p) => ({ ...p, title: m(p.title) })) }),
+		...(r.builds && {
+			builds: r.builds.map((b) => ({ ...b, name: m(b.name)!, one_liner: m(b.one_liner) }))
+		}),
+		...(r.people && {
+			people: r.people.map((p) => ({
+				...p,
+				display_name: m(p.display_name)!,
+				one_liner: m(p.one_liner)
+			}))
+		})
+	};
+}
+
 /** Suggestions after 2 characters: people first, then builds. */
-export async function suggest(db: Db, q: string) {
+export async function suggest(db: Db, q: string, me: SessionUser | null = null) {
 	if (q.trim().length < 2) return { people: [], builds: [] };
 	const query = ftsQuery(q);
 	if (!query) return { people: [], builds: [] };
 	const [people, builds] = await db.batchAll<PersonHit & BuildHit>([
 		{ sql: peopleSql(true, false), params: [query, 5] },
-		{ sql: buildSql(true, false), params: [query, 3] }
+		{ sql: buildSql(true, canSeeMature(me), false), params: [query, 3] }
 	]);
+	const m = masksSwears(me) ? maskText : (s: string) => s;
 	return {
-		people: people!.map((p) => ({ handle: p.handle, name: p.display_name })),
-		builds: builds!.map((b) => ({ id: b.id, slug: b.slug, name: b.name }))
+		people: people!.map((p) => ({ handle: p.handle, name: m(p.display_name) })),
+		builds: builds!.map((b) => ({ id: b.id, slug: b.slug, name: m(b.name) }))
 	};
 }

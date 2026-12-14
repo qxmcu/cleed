@@ -68,6 +68,25 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in the bug-hunt fixes, batch 3 (14 Dec 2026)
+Batch 3 covers section 5 of `docs/reviews/bug-hunt-2026-12-14.md` (posts, feeds, comments, communities, builds, search, profiles) that batch 1 hadn't already fixed. Tests: `tests/api/bug-hunt-3.test.ts`. Migration `0017_bug_hunt_3.sql`.
+- **One "visible to viewer" rule** (`visiblePostSql`) now also guards profile builds, featured builds and side blocks, the profile Posts tab (no community-hidden posts or plain reposts), hub timelines, build-page mentions, news discussions (no plain reposts either) and the build feedback page. Ship Friday leaves out private-community and community-hidden builds.
+- **Search:** Mature builds are left out for teens and signed-out visitors (search and suggestions), community-hidden builds are left out, and titles, build names and people's names are swear-masked for those who mask.
+- **Private originals:** reposts and quotes of a private-community post show the "not available" stub (or no card) to people outside the community.
+- **/stack/:tag** lists builds using a tool, newest first, from a `build_stack` index kept in step with `builds.stack` by triggers. `GET /api/stack/:tag` pages it.
+- **Mark as top answer:** the discussion author can mark (or clear) a top-level comment from its menu; the server refuses replies.
+- **Blocking and follows:** blocking lowers both follow counts for each follow it ends, and a member who blocked someone can't be followed by them.
+- **Link previews** keep apostrophes and `>` in titles and descriptions, decode numeric entities, and cut long descriptions to 200 characters instead of dropping them.
+- **Votes:** plain reposts and news shares have no votes (server 400, no vote control on the card); Mature posts and blocked authors can't be voted on; a double-click no longer shows an error. Builds show upvote only in feeds.
+- **Feeds:** the new-posts pill counts with the feed's flair and Mature filters and uses the newest post's server time; pinned community posts don't repeat on later pages; an edited post no longer drops out of cached pages; a page where everything was hidden for the member still offers Load more; muting from a card removes that author's cards at once; titles mask the admin's extra words too.
+- **Edits:** the community picker and "Also share to main feed" are replaced by "Posted in …" when editing, and an archived community or one the author has left no longer blocks an edit (a community ban still does).
+- **Counts:** a held discussion of a news item counts once it is approved, not before; hub followers are only told about devlogs in private communities they can open.
+- **Findings checked and not changed:**
+  - M12 (relisting brings back old Discover upvotes) is wrong: `discover_votes` has `ON DELETE CASCADE` to `discover_listings`, and D1 enforces foreign keys (`PRAGMA foreign_keys` is 1), so removing a listing deletes its votes.
+  - L5, the `post_count` part: the count means "posts ever made" and decides newcomer protection for the first 3 posts. Lowering it on delete would let a member delete posts to become a "newcomer" again, so it stays.
+  - L3 was already handled: Home dedupes cards by id when loading more, and a plain repost's card carries the original's id.
+  - L15: the spec allows "blurred or hidden" for adults with Show Mature off, and hidden is the current behaviour.
+
 ## Done in the blocks, RSS and sorts PR (14 Dec 2026)
 Requested in chat on 14 Dec. Tests: `tests/api/blocks-rss-sorts.test.ts`. Migration `0016_blocks_rss_sorts.sql`.
 - **Block a community:** a Block button on community pages (and "Block community" in the Joined menu) hides that community for the member only. Its posts and reposts leave every feed and search, the member leaves it, and the page shows a blocked state with Unblock. Blocked communities are listed with Unblock under Settings › Privacy and safety. Joining again lifts the block. Mods and owners can't block a community they run. Blocking people already existed (profile, post menu, chat) and now also keeps blocked people out of search.

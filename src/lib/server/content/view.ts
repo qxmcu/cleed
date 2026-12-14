@@ -64,6 +64,8 @@ export type BuildBits = {
 export type Viewer = {
 	id: string | null;
 	mask: boolean;
+	/** The admin's extra masked words (swear and slur lists), so titles mask like bodies (L14). */
+	extra?: ReadonlySet<string>;
 	votes: Map<string, 1 | -1>;
 	bookmarks: Set<string>;
 };
@@ -81,12 +83,19 @@ export function toCard(
 	return {
 		id: p.id,
 		url: postUrl(p),
-		kind: p.type === 'post' ? 'micro' : p.type === 'discussion' ? 'discussion' : 'devlog',
+		kind:
+			p.type === 'post'
+				? 'micro'
+				: p.type === 'discussion'
+					? 'discussion'
+					: p.type === 'build'
+						? 'build'
+						: 'devlog',
 		flair: p.flair,
-		title: title ? (viewer.mask ? maskText(title) : title) : null,
+		title: title ? (viewer.mask ? maskText(title, viewer.extra) : title) : null,
 		excerpt: build
 			? viewer.mask
-				? maskText(build.one_liner)
+				? maskText(build.one_liner, viewer.extra)
 				: build.one_liner
 			: plainExcerpt(body, p.type === 'post' ? 500 : 280),
 		author: {
@@ -133,7 +142,7 @@ export type NewsBits = {
 export function toQuote(
 	q: PostRow | undefined,
 	author: AuthorRow | undefined,
-	viewer: Pick<Viewer, 'mask'>,
+	viewer: Pick<Viewer, 'mask' | 'extra'>,
 	build?: BuildBits
 ): QuoteData {
 	if (!q || q.status !== 'live')
@@ -144,10 +153,10 @@ export function toQuote(
 	return {
 		kind: q.type === 'build' ? 'build' : 'post',
 		url: postUrl(q),
-		title: title ? (viewer.mask ? maskText(title) : title) : null,
+		title: title ? (viewer.mask ? maskText(title, viewer.extra) : title) : null,
 		excerpt: build
 			? viewer.mask
-				? maskText(build.one_liner)
+				? maskText(build.one_liner, viewer.extra)
 				: build.one_liner
 			: plainExcerpt(body, 200),
 		author: author

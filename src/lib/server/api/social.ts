@@ -2,7 +2,7 @@
 import { Hono, type Context } from 'hono';
 import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
-import { errors } from '../errors.ts';
+import { ApiError, errors } from '../errors.ts';
 import { requireWriter } from '../permissions.ts';
 import { notify } from '../notify/notify.ts';
 import { onBlock } from '../dm/service.ts';
@@ -44,6 +44,13 @@ export function socialRoutes() {
 					? 'hubs WHERE id = ? AND archived = 0'
 					: 'communities WHERE id = ? AND archived = 0';
 		if (!(await db.first(`SELECT 1 FROM ${table}`, id))) throw errors.notFound();
+		// Someone who blocked you can't be followed (L10).
+		if (
+			on &&
+			type === 'user' &&
+			(await db.first('SELECT 1 FROM blocks WHERE user_id = ? AND blocked_id = ?', id, me.id))
+		)
+			throw new ApiError(403, 'blocked', 'You can’t follow this member.');
 		if (on) {
 			const res = await db.run(
 				'INSERT OR IGNORE INTO follows (follower_id, followee_type, followee_id) VALUES (?, ?, ?)',
@@ -120,13 +127,18 @@ export function socialRoutes() {
 						other
 					);
 				if (table === 'blocks') {
-					await db.run(
-						"DELETE FROM follows WHERE (follower_id = ? AND followee_type = 'user' AND followee_id = ?) OR (follower_id = ? AND followee_type = 'user' AND followee_id = ?)",
-						me.id,
-						other,
-						other,
-						me.id
-					);
+					// Blocking ends follows both ways; each removed follow lowers the counts (M4).
+					for (const [a, b] of [
+						[me.id, other],
+						[other, me.id]
+					] as const) {
+						const res = await db.run(
+							"DELETE FROM follows WHERE follower_id = ? AND followee_type = 'user' AND followee_id = ?",
+							a,
+							b
+						);
+						if (res.meta.changes) await followCounts(c.env, a, b, -1);
+					}
 					// Blocking stops direct messages both ways and closes any open chat sockets.
 					c.executionCtx.waitUntil(onBlock(c.env, db, me.id, other));
 				}

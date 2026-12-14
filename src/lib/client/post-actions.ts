@@ -11,6 +11,8 @@ export type ActionHooks = {
 	remove: (id: string) => void;
 	report: (post: PostCardData) => void;
 	askDelete: (post: PostCardData) => void;
+	/** Drops every card by this author from the current list (after a mute, L19). */
+	removeAuthor?: (authorId: string) => void;
 };
 
 export async function vote(
@@ -71,8 +73,10 @@ export async function cardAction(action: string, post: PostCardData, hooks: Acti
 		case 'mute': {
 			if (!post.author.id) return;
 			const res = await api(`/mute/${post.author.id}`, { body: {} });
-			if (res.ok) toast('success', `Muted @${post.author.handle}`);
-			else toast('error', res.message);
+			if (res.ok) {
+				toast('success', `Muted @${post.author.handle}`);
+				hooks.removeAuthor?.(post.author.id);
+			} else toast('error', res.message);
 			return;
 		}
 		case 'pin': {

@@ -25,6 +25,8 @@
 		canDownvote: boolean;
 		topAnswerId: string | null;
 		viewerIsOp: boolean;
+		/** Discussions let their author mark one top-level comment as the top answer. */
+		isDiscussion?: boolean;
 		onvote: (c: CommentView, v: -1 | 0 | 1) => void;
 		onaction: (c: CommentView, action: string) => void;
 		onposted: () => void;
@@ -38,8 +40,18 @@
 	let replying = $state(false);
 
 	const gone = $derived(c.status === 'deleted' || c.status === 'removed');
+	const canPickTop = $derived(
+		!!props.isDiscussion && props.viewerIsOp && c.depth === 0 && c.status === 'live'
+	);
 	const menu = $derived<MenuItem[]>([
 		{ id: 'copy', label: 'Copy link' },
+		...(canPickTop
+			? [
+					props.topAnswerId === c.id
+						? { id: 'top-answer-clear', label: 'Remove top answer' }
+						: { id: 'top-answer', label: 'Mark as top answer' }
+				]
+			: []),
 		...(c.isOwn
 			? [
 					{ id: 'edit', label: 'Edit' },

@@ -103,19 +103,53 @@ async function readCapped(res: Response): Promise<string> {
 	return new TextDecoder().decode(all);
 }
 
-const decodeEntities = (s: string) =>
-	s.replace(
-		/&(amp|lt|gt|quot|#39|#x27);/g,
-		(m) =>
-			({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'" })[m] ??
-			m
-	);
+const NAMED: Record<string, string> = {
+	amp: '&',
+	lt: '<',
+	gt: '>',
+	quot: '"',
+	apos: "'",
+	nbsp: ' ',
+	ndash: '–',
+	mdash: '—',
+	hellip: '…',
+	lsquo: '‘',
+	rsquo: '’',
+	ldquo: '“',
+	rdquo: '”'
+};
 
+/** Decodes named and numeric (&#8217; and &#x2019;) entities (M7). */
+export const decodeEntities = (s: string) =>
+	s.replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,8});/gi, (m, e: string) => {
+		if (e[0] === '#') {
+			const code =
+				e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+			return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+				? String.fromCodePoint(code)
+				: m;
+		}
+		return NAMED[e.toLowerCase()] ?? m;
+	});
+
+// A whole <meta ...> tag, where quoted attribute values may contain ">".
+const META_TAG = /<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+const ATTR = /([a-z:_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+
+/** The content of <meta property|name="prop">, with the quote it opened with kept intact (M7). */
 export function meta(html: string, prop: string): string | null {
-	const re = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*>`, 'i');
-	const tag = re.exec(html)?.[0];
-	const content = tag && /content=["']([^"']{0,400})["']/i.exec(tag)?.[1];
-	return content ? decodeEntities(content).trim().slice(0, 200) || null : null;
+	for (const tag of html.matchAll(META_TAG)) {
+		const attrs = new Map<string, string>();
+		for (const a of tag[0].matchAll(ATTR))
+			attrs.set(a[1]!.toLowerCase(), a[2] ?? a[3] ?? a[4] ?? '');
+		const key = (attrs.get('property') ?? attrs.get('name') ?? '').toLowerCase();
+		if (key !== prop.toLowerCase()) continue;
+		const content = attrs.get('content');
+		if (!content) return null;
+		const text = Array.from(decodeEntities(content).replace(/\s+/g, ' ').trim());
+		return text.length ? text.slice(0, 200).join('') : null;
+	}
+	return null;
 }
 
 async function safeFetchDocument(

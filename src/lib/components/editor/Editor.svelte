@@ -539,7 +539,13 @@
 		{#if fieldErrors.flair}<p class="error" role="alert">{fieldErrors.flair}</p>{/if}
 	</fieldset>
 
-	{#if data.communities.length}
+	{#if data.editId}
+		<!-- A post stays where it was posted; the server ignores a changed community on edit (L6). -->
+		{#if d.communityId}
+			{@const here = data.communities.find((c) => c.id === d.communityId)}
+			<p class="muted">Posted in {here ? here.name : 'a community'}.</p>
+		{/if}
+	{:else if data.communities.length}
 		<Select label="Where" options={communityOptions} bind:value={d.communityId} />
 		{#if d.communityId}
 			{@const picked = data.communities.find((c) => c.id === d.communityId)}

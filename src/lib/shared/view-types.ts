@@ -15,7 +15,7 @@ export type PostStatus = 'live' | 'held' | 'removed' | 'deleted';
 export type PostCardData = {
 	id: string;
 	url: string;
-	kind: 'micro' | 'devlog' | 'news_share' | 'discussion';
+	kind: 'micro' | 'devlog' | 'build' | 'news_share' | 'discussion';
 	flair: Flair;
 	title?: string | null;
 	excerpt: string;

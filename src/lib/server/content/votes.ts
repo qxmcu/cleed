@@ -6,7 +6,7 @@
 // Karma (approved values): +1 per upvote received, −1 per downvote received; self-votes and votes
 // from accounts under 24 h earn nothing; upvotes add at most 50 karma per day; never below 0.
 import { ApiError, errors } from '../errors.ts';
-import { canDownvote, type Actor } from '../permissions.ts';
+import { canDownvote, canSeeMature, type Actor } from '../permissions.ts';
 import { ulid } from '../../shared/ulid.ts';
 import { ASK_DOWNVOTE_REASONS } from '../../shared/catalog.ts';
 import { notify } from '../notify/notify.ts';
@@ -34,6 +34,8 @@ type TargetRow = {
 	post_id: string;
 	slug: string;
 	community_id: string | null;
+	is_mature: number;
+	repost: number;
 };
 
 const istDay = (now: number) => new Date(now + 330 * 60_000).toISOString().slice(0, 10);
@@ -42,12 +44,13 @@ async function loadTarget(env: Env, t: VoteTarget): Promise<TargetRow> {
 	const row =
 		t.type === 'post'
 			? await env.DB.prepare(
-					'SELECT author_id, status, type AS post_type, flair, newcomer, id AS post_id, slug, community_id FROM posts WHERE id = ?'
+					'SELECT author_id, status, type AS post_type, flair, newcomer, id AS post_id, slug, community_id, is_mature, repost FROM posts WHERE id = ?'
 				)
 					.bind(t.id)
 					.first<TargetRow>()
 			: await env.DB.prepare(
-					`SELECT c.author_id, c.status, NULL AS post_type, NULL AS flair, 0 AS newcomer, c.post_id, p.slug, p.community_id
+					`SELECT c.author_id, c.status, NULL AS post_type, NULL AS flair, 0 AS newcomer, c.post_id, p.slug, p.community_id,
+					        p.is_mature, 0 AS repost
 					   FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ?`
 				)
 					.bind(t.id)
@@ -62,11 +65,25 @@ export async function castVote(
 	target: VoteTarget,
 	value: 1 | -1 | 0,
 	reason: string | null,
-	now = Date.now()
+	now = Date.now(),
+	retried = false
 ): Promise<{ score: number; myVote: 1 | -1 | 0 }> {
 	const t = await loadTarget(env, target);
 	if (!(await canSeePostCommunity(new Db(env.DB), me, t.community_id))) throw errors.notFound();
+	// Mature posts only for those who can see them; a plain repost (or news share) has no
+	// content of its own to vote on (L9, L18).
+	if (t.is_mature && !canSeeMature(me)) throw errors.notFound();
+	if (t.repost) throw new ApiError(400, 'repost', 'Vote on the original post instead.');
 	const authorId = t.author_id!;
+	if (
+		authorId !== me.id &&
+		(await env.DB.prepare(
+			'SELECT 1 FROM blocks WHERE (user_id = ?1 AND blocked_id = ?2) OR (user_id = ?2 AND blocked_id = ?1) LIMIT 1'
+		)
+			.bind(me.id, authorId)
+			.first())
+	)
+		throw new ApiError(403, 'blocked', 'You can’t vote on this.');
 	const existing = await env.DB.prepare(
 		'SELECT value, weight FROM votes WHERE user_id = ? AND target_type = ? AND target_id = ?'
 	)
@@ -184,7 +201,17 @@ export async function castVote(
 			}
 		}
 	}
-	if (statements.length) await env.DB.batch(statements);
+	if (statements.length) {
+		try {
+			await env.DB.batch(statements);
+		} catch (e) {
+			// A double-click raced this vote in: the other request already counted it. Run once
+			// more against the stored vote instead of failing with a 500 (L18).
+			if (!retried && /UNIQUE constraint failed: votes/.test(String(e)))
+				return castVote(env, me, target, value, reason, now, true);
+			throw e;
+		}
+	}
 
 	if (scoreDelta !== 0 && t.post_type === 'build') await recomputeBuildScore(env, target.id);
 

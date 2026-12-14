@@ -214,7 +214,10 @@ export async function loadWeek(db: Db, me: SessionUser | null, week: string, lim
 		        b.feedback_count, p.score, u.handle, u.display_name
 		   FROM ship_friday s INDEXED BY ship_friday_week_rank
 		   JOIN posts p ON p.id = s.build_id JOIN builds b ON b.post_id = s.build_id JOIN users u ON u.id = s.user_id
-		  WHERE s.week = ? AND p.status = 'live' AND p.is_mature = 0 AND u.status != 'banned'
+		  WHERE s.week = ? AND p.status = 'live' AND p.is_mature = 0 AND p.community_hidden = 0
+		    AND u.status != 'banned'
+		    AND (p.community_id IS NULL OR NOT EXISTS (SELECT 1 FROM communities c
+		         WHERE c.id = p.community_id AND c.visibility = 'private'))
 		  ORDER BY s.rank IS NULL, s.rank, s.created_at LIMIT ?`,
 		week,
 		limit

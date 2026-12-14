@@ -156,7 +156,9 @@
 		loading = false;
 		if (!res.ok) return void (moreError = res.message);
 		moreError = null;
-		items = [...items, ...res.data.items];
+		// Pinned posts and posts already on the page don't repeat on later pages (L2).
+		const seen = new Set([...items, ...pinned].map((p) => p.id));
+		items = [...items, ...res.data.items.filter((p) => !seen.has(p.id))];
 		cursor = res.data.nextCursor;
 	}
 	const date = (at: number) =>
