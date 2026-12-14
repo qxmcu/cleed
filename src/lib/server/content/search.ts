@@ -1,7 +1,8 @@
 // Search over the FTS5 tables (posts_fts, builds_fts, users_fts): build-spec › Search.
 // Tabs: Top (best matches of each kind) · Posts · Builds · People. Type tabs page newest first
 // by keyset on the FTS rowid; Top ranks with bm25. Removed, held and deleted content, banned or
-// deleting accounts, and (for teens and signed-out visitors) Mature posts are left out.
+// deleting accounts, (for teens and signed-out visitors) Mature posts, and the viewer's blocked
+// people and communities are left out.
 import type { SessionUser } from '../auth/session.ts';
 import type { Db } from '../db.ts';
 import { canSeeMature } from '../permissions.ts';
@@ -54,7 +55,13 @@ export type PersonHit = {
 	seq: number;
 };
 
-function postSql(rank: boolean, mature: boolean, cursor: boolean) {
+// For a signed-in viewer: people they blocked and communities they blocked stay out (2 params).
+const NOT_BLOCKED = `AND NOT EXISTS (SELECT 1 FROM blocks bl WHERE bl.user_id = ? AND bl.blocked_id = p.author_id)
+		AND (p.community_id IS NULL OR NOT EXISTS (SELECT 1 FROM community_blocks cb
+		     WHERE cb.user_id = ? AND cb.community_id = p.community_id))`;
+const PERSON_NOT_BLOCKED = `AND NOT EXISTS (SELECT 1 FROM blocks bl WHERE bl.user_id = ? AND bl.blocked_id = u.id)`;
+
+function postSql(rank: boolean, mature: boolean, cursor: boolean, viewer = false) {
 	return `SELECT p.id, p.slug, p.title, substr(p.body_masked, 1, 200) AS snippet, p.type, p.flair,
 		u.handle AS author, p.created_at, p.comment_count AS comments, p.seq
 		FROM posts_fts f JOIN posts p ON p.seq = f.rowid JOIN users u ON u.id = p.author_id
@@ -62,22 +69,25 @@ function postSql(rank: boolean, mature: boolean, cursor: boolean) {
 		AND (p.community_id IS NULL OR NOT EXISTS (SELECT 1 FROM communities c
 		     WHERE c.id = p.community_id AND c.visibility = 'private'))
 		AND u.status IN ('active', 'cooloff') ${mature ? '' : 'AND p.is_mature = 0'}
+		${viewer ? NOT_BLOCKED : ''}
 		${cursor ? 'AND f.rowid < ?' : ''}
 		ORDER BY ${rank ? 'f.rank' : 'f.rowid DESC'} LIMIT ?`;
 }
-function buildSql(rank: boolean, cursor: boolean) {
+function buildSql(rank: boolean, cursor: boolean, viewer = false) {
 	return `SELECT p.id, p.slug, b.name, b.one_liner, u.handle AS author, b.build_status, b.seq
 		FROM builds_fts f JOIN builds b ON b.seq = f.rowid JOIN posts p ON p.id = b.post_id JOIN users u ON u.id = p.author_id
 		WHERE builds_fts MATCH ? AND p.status = 'live' AND p.listed = 1 AND u.status IN ('active', 'cooloff')
 		AND (p.community_id IS NULL OR NOT EXISTS (SELECT 1 FROM communities c
 		     WHERE c.id = p.community_id AND c.visibility = 'private'))
+		${viewer ? NOT_BLOCKED : ''}
 		${cursor ? 'AND f.rowid < ?' : ''}
 		ORDER BY ${rank ? 'f.rank' : 'f.rowid DESC'} LIMIT ?`;
 }
-function peopleSql(rank: boolean, cursor: boolean) {
+function peopleSql(rank: boolean, cursor: boolean, viewer = false) {
 	return `SELECT u.id, u.handle, u.display_name, u.one_liner, u.is_builder, u.seq
 		FROM users_fts f JOIN users u ON u.seq = f.rowid
 		WHERE users_fts MATCH ? AND u.status IN ('active', 'cooloff')
+		${viewer ? PERSON_NOT_BLOCKED : ''}
 		${cursor ? 'AND f.rowid < ?' : ''}
 		ORDER BY ${rank ? 'f.rank' : 'f.rowid DESC'} LIMIT ?`;
 }
@@ -102,24 +112,28 @@ export async function search(
 	const empty: SearchResult = { q, type, posts: [], builds: [], people: [], cursor: null };
 	if (!query) return empty;
 	const mature = canSeeMature(me);
+	const viewer = !!me;
+	const two = me ? [me.id, me.id] : [];
+	const one = me ? [me.id] : [];
 	if (type === 'top') {
 		const [posts, builds, people] = await db.batchAll<PostHit & BuildHit & PersonHit>([
-			{ sql: postSql(true, mature, false), params: [query, TOP_EACH] },
-			{ sql: buildSql(true, false), params: [query, TOP_EACH] },
-			{ sql: peopleSql(true, false), params: [query, TOP_EACH] }
+			{ sql: postSql(true, mature, false, viewer), params: [query, ...two, TOP_EACH] },
+			{ sql: buildSql(true, false, viewer), params: [query, ...two, TOP_EACH] },
+			{ sql: peopleSql(true, false, viewer), params: [query, ...one, TOP_EACH] }
 		]);
 		return { ...empty, posts: posts!, builds: builds!, people: people! };
 	}
 	const cursor = cursorValue && /^\d{1,15}$/.test(cursorValue) ? Number(cursorValue) : null;
 	const sql =
 		type === 'posts'
-			? postSql(false, mature, cursor !== null)
+			? postSql(false, mature, cursor !== null, viewer)
 			: type === 'builds'
-				? buildSql(false, cursor !== null)
-				: peopleSql(false, cursor !== null);
+				? buildSql(false, cursor !== null, viewer)
+				: peopleSql(false, cursor !== null, viewer);
 	const rows = await db.all<PostHit & BuildHit & PersonHit>(
 		sql,
 		query,
+		...(type === 'people' ? one : two),
 		...(cursor !== null ? [cursor] : []),
 		PAGE + 1
 	);

@@ -9,7 +9,7 @@ import { aiMarkView, type AiMarkState } from '../../shared/ai-marks.ts';
 export const POST_COLUMNS = `p.seq, p.id, p.author_id, p.type, p.title, p.body, p.body_masked, p.flair, p.community_id,
 	p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.status, p.score, p.hot_score, p.last_activity_at,
 	p.comment_count, p.edited_at, p.created_at, p.newcomer, p.images, p.slug, p.link_url, p.ai_marks, p.ai_mark_state,
-	p.quote_of, p.repost, p.repost_count, p.news_item_id`;
+	p.quote_of, p.repost, p.repost_count, p.news_item_id, p.controversy`;
 
 export type PostRow = {
 	seq: number;
@@ -28,6 +28,7 @@ export type PostRow = {
 	status: 'live' | 'held' | 'removed' | 'deleted';
 	score: number;
 	hot_score: number;
+	controversy?: number;
 	last_activity_at: number;
 	comment_count: number;
 	edited_at: number | null;

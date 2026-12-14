@@ -1,5 +1,5 @@
 <!--
-  Settings › Privacy and safety: blocked people, muted people, people hidden from your posts'
+  Settings › Privacy and safety: blocked people, blocked communities, muted people, people hidden from your posts'
   comments (each with an undo), muted words (up to 50), who can @mention you, and (adults) whether
   search engines may show your profile. Teens see that their profile is hidden from search engines.
   States: loaded, empty lists, error.
@@ -28,6 +28,15 @@
 		busy = null;
 		if (!res.ok) return toast('error', res.message);
 		toast('success', label);
+		await invalidate('app:privacy');
+	}
+
+	async function unblockCommunity(slug: string, name: string) {
+		busy = 'c:' + slug;
+		const res = await api(`/communities/${slug}/block`, { method: 'DELETE' });
+		busy = null;
+		if (!res.ok) return toast('error', res.message);
+		toast('success', `Unblocked c/${name}`);
 		await invalidate('app:privacy');
 	}
 
@@ -124,6 +133,28 @@
 			'Unblocked',
 			'You haven’t blocked anyone.'
 		)}
+		<div class="card">
+			<h3>Blocked communities</h3>
+			{#if p.blockedCommunities.length}
+				<ul class="list">
+					{#each p.blockedCommunities as c (c.slug)}
+						<li>
+							<a href="/c/{c.slug}">c/{c.slug} <span class="muted">{c.name}</span></a>
+							<Button
+								variant="secondary"
+								loading={busy === 'c:' + c.slug}
+								onclick={() => unblockCommunity(c.slug, c.slug)}
+								aria-label="Unblock c/{c.slug}"
+							>
+								Unblock
+							</Button>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="muted">You haven’t blocked any communities.</p>
+			{/if}
+		</div>
 		{@render people('Muted', p.muted, 'mute', 'Unmute', 'Unmuted', 'You haven’t muted anyone.')}
 		{@render people(
 			'Hidden from your posts’ comments',

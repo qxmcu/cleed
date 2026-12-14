@@ -68,6 +68,12 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in the blocks, RSS and sorts PR (14 Dec 2026)
+Requested in chat on 14 Dec. Tests: `tests/api/blocks-rss-sorts.test.ts`. Migration `0016_blocks_rss_sorts.sql`.
+- **Block a community:** a Block button on community pages (and "Block community" in the Joined menu) hides that community for the member only. Its posts and reposts leave every feed and search, the member leaves it, and the page shows a blocked state with Unblock. Blocked communities are listed with Unblock under Settings › Privacy and safety. Joining again lifts the block. Mods and owners can't block a community they run. Blocking people already existed (profile, post menu, chat) and now also keeps blocked people out of search.
+- **RSS feeds:** `/c/<slug>/rss.xml` (public communities), `/@<handle>/rss.xml` (adults who allow search engines) and `/news/rss.xml`. Each feed has the 25 newest public items from one indexed query, cached at the edge for 15 minutes, with swear-masked text. Mature, held, removed and reposted posts, private communities and under-18 profiles are left out. Pages link their feed with `<link rel="alternate">`, and community About pages also show a visible link.
+- **Community sorts:** Hot, Active (latest comment), New, Top and Controversial. Controversy is `(ups + downs) ^ (smaller / larger)`, written by the hourly hot-scores job next to the Top score. Top and Controversial look at the past month. The segmented sort control scrolls sideways on narrow screens.
+
 ## Done in the bug-hunt fixes, batch 2 (14 Dec 2026)
 Batch 2 covers section 4 of `docs/reviews/bug-hunt-2026-12-14.md` (sign-in, onboarding, settings, account; MEDIUM and LOW). Tests: `tests/api/bug-hunt-2.test.ts`, plus additions in `tests/api/onboarding.test.ts` and `tests/api/builder.test.ts`. Migration `0015_bug_hunt_2.sql` (partial index for under-18 birth months).
 - **Settings no longer undo each other:** every prefs write goes through one `prefsPatchStatement` (`src/lib/server/prefs.ts`, `json_patch` in a single UPDATE), used by Preferences, notification settings and onboarding step 2.

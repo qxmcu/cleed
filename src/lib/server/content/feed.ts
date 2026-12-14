@@ -2,12 +2,13 @@
 // Every query walks an index with a keyset cursor, 25 per page (never OFFSET).
 // Shared pages (Latest, Top, Discussions) are cached for 30 s with the Workers Cache API;
 // the viewer's own votes, bookmarks, hidden posts and mutes are added after the cache.
-import { hasMutedWord, mutedWords } from './privacy.ts';
+import { blockedCommunityIds, hasMutedWord, mutedWords } from './privacy.ts';
 import type { Db } from '../db.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { canSeeMature, masksSwears } from '../permissions.ts';
 import { FLAIRS, type Flair } from '../../shared/catalog.ts';
 import type { PostCardData } from '../../shared/view-types.ts';
+import type { CommunityPostSort } from '../../shared/communities.ts';
 import {
 	POST_COLUMNS,
 	toCard,
@@ -381,11 +382,12 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 	let hidden = new Set<string>();
 	let muted = new Set<string>();
 	let reposted = new Set<string>();
+	let blockedCommunities = new Set<string>();
 	let words: string[] = [];
 	if (me && ids.length) {
 		const ph = ids.map(() => '?').join(',');
 		const ah = authorIds.map(() => '?').join(',');
-		const [v, b, h, m, r, w] = await Promise.all([
+		const [v, b, h, m, r, w, cb] = await Promise.all([
 			db.all<{ target_id: string; value: 1 | -1 }>(
 				`SELECT target_id, value FROM votes WHERE user_id = ? AND target_type = 'post' AND target_id IN (${ph})`,
 				me.id,
@@ -419,9 +421,11 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 				me.id,
 				...ids
 			),
-			mutedWords(db, me.id)
+			mutedWords(db, me.id),
+			blockedCommunityIds(db, me.id)
 		]);
 		words = w;
+		blockedCommunities = cb;
 		reposted = new Set(r.map((x) => x.quote_of));
 		for (const r of v) votes.set(r.target_id, r.value);
 		for (const r of b) bookmarks.add(r.target.slice(5));
@@ -440,10 +444,13 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 	const seen = new Set<string>();
 	for (const p of page.posts) {
 		if (hidden.has(shownId(p)) || muted.has(p.author_id)) continue;
+		// Communities the member blocked (Settings › Privacy) stay out of every feed.
+		if (p.community_id && blockedCommunities.has(p.community_id)) continue;
 		let card: PostCardData;
 		if (p.repost && p.quote_of) {
 			const o = quoted.get(p.quote_of);
 			if (!o || o.status !== 'live' || muted.has(o.author_id)) continue;
+			if (o.community_id && blockedCommunities.has(o.community_id)) continue;
 			if (o.is_mature && !seeMature) continue;
 			card = {
 				...toCard(o, authors.get(o.author_id), viewer, builds.get(o.id)),
@@ -514,9 +521,37 @@ export async function countNewer(
 	return r?.c ?? 0;
 }
 
+/** Column, partial index and time window for each community sort. */
+const COMMUNITY_SORT: Record<
+	CommunityPostSort,
+	{ col: string; key: (p: PostRow) => number; index: string; window: boolean }
+> = {
+	hot: { col: 'p.hot_score', key: (p) => p.hot_score, index: 'posts_community_hot', window: false },
+	active: {
+		col: 'p.last_activity_at',
+		key: (p) => p.last_activity_at,
+		index: 'posts_community_active',
+		window: false
+	},
+	new: {
+		col: 'p.created_at',
+		key: (p) => p.created_at,
+		index: 'posts_community_created',
+		window: false
+	},
+	top: { col: 'p.score', key: (p) => p.score, index: 'posts_community_score', window: true },
+	controversial: {
+		col: 'p.controversy',
+		key: (p) => p.controversy ?? 0,
+		index: 'posts_community_controversy',
+		window: true
+	}
+};
+
 /**
- * A community's own feed (build-spec › Community page): Hot, New or Top over the community's
- * indexes, plus up to 3 pinned posts on the first page. Posts removed from the community
+ * A community's own feed (build-spec › Community page): Hot, Active (latest comment), New,
+ * Top or Controversial over the community's indexes, plus up to 3 pinned posts on the first
+ * page. Top and Controversial look at the past month. Posts removed from the community
  * (community_hidden) never show here.
  */
 export async function loadCommunityFeed(
@@ -524,7 +559,7 @@ export async function loadCommunityFeed(
 	db: Db,
 	me: SessionUser | null,
 	communityId: string,
-	sort: 'hot' | 'new' | 'top',
+	sort: CommunityPostSort,
 	cursor: string | null,
 	now = Date.now()
 ): Promise<FeedPage & { pinned: PostCardData[] }> {
@@ -532,14 +567,8 @@ export async function loadCommunityFeed(
 	if (c && !/^\d+$/.test(c.id)) return { items: [], pinned: [], nextCursor: null, rowsRead: 0 };
 	const mature = canSeeMature(me) ? '' : ' AND p.is_mature = 0';
 	const base = `p.community_id = ? AND p.status = 'live' AND p.community_hidden = 0${mature}`;
-	const col = sort === 'hot' ? 'p.hot_score' : sort === 'top' ? 'p.score' : 'p.created_at';
-	const index =
-		sort === 'hot'
-			? 'posts_community_hot'
-			: sort === 'top'
-				? 'posts_community_score'
-				: 'posts_community_created';
-	const since = sort === 'top' ? ` AND p.created_at >= ${now - WINDOW_MS.month!}` : '';
+	const { col, key, index, window } = COMMUNITY_SORT[sort];
+	const since = window ? ` AND p.created_at >= ${now - WINDOW_MS.month!}` : '';
 	const rows = await db.all<PostRow>(
 		`SELECT ${POST_COLUMNS} FROM posts p INDEXED BY ${index}
 		  WHERE ${base}${since} ${c ? `AND (${col}, p.seq) < (?, ?)` : ''}
@@ -563,21 +592,13 @@ export async function loadCommunityFeed(
 			0,
 			PAGE_SIZE + 1 + pinnedRows.length
 		),
-		(p) => ({
-			k: sort === 'hot' ? p.hot_score : sort === 'top' ? p.score : p.created_at,
-			id: String(p.seq)
-		})
+		(p) => ({ k: key(p), id: String(p.seq) })
 	);
 	// finish() pages by PAGE_SIZE over the merged list; recompute the cursor from the main rows.
 	const main = rows.slice(0, PAGE_SIZE);
 	const last = main.at(-1);
 	page.nextCursor =
-		rows.length > PAGE_SIZE && last
-			? encodeCursor({
-					k: sort === 'hot' ? last.hot_score : sort === 'top' ? last.score : last.created_at,
-					id: String(last.seq)
-				})
-			: null;
+		rows.length > PAGE_SIZE && last ? encodeCursor({ k: key(last), id: String(last.seq) }) : null;
 	page.posts = [...pinnedRows, ...main.filter((p) => !pinnedIds.has(p.id))];
 	const personal = await personalise(env, db, me, page);
 	return {

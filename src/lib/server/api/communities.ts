@@ -9,6 +9,8 @@ import {
 	communityPage,
 	createCommunity,
 	joinCommunity,
+	blockCommunity,
+	unblockCommunity,
 	leaveCommunity,
 	listCommunities,
 	updateMembership
@@ -70,6 +72,12 @@ export function communityRoutes() {
 			await loadCommunityFeed(c.env, db, c.get('me'), row.id, sort, c.req.query('cursor') ?? null)
 		);
 	});
+	r.put('/communities/:slug/block', async (c) =>
+		c.json(await blockCommunity(c.env, c.get('me'), c.req.param('slug')))
+	);
+	r.delete('/communities/:slug/block', async (c) =>
+		c.json(await unblockCommunity(c.env, c.get('me'), c.req.param('slug')))
+	);
 	r.post('/communities/:slug/join', async (c) =>
 		c.json(await joinCommunity(c.env, c.get('me'), c.req.param('slug')))
 	);

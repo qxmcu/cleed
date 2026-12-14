@@ -1,8 +1,8 @@
-// Hourly Top-score recompute (build-spec › Home feed › Top), run by cleed-cron through
+// Hourly Top-score (and Controversial score) recompute (build-spec › Home feed › Top), run by cleed-cron through
 // /api/jobs/hot-scores. Walks live posts from the last 3 days (30 days on the midnight UTC run) in pages of 200 (keyset on
 // created_at, id), with counted vote weights (self-votes and votes from accounts under 24 hours
 // old excluded), and writes back only the scores that changed.
-import { hotScore } from '../../shared/hot.ts';
+import { controversyScore, hotScore } from '../../shared/hot.ts';
 
 const PAGE = 200;
 const MAX_PAGES = 10;
@@ -12,7 +12,10 @@ type Row = {
 	created_at: number;
 	comment_count: number;
 	hot_score: number;
+	controversy: number;
 	w: number;
+	ups: number;
+	downs: number;
 	votes: number;
 	reports: number;
 };
@@ -30,12 +33,16 @@ export async function recomputeHotScores(env: { DB: D1Database }, now = Date.now
 	let updated = 0;
 	for (let page = 0; page < MAX_PAGES; page++) {
 		const { results } = await env.DB.prepare(
-			`SELECT p.id, p.created_at, p.comment_count, p.hot_score,
+			`SELECT p.id, p.created_at, p.comment_count, p.hot_score, p.controversy,
 			   COALESCE((SELECT SUM(CASE WHEN v.user_id <> p.author_id AND v.created_at - u.created_at >= 86400000
 			                             THEN v.value * v.weight ELSE 0 END)
 			             FROM votes v JOIN users u ON u.id = v.user_id
 			             WHERE v.target_type = 'post' AND v.target_id = p.id), 0) AS w,
 			   (SELECT COUNT(*) FROM votes v WHERE v.target_type = 'post' AND v.target_id = p.id) AS votes,
+			   (SELECT COUNT(*) FROM votes v WHERE v.target_type = 'post' AND v.target_id = p.id
+			      AND v.value = 1 AND v.user_id <> p.author_id) AS ups,
+			   (SELECT COUNT(*) FROM votes v WHERE v.target_type = 'post' AND v.target_id = p.id
+			      AND v.value = -1) AS downs,
 			   (SELECT COUNT(*) FROM reports r WHERE r.target = 'post:' || p.id AND r.status = 'open') AS reports
 			 FROM posts p
 			 WHERE p.status = 'live' AND (p.created_at > ?1 OR (p.created_at = ?1 AND p.id > ?2))
@@ -58,9 +65,14 @@ export async function recomputeHotScores(env: { DB: D1Database }, now = Date.now
 						now
 					) * 1e6
 				) / 1e6;
-			if (score !== r.hot_score)
+			const controversy = Math.round(controversyScore(r.ups, r.downs) * 1e6) / 1e6;
+			if (score !== r.hot_score || controversy !== r.controversy)
 				changes.push(
-					env.DB.prepare('UPDATE posts SET hot_score = ? WHERE id = ?').bind(score, r.id)
+					env.DB.prepare('UPDATE posts SET hot_score = ?, controversy = ? WHERE id = ?').bind(
+						score,
+						controversy,
+						r.id
+					)
 				);
 		}
 		if (changes.length) await env.DB.batch(changes);
