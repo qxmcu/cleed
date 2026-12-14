@@ -1,7 +1,7 @@
 // /api/upload (CLAUDE.md › Security: auth, ≤ 200 KB, magic bytes, WebP/PNG/JPEG only; behind UPLOADS_ENABLED).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sniffImage } from '#lib/server/content/image.ts';
-import { createTestEnv, type TestEnv } from '../helpers/env.ts';
+import { createTestEnv, settle, type TestEnv } from '../helpers/env.ts';
 import { count, createUser } from '../helpers/fixtures.ts';
 import { apiClient } from '../helpers/api.ts';
 
@@ -123,5 +123,34 @@ describe('/api/upload', () => {
 		expect(out.key).toMatch(/^[a-f0-9]{64}$/);
 		expect(stored.has(`${out.key}.png`)).toBe(true);
 		expect(await count(env, 'media', 'sha256 = ? AND uploader_id = ?', out.key, u.id)).toBe(1);
+	});
+
+	it('a second member who uploads the same image can use it (7·H2, 5·M11)', async () => {
+		const on = { ...env, UPLOADS_ENABLED: 'true', MEDIA: r2 } as TestEnv;
+		const api = apiClient(on);
+		const first = await createUser(env);
+		const second = await createUser(env);
+		const bytes = png(48, 48);
+		const send = (cookie: string) =>
+			api('POST', '/upload', {
+				cookie,
+				raw: bytes as BodyInit,
+				headers: { 'content-length': String(bytes.length) }
+			});
+		expect((await send(first.cookie)).status).toBe(201);
+		const { key } = await (await send(second.cookie)).data();
+		const res = await api('POST', '/posts', {
+			cookie: second.cookie,
+			body: {
+				type: 'post',
+				title: 'Same picture',
+				body: 'A picture someone else also uploaded.',
+				flair: 'ask',
+				contentAck: true,
+				images: [{ key, alt: 'A small square', ai: false }]
+			}
+		});
+		expect(res.status).toBe(201);
+		await settle(env);
 	});
 });

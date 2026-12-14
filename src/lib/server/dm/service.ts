@@ -282,6 +282,17 @@ export async function startConversation(
 		'SELECT id, state FROM dm_conversations WHERE pair_key = ?',
 		pairKey(me.id, other!.id)
 	);
+	if (existing?.state === 'declined') {
+		// The person who declined is now starting the chat: that accepts the old request.
+		const mine = await db.first<{ requester_id: string }>(
+			'SELECT requester_id FROM dm_conversations WHERE id = ?',
+			existing.id
+		);
+		if (mine && mine.requester_id !== me.id) {
+			await answerRequest(env, db, me, existing.id, 'accept', () => undefined);
+			return { id: existing.id, state: 'active' };
+		}
+	}
 	if (existing && existing.state !== 'closed') return existing;
 
 	const text = cleanText(input.text);
@@ -398,21 +409,28 @@ export async function answerRequest(
 	wait: Wait
 ) {
 	const c = await loadMembership(db, me, conversationId);
-	if (c.state !== 'request' || c.requester_id === me.id) throw errors.notFound();
+	// A declined request can still be accepted later by the person who declined it.
+	const open = c.state === 'request' || (c.state === 'declined' && answer === 'accept');
+	if (!open || c.requester_id === me.id) throw errors.notFound();
 	if (answer === 'accept') {
 		await requireDmTerms(env, me);
 		const other = await person(db, otherId(c.pair_key, me.id));
 		const e = await eligibility(db, me, other);
 		if (!e.ok) fail(e.reason);
 	}
-	// Declining is silent: the sender still sees "Waiting for them to accept".
+	// Declining is silent: the sender still sees "Waiting for them to accept", and the messages
+	// are not marked read (no "Seen" for something nobody opened).
 	await env.DB.batch([
 		env.DB.prepare(
 			'UPDATE dm_conversations SET state = ?, version = version + 1 WHERE id = ?'
 		).bind(answer === 'accept' ? 'active' : 'declined', c.id),
-		env.DB.prepare(
-			'UPDATE dm_members SET folder = ?, unread = 0, last_read_seq = ? WHERE conversation_id = ? AND user_id = ?'
-		).bind(answer === 'accept' ? 'inbox' : 'hidden', c.last_seq, c.id, me.id)
+		answer === 'accept'
+			? env.DB.prepare(
+					"UPDATE dm_members SET folder = 'inbox', unread = 0, last_read_seq = ? WHERE conversation_id = ? AND user_id = ?"
+				).bind(c.last_seq, c.id, me.id)
+			: env.DB.prepare(
+					"UPDATE dm_members SET folder = 'hidden', unread = 0 WHERE conversation_id = ? AND user_id = ?"
+				).bind(c.id, me.id)
 	]);
 	if (answer === 'accept') wait(publish(env, c.id, { t: 'changed', v: c.version + 1 }));
 	return { ok: true };
@@ -454,7 +472,7 @@ export async function sendMessage(
 			if (!dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)).photos)
 				throw errors.badRequest('Pick a GIF from the Cleed GIF set.', 'dm_gif_library_only');
 			const own = await db.first<{ mime: string }>(
-				'SELECT mime FROM media WHERE sha256 = ? AND uploader_id = ?',
+				'SELECT mime FROM media WHERE sha256 = ? AND EXISTS (SELECT 1 FROM media_uploads u WHERE u.sha256 = media.sha256 AND u.user_id = ?)',
 				sha,
 				me.id
 			);
@@ -474,7 +492,7 @@ export async function sendMessage(
 		const media =
 			typeof image.sha === 'string'
 				? await db.first(
-						'SELECT 1 FROM media WHERE sha256 = ? AND uploader_id = ?',
+						'SELECT 1 FROM media WHERE sha256 = ? AND EXISTS (SELECT 1 FROM media_uploads u WHERE u.sha256 = media.sha256 AND u.user_id = ?)',
 						image.sha,
 						me.id
 					)
@@ -731,11 +749,10 @@ export async function clearConversation(
 ) {
 	const c = await loadMembership(db, me, conversationId);
 	await db.run(
-		`UPDATE dm_members SET cleared_seq = ?, cleared_at = ?, unread = 0, last_read_seq = ?, folder = 'hidden'
+		`UPDATE dm_members SET cleared_seq = ?, cleared_at = ?, unread = 0, folder = 'hidden'
 		  WHERE conversation_id = ? AND user_id = ?`,
 		c.last_seq,
 		now,
-		c.last_seq,
 		c.id,
 		me.id
 	);
@@ -1072,6 +1089,8 @@ async function conversationView(env: Env, db: Db, me: SessionUser, c: Conversati
 		id: c.id,
 		state: c.state === 'declined' ? 'request' : c.state,
 		waitingOnMe: c.state === 'request' && c.requester_id !== me.id,
+		/** I declined this request earlier; I can still accept it. */
+		declinedByMe: c.state === 'declined' && c.requester_id !== me.id,
 		waitingOnThem: (c.state === 'request' || c.state === 'declined') && c.requester_id === me.id,
 		teen: c.teen,
 		trusted: !!c.trusted_id && trustedActive,
@@ -1082,7 +1101,10 @@ async function conversationView(env: Env, db: Db, me: SessionUser, c: Conversati
 		lastSeq: c.last_seq,
 		allows: dmAllows(c.teen, uploadsEnabled(env), giphyEnabled(env)),
 		// Read receipts show only when both people have them on.
-		theirReadSeq: readReceipts(me) && theirReceipts ? (theirs?.last_read_seq ?? 0) : null,
+		theirReadSeq:
+			c.state === 'active' && readReceipts(me) && theirReceipts
+				? (theirs?.last_read_seq ?? 0)
+				: null,
 		group: null as GroupInfo | null,
 		other: other
 			? {
@@ -1144,6 +1166,7 @@ async function groupConversationView(
 		id: c.id,
 		state: 'active' as 'active' | 'request' | 'closed',
 		waitingOnMe: c.folder === 'requests',
+		declinedByMe: false,
 		waitingOnThem: false,
 		teen: c.teen,
 		trusted: false,

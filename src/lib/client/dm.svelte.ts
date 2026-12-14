@@ -1,6 +1,7 @@
 // One open chat in the browser: the message list, optimistic sends with a failed/retry state,
 // live updates from the relay socket (with quiet reconnects), and a slow poll when no socket is
 // available. The socket only says "something changed"; the text always comes from /api.
+import { invalidate } from '$app/navigation';
 import { api } from './api.ts';
 import type { ConversationView, DmMessage } from '#lib/server/dm/service.ts';
 
@@ -139,7 +140,10 @@ export class Chat {
 		const last = this.messages.at(-1);
 		if (!last || this.conversation.waitingOnMe || last.seq <= this.#readSent) return;
 		this.#readSent = last.seq;
-		void api(`/dm/${this.#id}/read`, { body: { seq: last.seq } });
+		void api(`/dm/${this.#id}/read`, { body: { seq: last.seq } }).then((res) => {
+			// Clear the chat badge and the inbox's unread mark without a full reload.
+			if (res.ok) void invalidate('app:shell').then(() => invalidate('dm:inbox'));
+		});
 	}
 
 	async loadOlder() {

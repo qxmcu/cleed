@@ -52,7 +52,20 @@ export function socialRoutes() {
 				id
 			);
 			if (type === 'user' && res.meta.changes) await followCounts(c.env, me.id, id, 1);
-			if (type === 'user' && res.meta.changes) {
+			// Unfollow then follow again doesn't ring the bell again within a week.
+			const fresh =
+				type === 'user' && res.meta.changes
+					? (
+							await db.run(
+								`INSERT INTO counters (key, value) VALUES (?1, ?2)
+								 ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE counters.value < ?3`,
+								`follow_notified:${me.id}:${id}`,
+								Date.now(),
+								Date.now() - 7 * 86_400_000
+							)
+						).meta.changes
+					: 0;
+			if (type === 'user' && fresh) {
 				c.executionCtx.waitUntil(
 					notify(c.env, {
 						userId: id,

@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Button from '#lib/components/Button.svelte';
 	import { page } from '$app/state';
+	import { APPEAL_REVIEW_NOTE } from '#lib/shared/policy.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -12,7 +13,7 @@
 		['gitlab', 'GitLab']
 	];
 	const status: Record<string, string> = {
-		open: 'A human will review this within 7 days.',
+		open: APPEAL_REVIEW_NOTE,
 		upheld: 'Your appeal was reviewed and the decision was upheld.',
 		overturned: 'Your appeal was approved.'
 	};

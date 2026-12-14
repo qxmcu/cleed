@@ -141,22 +141,33 @@ describe('scoring job', () => {
 				.bind(week, id, u.id, Date.now() + i)
 				.run();
 		}
-		const old = Date.now() - 30 * DAY;
+		// Votes are cast before the week closes (later ones don't count).
+		const voted = weekBounds(week)!.end - 60_000;
+		const old = voted - 30 * DAY;
 		// builds[5] gets 3 upvotes from old accounts; builds[0] gets 10 from accounts 1 day old.
 		for (let i = 0; i < 3; i++) {
 			const v = await createUser(env, { createdAt: old });
 			await env.DB.prepare(
 				"INSERT INTO votes (user_id, target_type, target_id, target_author_id, value, weight, created_at) VALUES (?, 'post', ?, ?, 1, 1, ?)"
 			)
-				.bind(v.id, builds[5], builders[5]!.id, Date.now())
+				.bind(v.id, builds[5], builders[5]!.id, voted)
 				.run();
 		}
 		for (let i = 0; i < 10; i++) {
-			const v = await createUser(env, { createdAt: Date.now() - DAY });
+			const v = await createUser(env, { createdAt: voted - DAY });
 			await env.DB.prepare(
 				"INSERT INTO votes (user_id, target_type, target_id, target_author_id, value, weight, created_at) VALUES (?, 'post', ?, ?, 1, 1, ?)"
 			)
-				.bind(v.id, builds[0], builders[0]!.id, Date.now())
+				.bind(v.id, builds[0], builders[0]!.id, voted)
+				.run();
+		}
+		// A vote after the close doesn't move the ranking.
+		for (let i = 0; i < 20; i++) {
+			const v = await createUser(env, { createdAt: old });
+			await env.DB.prepare(
+				"INSERT INTO votes (user_id, target_type, target_id, target_author_id, value, weight, created_at) VALUES (?, 'post', ?, ?, 1, 1, ?)"
+			)
+				.bind(v.id, builds[1], builders[1]!.id, Date.now())
 				.run();
 		}
 

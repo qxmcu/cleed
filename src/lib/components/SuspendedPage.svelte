@@ -27,7 +27,10 @@
 		{#if until}<dt>Until</dt>
 			<dd>{until}</dd>{/if}
 	</dl>
-	<p class="text">You can appeal. A different moderator reviews it where possible.</p>
+	<p class="text">
+		You can appeal. Cleed currently has one admin, so the same person may review it, with a written
+		reason shown in the public modlog.
+	</p>
 	<div class="actions">
 		<Button variant="primary" href={appealHref}>Appeal</Button>
 		<Button href={exportHref}>Export your data</Button>

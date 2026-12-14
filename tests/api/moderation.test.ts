@@ -139,7 +139,7 @@ describe('moderation API', () => {
 		expect(
 			(await call('POST', '/admin/appeals/resolve', { cookie: admin.cookie, body: resolution }))
 				.status
-		).toBe(403);
+		).toBe(400);
 		expect(
 			(await call('POST', '/admin/appeals/resolve', { cookie: reviewer.cookie, body: resolution }))
 				.status

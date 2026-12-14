@@ -33,6 +33,17 @@ export const stubVerifier: ParentVerifier = {
 	}
 };
 
-export function parentVerifier(_env: Env): ParentVerifier {
-	return stubVerifier;
+/** Production stand-in while no provider exists: no "test" wording, and it never approves. */
+export const unavailableVerifier: ParentVerifier = {
+	method: 'unavailable',
+	label: 'Confirm you are an adult',
+	description:
+		'Online adult verification isn’t available yet, so this request can’t be approved right now.',
+	async verify() {
+		return { ok: false, message: 'Parent verification is not available yet.' };
+	}
+};
+
+export function parentVerifier(env: Env): ParentVerifier {
+	return env.APP_ENV === 'production' ? unavailableVerifier : stubVerifier;
 }

@@ -376,10 +376,11 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 	const bookmarks = new Set<string>();
 	let hidden = new Set<string>();
 	let muted = new Set<string>();
+	let reposted = new Set<string>();
 	if (me && ids.length) {
 		const ph = ids.map(() => '?').join(',');
 		const ah = authorIds.map(() => '?').join(',');
-		const [v, b, h, m] = await Promise.all([
+		const [v, b, h, m, r] = await Promise.all([
 			db.all<{ target_id: string; value: 1 | -1 }>(
 				`SELECT target_id, value FROM votes WHERE user_id = ? AND target_type = 'post' AND target_id IN (${ph})`,
 				me.id,
@@ -405,8 +406,16 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 				...authorIds,
 				me.id,
 				...authorIds
+			),
+			// The viewer's own live reposts of these posts, so the menu offers "Undo repost".
+			db.all<{ quote_of: string }>(
+				`SELECT quote_of FROM posts INDEXED BY posts_one_repost
+				  WHERE author_id = ? AND repost = 1 AND status = 'live' AND quote_of IS NOT NULL AND quote_of IN (${ph})`,
+				me.id,
+				...ids
 			)
 		]);
+		reposted = new Set(r.map((x) => x.quote_of));
 		for (const r of v) votes.set(r.target_id, r.value);
 		for (const r of b) bookmarks.add(r.target.slice(5));
 		hidden = new Set(h.map((r) => r.post_id));
@@ -460,6 +469,7 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 				);
 			}
 		}
+		if (me) card.reposted = reposted.has(card.id);
 		// The same post reposted by two people (or posted and reposted) shows once.
 		if (seen.has(card.id)) continue;
 		seen.add(card.id);
@@ -567,4 +577,15 @@ export async function loadCommunityFeed(
 		nextCursor: page.nextCursor,
 		rowsRead: db.rowsRead
 	};
+}
+
+/** Feed cards for posts already chosen by the caller, in the given order (bookmarks, lists). */
+export async function cardsFor(
+	env: Env,
+	db: Db,
+	me: SessionUser | null,
+	rows: PostRow[]
+): Promise<PostCardData[]> {
+	const shared = await finish(db, rows.slice(0, PAGE_SIZE), (p) => ({ k: p.created_at, id: p.id }));
+	return (await personalise(env, db, me, shared)).items;
 }

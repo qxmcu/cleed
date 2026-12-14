@@ -52,8 +52,24 @@
 		}
 	});
 	let d = $state<EditorDraft>(untrack(() => withLinkSlots(structuredClone(data.draft))));
-	let images = $state<UploadedImage[]>([]);
-	let cover = $state<UploadedImage[]>([]);
+	// Editing starts from the images and cover already on the post, so saving keeps them.
+	let images = $state<UploadedImage[]>(
+		untrack(() => (data.draft.images ?? []).map(({ url, ...i }) => ({ ...i, preview: url })))
+	);
+	let cover = $state<UploadedImage[]>(
+		untrack(() =>
+			data.draft.cover
+				? [
+						{
+							key: data.draft.cover.key,
+							alt: data.draft.build.name || 'Build cover',
+							ai: false,
+							preview: data.draft.cover.url
+						}
+					]
+				: []
+		)
+	);
 	let hubs = $state(untrack(() => data.hubs));
 	let newHub = $state('');
 	let hubBusy = $state(false);
@@ -377,7 +393,7 @@
 			{/each}
 		</fieldset>
 		<TagInput label="Stack" bind:tags={d.build.stack} max={MAX_STACK} />
-		{#if data.uploadsEnabled && !data.editId}
+		{#if data.uploadsEnabled}
 			<div class="cover">
 				<p class="label">Cover image (optional)</p>
 				<ImageUploader bind:images={cover} max={1} />

@@ -8,6 +8,7 @@ import { DEFAULT_THEME, THEME_COOKIE, parseTheme } from '#lib/shared/theme.ts';
 import { ulid } from '#lib/shared/ulid.ts';
 import {
 	SESSION_COOKIE,
+	SESSION_TTL_MS,
 	loadSession,
 	sessionHash,
 	sessionTokenFrom
@@ -15,7 +16,7 @@ import {
 import { consentOutcome } from '#lib/server/account.ts';
 import { Db } from '#lib/server/db.ts';
 import { requestUsers } from '#lib/server/api/context.ts';
-import { loadAppealSession } from '#lib/server/auth/appeal-session.ts';
+import { APPEAL_COOKIE, loadAppealSession } from '#lib/server/auth/appeal-session.ts';
 import { appealRouteAllowed } from '#lib/server/moderation/policy.ts';
 import { loadShellUser } from '#lib/server/shell.ts';
 import { legacyRedirect } from '#lib/server/legacy-host.ts';
@@ -31,6 +32,8 @@ const DELETING_OPEN = /^\/(settings\/delete|auth|api|legal|signin|_app)(\/|$)/;
 const CSRF_EXEMPT = new Set(['/api/ingest', '/api/telegram/webhook']);
 const isJob = (path: string) => path.startsWith('/api/jobs/');
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
+// Pages that end an appeal-only session when opened (sign in again, or read the rules).
+const APPEAL_EXIT = /^\/(signin|auth\/[a-z]+\/start|legal(\/[a-z-]+)?|)$/;
 
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.requestId = ulid();
@@ -80,12 +83,19 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	const db = new Db(env.DB, env.APP_ENV === 'development');
-	const appeal = await loadAppealSession(env, db, request);
-	event.locals.appeal = appeal;
+	let appeal = await loadAppealSession(env, db, request);
 	const path = url.pathname.replace(/\/$/, '') || '/';
 	if (appeal && !appealRouteAllowed(path, request.method, appeal.caseId)) {
-		return applySecurityHeaders(toErrorResponse(errors.forbidden(), event.locals.requestId));
+		// Leaving the appeal for sign-in or the legal pages ends the appeal-only session instead of
+		// trapping the browser for 30 minutes.
+		if (SAFE.has(request.method) && APPEAL_EXIT.test(path)) {
+			cookies.delete(APPEAL_COOKIE, { path: '/', secure: true, httpOnly: true, sameSite: 'lax' });
+			appeal = null;
+		} else {
+			return applySecurityHeaders(toErrorResponse(errors.forbidden(), event.locals.requestId));
+		}
 	}
+	event.locals.appeal = appeal;
 	const sessionToken = sessionTokenFrom(request);
 	const me = appeal ? null : await loadSession(env, db, sessionToken);
 	// A session cookie with no session: was it a teen account the parent declined?
@@ -104,6 +114,17 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 	event.locals.me = me;
 	requestUsers.set(request, me);
+	// Sliding expiry: when the session row was renewed, renew the cookie too, so daily members
+	// aren't signed out 30 days after sign-in.
+	if (me?.sessionRenewed && sessionToken) {
+		cookies.set(SESSION_COOKIE, sessionToken, {
+			path: '/',
+			httpOnly: true,
+			secure: true,
+			sameSite: 'lax',
+			maxAge: SESSION_TTL_MS / 1000
+		});
+	}
 	if (me && !url.pathname.startsWith('/api/')) {
 		event.locals.user = await loadShellUser(env, db, me);
 		if (me.status === 'deleting' && !DELETING_OPEN.test(url.pathname)) {

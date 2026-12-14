@@ -198,6 +198,10 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
 	if (path === '/api.github.com/user/repos') {
 		const t = bearer(req);
 		if (!t) return json(res, 401, {});
+		// GitHub refuses `type` together with `visibility` or `affiliation` (422).
+		const q = new URL(req.url ?? '/', 'http://stub').searchParams;
+		if (q.has('type') && (q.has('visibility') || q.has('affiliation')))
+			return json(res, 422, { message: 'Validation Failed' });
 		const owner = t.identity.login ?? `gh${t.identity.id}`;
 		return json(
 			res,

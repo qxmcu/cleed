@@ -4,6 +4,7 @@
   8 seconds), reorder, header picks, master and per-section toggles, LinkedIn import.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { ArrowDown, ArrowUp, Check, Pencil, Trash2 } from '@lucide/svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -28,19 +29,43 @@
 	let { data }: PageProps = $props();
 
 	// ── Profile fields ──
-	let f = $state({ displayName: '', handle: '', oneLiner: '', bio: '', city: '' });
-	let links = $state<{ kind: string; url: string }[]>([]);
-	let openTo = $state<string[]>([]);
+	type Fields = {
+		displayName: string;
+		handle: string;
+		oneLiner: string;
+		bio: string;
+		city: string;
+	};
+	const fromServer = (): Fields => ({
+		displayName: data.profile.displayName,
+		handle: data.profile.handle,
+		oneLiner: data.profile.oneLiner,
+		bio: data.profile.bio,
+		city: data.profile.city
+	});
+	let f = $state<Fields>(untrack(fromServer));
+	let links = $state<{ kind: string; url: string }[]>(
+		untrack(() => data.profile.links.map((l) => ({ ...l })))
+	);
+	let openTo = $state<string[]>(untrack(() => [...data.profile.openTo]));
+	// What the server last said. When the page data reloads (after any save), a field only takes
+	// the new server value if it has no unsaved edits, so saving one field never wipes another.
+	let last = {
+		fields: untrack(fromServer),
+		links: untrack(() => JSON.stringify(data.profile.links)),
+		openTo: untrack(() => JSON.stringify(data.profile.openTo))
+	};
 	$effect.pre(() => {
-		f = {
-			displayName: data.profile.displayName,
-			handle: data.profile.handle,
-			oneLiner: data.profile.oneLiner,
-			bio: data.profile.bio,
-			city: data.profile.city
-		};
-		links = data.profile.links.map((l) => ({ ...l }));
-		openTo = [...data.profile.openTo];
+		const next = fromServer();
+		const nextLinks = JSON.stringify(data.profile.links);
+		const nextOpen = JSON.stringify(data.profile.openTo);
+		untrack(() => {
+			for (const key of Object.keys(next) as (keyof Fields)[])
+				if (f[key] === last.fields[key]) f[key] = next[key];
+			if (JSON.stringify(links) === last.links) links = JSON.parse(nextLinks);
+			if (JSON.stringify(openTo) === last.openTo) openTo = JSON.parse(nextOpen);
+		});
+		last = { fields: next, links: nextLinks, openTo: nextOpen };
 	});
 	let saved = $state<Record<string, boolean>>({});
 	let errors = $state<Record<string, string | undefined>>({});

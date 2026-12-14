@@ -32,3 +32,10 @@ export function policyOutdated(v: { termsVersion: string | null; privacyVersion:
 
 /** The 3-monthly rules reminder (Takedown deadlines table: "at least every 3 months"). */
 export const RULES_REMINDER_MS = 90 * 86_400_000;
+
+/** Minimum written justification when a moderator reviews an appeal of their own decision. */
+export const SELF_REVIEW_MIN = 30;
+
+/** Shown wherever a member appeals: Cleed has one admin, so self-review is disclosed plainly. */
+export const APPEAL_REVIEW_NOTE =
+	'A human will review this within 7 days. Cleed currently has one admin, so the person who made the decision may also review your appeal. If they do, they must write down why, and the public modlog says so.';

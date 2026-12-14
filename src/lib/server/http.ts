@@ -7,7 +7,13 @@ export function parseCookies(header: string | null | undefined): Record<string, 
 		if (i < 0) continue;
 		const name = part.slice(0, i).trim();
 		if (!name || name in out) continue;
-		out[name] = decodeURIComponent(part.slice(i + 1).trim());
+		const raw = part.slice(i + 1).trim();
+		// A stray "%" in any cookie on the domain must not take the whole site down.
+		try {
+			out[name] = decodeURIComponent(raw);
+		} catch {
+			out[name] = raw;
+		}
 	}
 	return out;
 }
@@ -36,6 +42,9 @@ export function safeNext(next: string | null | undefined): string {
 	try {
 		const u = new URL(next, 'https://x.invalid');
 		if (u.origin !== 'https://x.invalid') return '/';
+		// The URL parser normalises "/.//evil.com" and "/a/..//evil.com" to "//evil.com", which a
+		// browser then treats as another host. Check the normalised path, not only the input.
+		if (u.pathname.startsWith('//') || u.pathname.startsWith('/\\')) return '/';
 		return u.pathname + u.search + u.hash;
 	} catch {
 		return '/';

@@ -23,7 +23,7 @@ export function meRoutes() {
 	r.get('/me', (c) => {
 		const me = c.get('me');
 		if (!me) throw errors.unauthorized();
-		const { sessionId: _s, ...rest } = me;
+		const { sessionId: _s, sessionRenewed: _r, ...rest } = me;
 		return c.json({ me: rest });
 	});
 
@@ -52,7 +52,19 @@ export function meRoutes() {
 				'last_identity'
 			);
 		}
-		await db.run('DELETE FROM identities WHERE id = ? AND user_id = ?', target.id, me.id);
+		// The count guard sits in the DELETE itself, so two unlinks at once can't both pass and
+		// leave the account with no way to sign in.
+		const removed = await c.env.DB.prepare(
+			`DELETE FROM identities WHERE id = ? AND user_id = ?
+			   AND (SELECT count(*) FROM identities WHERE user_id = ?) >= 2`
+		)
+			.bind(target.id, me.id, me.id)
+			.run();
+		if (!removed.meta.changes)
+			throw errors.badRequest(
+				'Link another sign-in method before removing this one.',
+				'last_identity'
+			);
 		c.executionCtx.waitUntil(
 			Promise.all([
 				notify(c.env, {
@@ -88,6 +100,16 @@ export function meRoutes() {
 				current: s.id === me.sessionId
 			}))
 		});
+	});
+
+	// "Sign out everywhere else": every session except the one making this request.
+	r.delete('/me/sessions', async (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const res = await c
+			.get('db')
+			.run('DELETE FROM sessions WHERE user_id = ? AND id != ?', me.id, me.sessionId);
+		return c.json({ ok: true, signedOut: res.meta.changes ?? 0 });
 	});
 
 	r.delete('/me/sessions/:id', async (c) => {

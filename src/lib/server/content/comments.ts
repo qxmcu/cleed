@@ -72,6 +72,11 @@ type Row = {
 const COLS = `c.id, c.parent_id, c.author_id, c.body, c.body_html, c.body_html_masked, c.depth, c.status, c.score,
 	c.edited_at, c.created_at, c.moderation_version, c.media, u.handle, u.display_name, u.status AS author_status`;
 
+/** Replies shown under each comment on the post page; "Continue thread" opens the rest. */
+const REPLIES_PER_PARENT = 10;
+/** Replies under each comment in a "Continue thread" view. */
+const ROOT_REPLIES = 50;
+
 /** A comment's photo or GIF, stored as JSON on the comment. */
 type CommentMedia = {
 	key: string;
@@ -127,21 +132,22 @@ async function parseCommentMedia(env: Env, me: Actor, raw: unknown): Promise<Com
 	const key = typeof r.key === 'string' && /^[a-f0-9]{64}$/.test(r.key) ? r.key : '';
 	const m = key
 		? await env.DB.prepare(
-				`SELECT m.r2_key, m.mime, m.width, m.height, m.uploader_id,
+				`SELECT m.r2_key, m.mime, m.width, m.height,
+				        EXISTS (SELECT 1 FROM media_uploads u WHERE u.sha256 = m.sha256 AND u.user_id = ?) AS mine,
 				        (SELECT g.title FROM gif_library g WHERE g.sha256 = m.sha256 AND g.removed = 0) AS gif_title
 				   FROM media m WHERE m.sha256 = ? AND m.scope = 'public'`
 			)
-				.bind(key)
+				.bind(me.id, key)
 				.first<{
 					r2_key: string;
 					mime: string;
 					width: number;
 					height: number;
-					uploader_id: string | null;
+					mine: number;
 					gif_title: string | null;
 				}>()
 		: null;
-	if (!m || (!m.gif_title && m.uploader_id !== me.id))
+	if (!m || (!m.gif_title && !m.mine))
 		throw new ApiError(400, 'comment_media', 'Upload the photo again.');
 	const alt = m.gif_title ?? (typeof r.alt === 'string' ? r.alt.trim().slice(0, 250) : '');
 	if (!alt) throw new ApiError(400, 'alt_required', 'Add alt text to the photo.');
@@ -331,16 +337,20 @@ export async function editComment(
 
 /** Deleted comments keep their place in the thread as "[deleted]". */
 export async function deleteComment(env: Env, me: SessionUser, id: string) {
-	const c = await env.DB.prepare('SELECT author_id, status FROM comments WHERE id = ?')
+	const c = await env.DB.prepare('SELECT author_id, status, post_id FROM comments WHERE id = ?')
 		.bind(id)
-		.first<{ author_id: string | null; status: string }>();
+		.first<{ author_id: string | null; status: string; post_id: string }>();
 	if (!c || c.status === 'deleted') throw errors.notFound();
 	if (c.author_id !== me.id) throw errors.forbidden('Only the author can delete this comment.');
-	await env.DB.prepare(
-		"UPDATE comments SET status = 'deleted', body = '', body_masked = '', body_html = '', body_html_masked = '', media = NULL WHERE id = ?"
-	)
-		.bind(id)
-		.run();
+	await env.DB.batch([
+		env.DB.prepare(
+			"UPDATE comments SET status = 'deleted', body = '', body_masked = '', body_html = '', body_html_masked = '', media = NULL WHERE id = ? AND status != 'deleted'"
+		).bind(id),
+		// The post's "N comments" stops counting it (only when this call did the delete).
+		env.DB.prepare(
+			'UPDATE posts SET comment_count = max(0, comment_count - 1) WHERE id = ? AND changes() > 0'
+		).bind(c.post_id)
+	]);
 	return { ok: true };
 }
 
@@ -429,22 +439,27 @@ export async function loadComments(
 	const more = !opts.root && top.length > PAGE_SIZE;
 	top = top.slice(0, PAGE_SIZE);
 
-	const level1 = top.length
-		? await db.all<Row>(
-				`SELECT ${COLS} FROM comments c LEFT JOIN users u ON u.id = c.author_id
-				  WHERE c.parent_id IN (SELECT value FROM json_each(?)) AND (c.status != 'held' OR c.author_id = ?) ORDER BY c.created_at LIMIT 100`,
-				JSON.stringify(top.map((t) => t.id)),
-				me?.id ?? null
-			)
-		: [];
-	const level2 = level1.length
-		? await db.all<Row>(
-				`SELECT ${COLS} FROM comments c LEFT JOIN users u ON u.id = c.author_id
-				  WHERE c.parent_id IN (SELECT value FROM json_each(?)) AND (c.status != 'held' OR c.author_id = ?) ORDER BY c.created_at LIMIT 100`,
-				JSON.stringify(level1.map((t) => t.id)),
-				me?.id ?? null
-			)
-		: [];
+	// Replies are capped per parent (not across the page), so a busy thread can't push other
+	// threads' replies out; a parent with more gets "Continue thread".
+	const perParent = opts.root ? ROOT_REPLIES : REPLIES_PER_PARENT;
+	const truncated = new Set<string>();
+	const repliesTo = async (parents: Row[]) => {
+		if (!parents.length) return [];
+		const rows = await db.all<Row & { rn: number }>(
+			`SELECT * FROM (
+			   SELECT ${COLS}, row_number() OVER (PARTITION BY c.parent_id ORDER BY c.created_at, c.id) AS rn
+			     FROM comments c LEFT JOIN users u ON u.id = c.author_id
+			    WHERE c.parent_id IN (SELECT value FROM json_each(?)) AND (c.status != 'held' OR c.author_id = ?)
+			 ) WHERE rn <= ? ORDER BY created_at, id`,
+			JSON.stringify(parents.map((t) => t.id)),
+			me?.id ?? null,
+			perParent + 1
+		);
+		for (const r of rows) if (r.rn > perParent && r.parent_id) truncated.add(r.parent_id);
+		return rows.filter((r) => r.rn <= perParent);
+	};
+	const level1 = await repliesTo(top);
+	const level2 = await repliesTo(level1);
 	const deeper = level2.length
 		? await db.all<{ parent_id: string }>(
 				`SELECT DISTINCT parent_id FROM comments WHERE parent_id IN (${level2.map(() => '?').join(',')}) AND status != 'held'`,
@@ -536,6 +551,10 @@ export async function loadComments(
 	for (const r of level2) {
 		const v = views.get(r.id);
 		if (v && deeperSet.has(r.id)) v.hasMore = true;
+	}
+	for (const id of truncated) {
+		const v = views.get(id);
+		if (v) v.hasMore = true;
 	}
 	const items = top.filter(keep).map((t) => views.get(t.id)!);
 	const last = top[top.length - 1];

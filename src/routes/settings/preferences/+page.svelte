@@ -37,16 +37,18 @@
 	async function toggleInterest(id: string) {
 		const before = interests;
 		const next = interests.includes(id) ? interests.filter((t) => t !== id) : [...interests, id];
-		if (next.length < 3) {
-			interestError = 'Keep at least 3 interests.';
-			return;
-		}
 		if (next.length > INTERESTS_MAX) {
 			interestError = `Pick up to ${INTERESTS_MAX} interests.`;
 			return;
 		}
-		interestError = null;
 		interests = next;
+		// Under 3, the pick changes here only; it saves once there are 3 (a member who skipped
+		// onboarding step 2 starts from none).
+		if (next.length < 3) {
+			interestError = `Pick ${3 - next.length} more to save your interests.`;
+			return;
+		}
+		interestError = null;
 		const res = await api('/me/interests', { method: 'PUT', body: { interests: next } });
 		if (!res.ok) {
 			interests = before;
@@ -107,7 +109,7 @@
 				{/each}
 			</div>
 		{/each}
-		{#if interestError}<p class="error" role="alert">{interestError}</p>{/if}
+		{#if interestError}<p class="muted" role="status">{interestError}</p>{/if}
 	</div>
 	<div class="card toggles">
 		<h3>GIFs</h3>
@@ -225,10 +227,5 @@
 	.chip[aria-pressed='true'] {
 		background: var(--selected);
 		font-weight: 600;
-	}
-
-	.error {
-		margin: 0;
-		color: var(--clay-text);
 	}
 </style>

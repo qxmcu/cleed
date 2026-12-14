@@ -175,6 +175,7 @@ type UserRow = {
 	follower_count: number;
 	following_count: number;
 	created_at: number;
+	cooloff_until?: number | null;
 };
 
 const json = <T>(s: string | null, d: T): T => {
@@ -186,11 +187,16 @@ const json = <T>(s: string | null, d: T): T => {
 };
 
 /** null: no such member. { redirect }: an old handle still pointing at its owner. */
+/** A mute or suspension that is still running (an expired one is treated as active). */
+function coolingOff(u: { status: string; cooloff_until?: number | null }, now = Date.now()) {
+	return u.status === 'cooloff' && (u.cooloff_until ?? 0) > now;
+}
+
 export async function findProfile(db: Db, handle: string, now = Date.now()) {
 	const u = await db.first<UserRow>(
 		`SELECT id, handle, display_name, one_liner, bio, city, links, open_to, age_band, status, role, is_builder,
 		        craft_rank, accent, motif, prefs, karma, build_count, feedback_given, feedback_helpful,
-		        follower_count, following_count, created_at
+		        follower_count, following_count, created_at, cooloff_until
 		   FROM users WHERE handle = ?`,
 		handle
 	);
@@ -310,6 +316,8 @@ export async function loadProfile(
 		{}
 	);
 	const careerVisible = own || career.show !== false;
+	// Sections the member hid in Settings › Career stay out of the header too.
+	const hidden = new Set(own ? [] : (career.hiddenSections ?? []));
 
 	const months = new Map<string, number>();
 	const tags = new Map<string, number>();
@@ -330,7 +338,7 @@ export async function loadProfile(
 	const m = (s: string | null) => (s && mask ? maskText(s) : s);
 	const headerPicks = careerVisible
 		? header
-				.filter((h) => canSee(h.visibility))
+				.filter((h) => canSee(h.visibility) && !hidden.has(h.kind))
 				.map((h) => {
 					const d = json<{ degree?: string; field?: string }>(h.details, {});
 					return h.kind === 'experience'
@@ -359,9 +367,13 @@ export async function loadProfile(
 			followers: u.follower_count,
 			following: u.following_count,
 			teen: u.age_band === '14-17',
-			suspended: u.status === 'banned',
+			suspended: u.status === 'banned' || coolingOff(u),
+			suspendedUntil: coolingOff(u) ? (u.cooloff_until ?? null) : null,
 			headerPicks,
-			skills: careerVisible ? skills.filter((s) => canSee(s.visibility)).map((s) => s.title) : []
+			skills:
+				careerVisible && !hidden.has('skill')
+					? skills.filter((s) => canSee(s.visibility)).map((s) => s.title)
+					: []
 		},
 		own,
 		blocked: !!blocked,
@@ -435,7 +447,7 @@ export async function profilePosts(
 	cursor: string | null
 ) {
 	const cur = dec(cursor);
-	const rows = await db.all<{
+	type Row = {
 		id: string;
 		slug: string;
 		type: string;
@@ -445,23 +457,42 @@ export async function profilePosts(
 		comment_count: number;
 		score: number;
 		created_at: number;
-	}>(
-		`SELECT id, slug, type, title, body, body_masked, comment_count, score, created_at
-		   FROM posts INDEXED BY posts_author_created
-		  WHERE author_id = ? AND type != 'build' AND status = 'live' AND is_mature = 0 AND listed = 1
+	};
+	const filters = `type != 'build' AND status = 'live' AND is_mature = 0 AND listed = 1
 		    AND (community_id IS NULL OR NOT EXISTS (SELECT 1 FROM communities c
-		         WHERE c.id = posts.community_id AND c.visibility = 'private'))
-		    ${cur ? 'AND (created_at < ? OR (created_at = ? AND id < ?))' : ''}
-		  ORDER BY created_at DESC, id DESC LIMIT ?`,
-		userId,
-		...(cur ? [cur.k, cur.k, cur.id] : []),
-		PAGE + 1
+		         WHERE c.id = posts.community_id AND c.visibility = 'private'))`;
+	// The pinned post leads the first page and is left out of the list below it.
+	const pin = await db.first<{ pinned_post_id: string | null }>(
+		'SELECT pinned_post_id FROM users WHERE id = ?',
+		userId
 	);
+	const pinnedId = pin?.pinned_post_id ?? '';
+	const [rows, pinned] = await Promise.all([
+		db.all<Row>(
+			`SELECT id, slug, type, title, body, body_masked, comment_count, score, created_at
+			   FROM posts INDEXED BY posts_author_created
+			  WHERE author_id = ? AND ${filters} AND id != ?
+			    ${cur ? 'AND (created_at < ? OR (created_at = ? AND id < ?))' : ''}
+			  ORDER BY created_at DESC, id DESC LIMIT ?`,
+			userId,
+			pinnedId,
+			...(cur ? [cur.k, cur.k, cur.id] : []),
+			PAGE + 1
+		),
+		!cur && pinnedId
+			? db.first<Row>(
+					`SELECT id, slug, type, title, body, body_masked, comment_count, score, created_at
+					   FROM posts WHERE id = ? AND author_id = ? AND ${filters}`,
+					pinnedId,
+					userId
+				)
+			: null
+	]);
 	const mask = masksSwears(viewer);
 	const page = rows.slice(0, PAGE);
 	const last = page.at(-1);
 	return {
-		items: page.map((p) => {
+		items: [...(pinned ? [{ ...pinned, pinned: true }] : []), ...page].map((p) => {
 			const body = (mask ? p.body_masked : p.body).replace(/[#>*_`[\]()!-]/g, '').trim();
 			const title = p.title ? (mask ? maskText(p.title) : p.title) : null;
 			return {
@@ -471,7 +502,8 @@ export async function profilePosts(
 				excerpt: body.length > 200 ? `${body.slice(0, 197)}…` : body,
 				commentCount: p.comment_count,
 				score: Math.round(p.score),
-				createdAt: p.created_at
+				createdAt: p.created_at,
+				pinned: 'pinned' in p
 			};
 		}),
 		nextCursor: rows.length > PAGE && last ? enc({ k: last.created_at, id: last.id }) : null

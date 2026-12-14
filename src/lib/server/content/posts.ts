@@ -5,7 +5,9 @@ import { errors, ApiError } from '../errors.ts';
 import { sha256Hex } from '../keys.ts';
 import { ulid } from '../../shared/ulid.ts';
 import { FLAIRS, type Flair } from '../../shared/catalog.ts';
-import { buildPosting, canPostLinks, type Actor } from '../permissions.ts';
+import { asActor, buildPosting, canPostLinks, type Actor } from '../permissions.ts';
+import { userById } from '../auth/session.ts';
+import { Db } from '../db.ts';
 import { firstPostHumanCheck, readTurnstileToken } from '../turnstile.ts';
 import { clientIp } from '../http.ts';
 import { consentStatement, latestConsent } from '../consent.ts';
@@ -235,12 +237,14 @@ export function containsLink(input: Pick<PostInput, 'body' | 'link' | 'build' | 
 async function isSelfPromo(env: Env, authorId: string, input: PostInput): Promise<boolean> {
 	if (input.type === 'build' || input.flair === 'show_and_tell') return true;
 	if (input.type !== 'discussion') return false;
-	const ids = [...input.body.matchAll(/\/(?:b|p)\/([0-9A-HJKMNP-TV-Z]{26})/g)].map((m) => m[1]!);
+	const ids = [
+		...new Set([...input.body.matchAll(/\/(?:b|p)\/([0-9A-HJKMNP-TV-Z]{26})/g)].map((m) => m[1]!))
+	].slice(0, 10);
 	if (!ids.length) return false;
 	const own = await env.DB.prepare(
 		`SELECT 1 FROM posts WHERE id IN (${ids.map(() => '?').join(',')}) AND author_id = ? AND type = 'build' LIMIT 1`
 	)
-		.bind(...ids.slice(0, 10), authorId)
+		.bind(...ids, authorId)
 		.first();
 	return !!own;
 }
@@ -365,7 +369,7 @@ async function checkReferences(env: Env, me: Actor, input: PostInput) {
 	];
 	if (keys.length) {
 		const found = await env.DB.prepare(
-			`SELECT sha256 FROM media WHERE sha256 IN (${keys.map(() => '?').join(',')}) AND uploader_id = ? AND scope = 'public'`
+			`SELECT sha256 FROM media WHERE sha256 IN (${keys.map(() => '?').join(',')}) AND EXISTS (SELECT 1 FROM media_uploads u WHERE u.sha256 = media.sha256 AND u.user_id = ?) AND scope = 'public'`
 		)
 			.bind(...keys, me.id)
 			.all<{ sha256: string }>();
@@ -424,7 +428,9 @@ export async function createPost(
 		const mode = buildPosting(me);
 		if (mode === 'no') throw errors.forbidden('Builds are for Builders.');
 		if (mode === 'queue') {
-			const open = await env.DB.prepare('SELECT 1 FROM builder_requests WHERE user_id = ? LIMIT 1')
+			const open = await env.DB.prepare(
+				"SELECT 1 FROM builder_requests WHERE user_id = ? AND status = 'open' LIMIT 1"
+			)
 				.bind(me.id)
 				.first();
 			if (open)
@@ -594,7 +600,17 @@ export async function createPost(
 	return { id, slug, status, heldReason, url };
 }
 
-/** Background work after a post goes live: AI labels, link preview, mentions, followers' bells. */
+/** Runs fn over items, at most `limit` at a time. */
+async function eachLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<unknown>) {
+	for (let i = 0; i < items.length; i += limit)
+		await Promise.allSettled(items.slice(i, i + limit).map(fn));
+}
+
+/**
+ * Background work after a post goes live: AI review first, then (only if the post is still
+ * live) link preview, mentions and followers' bells, so nothing rings for a post the review
+ * holds or removes. `review: false` skips the AI pass when a moderator just approved the post.
+ */
 export async function afterPublish(
 	env: Env,
 	me: Actor,
@@ -605,29 +621,28 @@ export async function afterPublish(
 			quoteOf?: string | null;
 			hubId?: string | null;
 		};
-	}
+	},
+	opts: { review?: boolean } = {}
 ) {
-	const review = reviewContent(env, `post:${p.id}`);
-	const tasks: Promise<unknown>[] = [review];
-	if (p.input.link) {
-		tasks.push(
-			review
-				.then(async () => {
-					const current = await env.DB.prepare(
-						"SELECT 1 FROM posts WHERE id = ? AND status = 'live' AND link_url = ? AND NOT EXISTS (SELECT 1 FROM moderation_backlog WHERE target = ?)"
-					)
-						.bind(p.id, p.input.link, 'post:' + p.id)
-						.first();
-					return current && p.input.link ? unfurl(env, p.input.link) : null;
-				})
-				.then((meta) =>
-					meta
-						? env.DB.prepare('UPDATE posts SET link_meta = ? WHERE id = ?')
-								.bind(JSON.stringify(meta), p.id)
-								.run()
-						: null
-				)
-		);
+	if (opts.review !== false) {
+		try {
+			await reviewContent(env, `post:${p.id}`);
+		} catch (problem) {
+			console.error(
+				JSON.stringify({ event: 'after_publish_review', post: p.id, error: String(problem) })
+			);
+		}
+	}
+	const current = await env.DB.prepare(
+		`SELECT link_url, EXISTS (SELECT 1 FROM moderation_backlog WHERE target = ?) AS backlog
+		   FROM posts WHERE id = ? AND status = 'live'`
+	)
+		.bind('post:' + p.id, p.id)
+		.first<{ link_url: string | null; backlog: number }>();
+	if (!current) return;
+	const tasks: Promise<unknown>[] = [];
+	if (p.input.link && current.link_url === p.input.link && !current.backlog) {
+		tasks.push(refreshLinkMeta(env, p.id, p.input.link));
 	}
 	tasks.push(notifyMentions(env, me, p.input.body, `post:${p.id}`, p.url));
 	if (p.input.type === 'devlog' && p.input.hubId) {
@@ -639,16 +654,16 @@ export async function afterPublish(
 				)
 					.bind(hubId)
 					.all<{ follower_id: string }>();
-				for (const f of followers.results) {
-					await notify(env, {
+				await eachLimited(followers.results, 10, (f) =>
+					notify(env, {
 						userId: f.follower_id,
 						type: 'hub_devlog',
 						actorId: me.id,
 						target: `post:${p.id}`,
 						text: `${me.displayName} posted a devlog in a hub you follow`,
 						url: p.url
-					});
-				}
+					})
+				);
 			})()
 		);
 	}
@@ -676,24 +691,119 @@ export async function afterPublish(
 		tasks.push(
 			(async () => {
 				const followers = await env.DB.prepare(
-					"SELECT follower_id FROM follows WHERE followee_type = 'user' AND followee_id = ? LIMIT 500"
+					"SELECT follower_id FROM follows INDEXED BY follows_followee WHERE followee_type = 'user' AND followee_id = ? LIMIT 500"
 				)
 					.bind(me.id)
 					.all<{ follower_id: string }>();
-				for (const f of followers.results) {
-					await notify(env, {
+				await eachLimited(followers.results, 10, (f) =>
+					notify(env, {
 						userId: f.follower_id,
 						type: 'new_build',
 						actorId: me.id,
 						target: `post:${p.id}`,
 						text: `${me.displayName} posted a new build`,
 						url: p.url
-					});
-				}
+					})
+				);
 			})()
 		);
 	}
 	await Promise.allSettled(tasks);
+}
+
+/** Fetches the link preview for a post's current link and stores it. */
+export async function refreshLinkMeta(env: Env, postId: string, link: string) {
+	const meta = await unfurl(env, link);
+	await env.DB.prepare('UPDATE posts SET link_meta = ? WHERE id = ? AND link_url = ?')
+		.bind(meta ? JSON.stringify(meta) : null, postId, link)
+		.run();
+}
+
+/**
+ * The "on going live" routine for a post a moderator approved after it was held: the same
+ * counters and side effects createPost runs inline for a post that is live at once.
+ */
+export async function publishApproved(
+	env: Env,
+	postId: string,
+	waitUntil: Waiter,
+	now = Date.now()
+) {
+	const p = await env.DB.prepare(
+		`SELECT p.id, p.author_id, p.type, p.slug, p.title, p.body, p.link_url, p.community_id, p.quote_of,
+		        p.hub_id, p.listed, b.name AS build_name
+		   FROM posts p LEFT JOIN builds b ON b.post_id = p.id WHERE p.id = ? AND p.status = 'live'`
+	)
+		.bind(postId)
+		.first<{
+			id: string;
+			author_id: string;
+			type: PostType;
+			slug: string;
+			title: string | null;
+			body: string;
+			link_url: string | null;
+			community_id: string | null;
+			quote_of: string | null;
+			hub_id: string | null;
+			listed: number;
+			build_name: string | null;
+		}>();
+	if (!p) return;
+	const user = await userById(new Db(env.DB), p.author_id);
+	if (!user) return;
+	const me = await asActor(env, user);
+	const statements: D1PreparedStatement[] = [];
+	if (p.type === 'build' && p.listed) statements.push(buildCountStatement(env, me.id, 1));
+	if (p.community_id)
+		statements.push(
+			env.DB.prepare('UPDATE communities SET last_post_at = ? WHERE id = ?').bind(
+				now,
+				p.community_id
+			)
+		);
+	if (p.quote_of)
+		statements.push(
+			env.DB.prepare('UPDATE posts SET repost_count = repost_count + 1 WHERE id = ?').bind(
+				p.quote_of
+			)
+		);
+	const mentioned = buildMentionId(p.link_url, env.PUBLIC_ORIGIN);
+	if (mentioned)
+		statements.push(
+			env.DB.prepare(
+				`INSERT OR IGNORE INTO build_mentions (build_id, post_id, created_at)
+				 SELECT post_id, ?, ? FROM builds WHERE post_id = ?`
+			).bind(p.id, now, mentioned)
+		);
+	if (statements.length) await env.DB.batch(statements);
+	if (p.type === 'build') {
+		await recomputeBuildScore(env, p.id);
+		await autoQueue(env, me.id, p.id, now);
+		await enterShipFriday(env, me, p.id, now);
+		waitUntil(refreshProgress(env, me.id, now));
+	}
+	const url = postUrl(p);
+	waitUntil(
+		afterPublish(
+			env,
+			me,
+			{
+				id: p.id,
+				url,
+				input: {
+					title: p.title,
+					body: p.body,
+					link: p.link_url,
+					type: p.type,
+					build: null,
+					quoteOf: p.quote_of,
+					hubId: p.hub_id
+				}
+			},
+			{ review: false }
+		)
+	);
 }
 
 export async function notifyMentions(
@@ -732,11 +842,14 @@ type OwnPost = {
 	status: string;
 	slug: string;
 	flair: Flair;
+	body_hash: string | null;
+	link_url: string | null;
+	community_id: string | null;
 };
 
 export async function loadOwnPost(env: Env, me: { id: string }, id: string): Promise<OwnPost> {
 	const p = await env.DB.prepare(
-		'SELECT id, author_id, type, title, body, created_at, status, slug, flair FROM posts WHERE id = ?'
+		'SELECT id, author_id, type, title, body, created_at, status, slug, flair, body_hash, link_url, community_id FROM posts WHERE id = ?'
 	)
 		.bind(id)
 		.first<OwnPost>();
@@ -760,8 +873,24 @@ export async function editPost(
 	if (containsLink(input) && !canPostLinks(me, now)) {
 		throw fail('link_blocked', 'New accounts can add links after their first 24 hours.', 403);
 	}
+	// A post stays in the community it was posted to; its rules apply to the edit.
+	input.communityId = p.community_id;
 	await checkReferences(env, me, input);
+	// Turning a post into Show & Tell (or linking one's own build) counts against the 48-hour
+	// cooldown, the same as posting it new.
+	const wasPromo =
+		p.type === 'build' || p.flair === 'show_and_tell' || !!p.body_hash?.startsWith('promo:');
+	if (!wasPromo && (await isSelfPromo(env, me.id, input))) {
+		const at = await selfPromoAvailableAt(env, me.id, now);
+		if (at)
+			throw new ApiError(429, 'self_promo_cooldown', 'One Show & Tell every 48 hours.', {
+				'x-available-at': String(at)
+			});
+	}
+	const linkChanged = (input.link ?? null) !== (p.link_url ?? null);
 	const edited = now - p.created_at > EDIT_GRACE_MS ? now : null;
+	// With uploads switched off the editor can't show images, so an edit leaves them as they are.
+	const uploads = env.UPLOADS_ENABLED === 'true' && !!env.MEDIA;
 	const words = await moderationWordLists(env);
 	const statements: D1PreparedStatement[] = [];
 	if (p.type === 'build') {
@@ -774,7 +903,9 @@ export async function editPost(
 	statements.push(
 		env.DB.prepare(
 			`UPDATE posts SET title = ?, body = ?, body_masked = ?, body_html = ?, body_html_masked = ?, flair = ?,
-			        link_url = ?, is_mature = ?, ai_assisted = ?, feedback_mode = ?, images = ?, body_hash = ?,
+			        link_url = ?, link_meta = CASE WHEN ? THEN NULL ELSE link_meta END,
+			        is_mature = ?, ai_assisted = ?, feedback_mode = ?,
+			        images = CASE WHEN ? THEN ? ELSE images END, body_hash = ?,
 			        edited_at = COALESCE(?, edited_at), moderation_version = moderation_version + 1
 			  WHERE id = ? AND author_id = ?`
 		).bind(
@@ -785,9 +916,11 @@ export async function editPost(
 			renderMarkdown(input.body, { mask: true, extraWords: words.masked }),
 			input.flair,
 			input.link,
+			linkChanged ? 1 : 0,
 			input.isMature ? 1 : 0,
 			input.aiAssisted ? 1 : 0,
 			input.feedbackMode,
+			uploads ? 1 : 0,
 			JSON.stringify(input.images),
 			await contentHash(input, input.type === 'build' || input.flair === 'show_and_tell'),
 			edited,
@@ -798,10 +931,11 @@ export async function editPost(
 	if (input.build) {
 		statements.push(
 			env.DB.prepare(
-				'UPDATE builds SET name = ?, one_liner = ?, cover_key = ?, build_status = ?, links = ?, stack = ? WHERE post_id = ?'
+				'UPDATE builds SET name = ?, one_liner = ?, cover_key = CASE WHEN ? THEN ? ELSE cover_key END, build_status = ?, links = ?, stack = ? WHERE post_id = ?'
 			).bind(
 				input.build.name,
 				input.build.oneLiner,
+				uploads ? 1 : 0,
 				input.build.coverKey ?? null,
 				input.build.status,
 				JSON.stringify(input.build.links),
@@ -811,7 +945,19 @@ export async function editPost(
 		);
 	}
 	await env.DB.batch(statements);
-	waitUntil(reviewContent(env, `post:${p.id}`));
+	const link = input.link;
+	waitUntil(
+		reviewContent(env, `post:${p.id}`).then(async () => {
+			// A changed link gets a fresh preview once the edit passes review.
+			if (!linkChanged || !link) return;
+			const live = await env.DB.prepare(
+				"SELECT 1 FROM posts WHERE id = ? AND status = 'live' AND link_url = ? AND NOT EXISTS (SELECT 1 FROM moderation_backlog WHERE target = ?)"
+			)
+				.bind(p.id, link, 'post:' + p.id)
+				.first();
+			if (live) await refreshLinkMeta(env, p.id, link);
+		})
+	);
 	return { id: p.id, url: postUrl(p), editedAt: edited };
 }
 
@@ -846,6 +992,11 @@ export async function deletePost(env: Env, me: Actor, id: string) {
 			)
 		);
 	if (p.type === 'build') {
+		statements.push(
+			env.DB.prepare(
+				"UPDATE builder_requests SET status = 'declined', note = 'Build deleted' WHERE post_id = ? AND status = 'open'"
+			).bind(p.id)
+		);
 		// Featured slots and the feedback queue free up; career entries drop the chip.
 		statements.push(
 			env.DB.prepare(

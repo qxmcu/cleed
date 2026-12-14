@@ -63,6 +63,9 @@
 	const post = $derived(data.post);
 	const isDiscussion = $derived(post.type === 'discussion');
 	const gone = $derived(post.status === 'deleted' || post.status === 'removed');
+	const pageTitle = $derived(
+		post.build?.name ?? post.title ?? (gone ? 'Post' : `Post by ${post.author?.name ?? 'a member'}`)
+	);
 	const upOnly = $derived(
 		post.type === 'build' || post.flair === 'show_and_tell' || post.flair === 'devlog'
 	);
@@ -359,10 +362,17 @@
 </script>
 
 <svelte:head>
-	<title
-		>{post.title ?? (gone ? 'Post' : `${post.author?.name ?? 'Post'} on cleed.`)} · cleed.</title
-	>
+	<title>{pageTitle} · cleed.</title>
 	{#if post.isMature || post.status !== 'live'}<meta name="robots" content="noindex" />{/if}
+	{#if !gone}
+		<meta property="og:title" content={pageTitle} />
+		<meta name="twitter:title" content={pageTitle} />
+		<meta property="og:type" content="article" />
+		{#if post.summary}
+			<meta name="description" content={post.summary} />
+			<meta property="og:description" content={post.summary} />
+		{/if}
+	{/if}
 </svelte:head>
 
 <article class="post" aria-labelledby="post-title">

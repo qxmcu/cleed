@@ -90,6 +90,18 @@ export function parseFeedback(
 	return input;
 }
 
+/**
+ * Takes a build out of "Needs feedback" once it has QUEUE_FULL_REVIEWS full reviews given (or
+ * upgraded to full) since it was queued; earlier reviews don't count toward a new queue spend.
+ */
+const dequeueStatement = (env: Env, buildId: string) =>
+	env.DB.prepare(
+		`UPDATE builds SET queued_at = NULL WHERE post_id = ?1 AND queued_at IS NOT NULL AND (
+		   SELECT count(*) FROM feedback INDEXED BY feedback_build_created
+		    WHERE build_id = ?1 AND is_full = 1 AND max(created_at, coalesce(edited_at, 0)) >= builds.queued_at
+		 ) >= ?2`
+	).bind(buildId, QUEUE_FULL_REVIEWS);
+
 const isFull = (f: { works: string | null; change: string | null }) => !!(f.works && f.change);
 const sum4 = (f: Pick<FeedbackInput, 'idea' | 'design' | 'execution' | 'usefulness'>) =>
 	f.idea + f.design + f.execution + f.usefulness;
@@ -178,10 +190,7 @@ export async function createFeedback(
 		...siteRatingStatements(env, sum4(input), 1),
 		env.DB.prepare('UPDATE users SET feedback_given = feedback_given + 1 WHERE id = ?').bind(me.id)
 	];
-	if (isFull(input) && b.queued_at && (version?.full ?? 0) + 1 >= QUEUE_FULL_REVIEWS)
-		statements.push(
-			env.DB.prepare('UPDATE builds SET queued_at = NULL WHERE post_id = ?').bind(buildId)
-		);
+	if (isFull(input)) statements.push(dequeueStatement(env, buildId));
 	if (input.screenshotKey)
 		statements.push(
 			env.DB.prepare('UPDATE media SET ref_count = ref_count + 1 WHERE sha256 = ?').bind(
@@ -277,7 +286,9 @@ export async function editFeedback(
 		),
 		aggregateStatement(env, f.build_id, old, -1),
 		aggregateStatement(env, f.build_id, input, 1),
-		...siteRatingStatements(env, sum4(input) - sum4(old), 0)
+		...siteRatingStatements(env, sum4(input) - sum4(old), 0),
+		// Upgrading to a full review counts toward the queue, like a new full review.
+		...(isFull(input) ? [dequeueStatement(env, f.build_id)] : [])
 	]);
 	await recomputeBuildScore(env, b.id);
 	return { id, isFull: isFull(input) };

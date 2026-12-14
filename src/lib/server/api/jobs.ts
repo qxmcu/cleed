@@ -7,6 +7,7 @@ import { compactDms, pruneDmMedia } from '../dm/storage.ts';
 import { clearBacklog } from '../moderation/review.ts';
 import { dailyCount } from '../moderation/metrics.ts';
 import { expireTrackA } from '../moderation/cases.ts';
+import { endExpiredCooloffs } from '../auth/session.ts';
 import { Hono } from 'hono';
 import type { ApiEnv } from './app.ts';
 import { errors } from '../errors.ts';
@@ -128,21 +129,39 @@ export function jobRoutes() {
 		]);
 		// Teen sign-ups whose parent link ran out, accounts past their 14-day grace, and the
 		// 3-monthly rules reminder by email for members who haven't visited (Takedown deadlines).
-		const [teens, wiped, reminded, dms] = [
-			await expireRequests(c.env, now),
-			await wipeDueAccounts(c.env, now),
-			await remindInactive(c.env, now),
-			await pruneDms(c.env, now)
-		];
-		const dmMedia = await pruneDmMedia(c.env, now);
-		return c.json({
+		// Each step runs on its own: one failure (for example a bad email address in the reminders)
+		// must not stop retention, media expiry or account wiping for everyone else.
+		const failed: string[] = [];
+		const step = async <T extends object>(name: string, run: () => Promise<T>) => {
+			try {
+				return await run();
+			} catch (err) {
+				failed.push(name);
+				console.error(
+					JSON.stringify({ level: 'error', job: 'daily-reset', step: name, message: String(err) })
+				);
+				return {} as Partial<T>;
+			}
+		};
+		const cooloffsEnded = await step('cooloffs', async () => ({
+			cooloffsEnded: await endExpiredCooloffs(c.env.DB, now)
+		}));
+		const dms = await step('dms', () => pruneDms(c.env, now));
+		const dmMedia = await step('dm-media', () => pruneDmMedia(c.env, now));
+		const teens = await step('teens', () => expireRequests(c.env, now));
+		const wiped = await step('wipe', () => wipeDueAccounts(c.env, now));
+		const reminded = await step('reminders', () => remindInactive(c.env, now));
+		const body = {
 			deleted: res.map((x) => x.meta.changes ?? 0),
+			...cooloffsEnded,
 			...teens,
 			...wiped,
 			...reminded,
 			...dms,
-			...dmMedia
-		});
+			...dmMedia,
+			failed
+		};
+		return c.json(body, failed.length ? 500 : 200);
 	});
 
 	// Every 15 minutes: pack one block of 90-day-old chat messages (docs/last-minute-add-ons.md).
@@ -155,8 +174,12 @@ export function jobRoutes() {
 
 	// Copies banned accounts and fingerprints from D1 to the one KV key the ban list lives in.
 	r.post('/jobs/moderation-recheck', async (c) => {
-		const [backlog, bans] = await Promise.all([clearBacklog(c.env), expireTrackA(c.env)]);
-		return c.json({ backlog, bans });
+		const [backlog, bans, cooloffsEnded] = await Promise.all([
+			clearBacklog(c.env),
+			expireTrackA(c.env),
+			endExpiredCooloffs(c.env.DB)
+		]);
+		return c.json({ backlog, bans, cooloffsEnded });
 	});
 
 	r.post('/jobs/ban-sync', async (c) => {

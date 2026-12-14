@@ -4,7 +4,7 @@
 // (max 5, "used in N builds") and work-email verification of a current job.
 import { ApiError, errors } from '../errors.ts';
 import { hmacHex } from '../keys.ts';
-import { sendEmail } from '../email.ts';
+import { isEmailAddress, sendEmail } from '../email.ts';
 import { ulid } from '../../shared/ulid.ts';
 import {
 	CAREER_KINDS,
@@ -650,9 +650,8 @@ export async function startVerification(
 	if (row.kind !== 'experience' || !row.is_current)
 		throw fail('not_current', 'Only a current job can be verified.');
 	const email = str((raw as { email?: unknown })?.email, 254)?.toLowerCase() ?? '';
-	const m = /^[^@\s]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/.exec(email);
-	if (!m) throw fail('email', 'Enter your work email.');
-	const domain = m[1]!;
+	if (!isEmailAddress(email)) throw fail('email', 'Enter your work email.');
+	const domain = email.slice(email.lastIndexOf('@') + 1);
 	if (FREE_EMAIL_DOMAINS.has(domain))
 		throw fail(
 			'free_email',

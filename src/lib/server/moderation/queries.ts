@@ -275,6 +275,7 @@ type LogRow = {
 	created_at: number;
 	ai_flagged: number;
 	appeal_status: string | null;
+	self_review: number;
 };
 
 export async function publicModlog(db: Db, params: URLSearchParams, communityId?: string) {
@@ -294,7 +295,7 @@ export async function publicModlog(db: Db, params: URLSearchParams, communityId?
 	const base = [start, end.valueOf(), ...(communityId ? [communityId] : [])];
 	const [rows, stats] = await Promise.all([
 		db.all<LogRow>(
-			`SELECT m.id, m.action, m.rule, m.created_at, m.ai_flagged, m.appeal_status
+			`SELECT m.id, m.action, m.rule, m.created_at, m.ai_flagged, m.appeal_status, m.self_review
 			 FROM moderation_actions m WHERE ${scope} AND (? IS NULL OR m.action = ?)
 			 ${cursor ? 'AND (m.created_at, m.id) < (?, ?)' : ''}
 			 ORDER BY m.created_at DESC, m.id DESC LIMIT ?`,
@@ -324,13 +325,16 @@ export async function publicModlog(db: Db, params: URLSearchParams, communityId?
 	return {
 		month,
 		stats,
-		items: rows.slice(0, SIZE).map(({ action, rule, created_at, ai_flagged, appeal_status }) => ({
-			action,
-			rule: rule && PUBLIC_RULES.has(rule) ? rule : null,
-			created_at,
-			ai_flagged,
-			appeal_status
-		})),
+		items: rows
+			.slice(0, SIZE)
+			.map(({ action, rule, created_at, ai_flagged, appeal_status, self_review }) => ({
+				action,
+				rule: rule && PUBLIC_RULES.has(rule) ? rule : null,
+				created_at,
+				ai_flagged,
+				appeal_status,
+				self_review
+			})),
 		cursor: rows.length > SIZE && last ? encodeCursor({ k: last.created_at, id: last.id }) : null
 	};
 }

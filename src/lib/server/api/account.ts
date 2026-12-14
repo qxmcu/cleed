@@ -379,7 +379,7 @@ export function accountRoutes() {
 		const now = Date.now();
 		await c.env.DB.batch([
 			c.env.DB.prepare(
-				"UPDATE users SET status = 'deleting', deletion_requested_at = ?, updated_at = ? WHERE id = ?"
+				"UPDATE users SET status_before_delete = status, status = 'deleting', deletion_requested_at = ?, updated_at = ? WHERE id = ? AND status != 'deleting'"
 			).bind(now, now, me.id),
 			await consentStatement(c.env, c.req.raw, me.id, 'account_action', 'given', 'delete', now),
 			// Signed out everywhere.
@@ -403,13 +403,21 @@ export function accountRoutes() {
 		if (me.status !== 'deleting')
 			throw new ApiError(409, 'not_deleting', 'No deletion is scheduled.');
 		const now = Date.now();
-		await c.env.DB.batch([
+		// Cancelling returns the account to where it was: a running mute or suspension, a teen
+		// still waiting for a parent, or unfinished onboarding stay that way.
+		const [restored] = await c.env.DB.batch([
 			c.env.DB.prepare(
-				"UPDATE users SET status = 'active', deletion_requested_at = NULL, updated_at = ? WHERE id = ? AND status = 'deleting'"
+				`UPDATE users SET status = CASE
+				   WHEN status_before_delete = 'cooloff' AND cooloff_until > ?1 THEN 'cooloff'
+				   WHEN status_before_delete IN ('awaiting_parent', 'onboarding') THEN status_before_delete
+				   ELSE 'active' END,
+				 status_before_delete = NULL, deletion_requested_at = NULL, updated_at = ?1
+				 WHERE id = ?2 AND status = 'deleting' RETURNING status`
 			).bind(now, me.id),
 			await consentStatement(c.env, c.req.raw, me.id, 'account_action', 'withdrawn', 'delete', now)
 		]);
-		return c.json({ status: 'active' });
+		const status = (restored?.results[0] as { status?: string } | undefined)?.status ?? 'active';
+		return c.json({ status });
 	});
 
 	r.get('/me/delete', async (c) => {
