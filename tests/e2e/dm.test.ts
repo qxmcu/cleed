@@ -78,8 +78,10 @@ test('request, accept, chat, react, report and block', async ({ browser, baseURL
 		// Bob replies; Alice gets it without reloading (the relay socket, or polling without it).
 		await b.getByLabel('Message', { exact: true }).fill('Sure, ask away');
 		await b.getByRole('button', { name: 'Send', exact: true }).click();
-		await expect(b.getByText('Sure, ask away')).toBeVisible();
-		await expect(a.getByText('Sure, ask away')).toBeVisible({ timeout: 25_000 });
+		// The inbox preview now updates live too, so look inside the conversation itself.
+		const thread = (p: typeof a) => p.getByRole('list', { name: 'Messages' });
+		await expect(thread(b).getByText('Sure, ask away')).toBeVisible();
+		await expect(thread(a).getByText('Sure, ask away')).toBeVisible({ timeout: 25_000 });
 
 		// Alice reacts to Bob's message; Bob sees the reaction.
 		const bobsMessage = a.getByRole('listitem').filter({ hasText: 'Sure, ask away' });
