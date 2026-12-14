@@ -42,7 +42,7 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) 
 				const query = (url.searchParams.get('q') ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
 				const after = url.searchParams.get('after') ?? '';
 				const users = await db.all<RecordRow>(
-					`SELECT id, handle, display_name, status, role FROM users
+					`SELECT id, handle, display_name, status, role, is_founder FROM users
 					 WHERE handle > ? AND handle >= ? AND handle < ? ORDER BY handle LIMIT 26`,
 					after,
 					query,

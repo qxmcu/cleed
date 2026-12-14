@@ -152,7 +152,7 @@
 			{#each data.data.users as user (user.id)}
 				<li>
 					<a href={'/admin/users/' + user.id}>{user.handle}</a><span>
-						{user.status} · {user.role}
+						{user.status} · {user.role}{user.is_founder ? ' · founder' : ''}
 					</span>
 				</li>
 			{:else}<li>No matching users.</li>{/each}
