@@ -1,5 +1,7 @@
 <!-- Step 3, Your builds: GitHub/GitLab members pick public non-fork repos to import as builds
-     (prefilled and editable); others get "Add your first build" or "Verify as a Builder". -->
+     (prefilled and editable); others get "Add your first build" or "Verify as a Builder".
+     Under-18 members who aren't Builders get teen copy instead, since they can't post builds yet.
+     When the 30-minute import grant has run out, "Check my repos" fetches the list again. -->
 <script lang="ts">
 	import Button from '#lib/components/Button.svelte';
 	import Checkbox from '#lib/components/Checkbox.svelte';
@@ -16,7 +18,15 @@
 		topics: string[];
 		url: string;
 	};
-	type Props = { isBuilder: boolean; provider: string | null; repos: Repo[]; needsAck: boolean };
+	type Props = {
+		isBuilder: boolean;
+		canPost: boolean;
+		repoProviders: ('github' | 'gitlab')[];
+		repoError: string | null;
+		provider: string | null;
+		repos: Repo[];
+		needsAck: boolean;
+	};
 	let props: Props = $props();
 
 	type Pick = { repo: string; on: boolean; name: string; oneLiner: string };
@@ -33,6 +43,13 @@
 	let error = $state('');
 	let ackOpen = $state(false);
 	const chosen = $derived(picks.filter((p) => p.on));
+	const providerName = (p: string) => (p === 'github' ? 'GitHub' : 'GitLab');
+	const REPO_ERRORS: Record<string, string> = {
+		taken: 'That account is already a separate Cleed account.',
+		provider: 'We couldn’t reach your repos just now. Try again in a minute.',
+		cancelled: 'Repo check cancelled.',
+		unverified: 'That account has no verified email.'
+	};
 
 	async function send(contentAck: boolean) {
 		busy = true;
@@ -94,11 +111,33 @@
 	</form>
 	<ContentAckDialog bind:open={ackOpen} onaccept={() => send(true)} />
 {:else}
-	<EmptyState
-		illustration="import"
-		title="Add your first build"
-		text="Once setup is done, add a build from the editor, or verify as a Builder at /verify-builder to post builds straight away."
-	/>
+	{#if props.canPost}
+		<EmptyState
+			illustration="import"
+			title="Add your first build"
+			text="Once setup is done, add a build from the editor, or verify as a Builder at /verify-builder to post builds straight away."
+		/>
+	{:else}
+		<EmptyState
+			illustration="import"
+			title="Builds come with Builder status"
+			text="Members under 18 post builds once they are verified as a Builder. Checking your repos can verify you now, or you can do it later at /verify-builder."
+		/>
+	{/if}
+	{#if props.repoError}
+		<p class="error" role="alert">
+			{REPO_ERRORS[props.repoError] ?? 'The repo check didn’t finish. Try again.'}
+		</p>
+	{/if}
+	{#if props.repoProviders.length}
+		<div class="check">
+			{#each props.repoProviders as p (p)}
+				<Button href={`/auth/${p}/start?repos=onboarding`} data-sveltekit-reload>
+					Check my repos on {providerName(p)}
+				</Button>
+			{/each}
+		</div>
+	{/if}
 	<Skip step={3} />
 {/if}
 
@@ -106,6 +145,11 @@
 	form {
 		display: grid;
 		gap: var(--space-4);
+	}
+
+	.check {
+		display: grid;
+		gap: var(--space-2);
 	}
 
 	.lead,

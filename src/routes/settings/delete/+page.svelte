@@ -4,6 +4,7 @@
   then a 14-day grace period with Cancel deletion.
 -->
 <script lang="ts">
+	import { istDate } from '#lib/shared/format.ts';
 	import { goto, invalidateAll } from '$app/navigation';
 	import Button from '#lib/components/Button.svelte';
 	import TextField from '#lib/components/TextField.svelte';
@@ -18,12 +19,14 @@
 	let confirmOpen = $state(false);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
-	const matches = $derived(typed.trim().toLowerCase() === data.handle.toLowerCase());
+	// "@handle" (as the hint shows) and "handle" both match.
+	const plain = $derived(typed.trim().replace(/^@/, ''));
+	const matches = $derived(plain.toLowerCase() === data.handle.toLowerCase());
 
 	async function del() {
 		busy = true;
 		error = null;
-		const res = await api('/me/delete', { body: { handle: typed.trim() } });
+		const res = await api('/me/delete', { body: { handle: plain } });
 		busy = false;
 		if (!res.ok) return void (error = res.message);
 		confirmOpen = false;
@@ -52,8 +55,8 @@
 		<div class="card">
 			<h3>Your account is scheduled for deletion</h3>
 			<p>
-				It will be deleted for good on {new Date(data.deletesAt).toISOString().slice(0, 10)}. Until
-				then you can cancel and keep everything.
+				It will be deleted for good on {istDate(data.deletesAt)}. Until then you can cancel and keep
+				everything.
 			</p>
 			<Button variant="primary" loading={busy} onclick={cancel} needsNetwork>
 				Cancel deletion

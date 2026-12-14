@@ -26,6 +26,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		isBuilder: user?.is_builder === 1,
 		builderMethod: user?.builder_method ?? null,
 		linked: url.searchParams.get('linked'),
+		already: url.searchParams.get('already'),
 		error: url.searchParams.get('error'),
 		errorProvider: url.searchParams.get('provider')
 	};

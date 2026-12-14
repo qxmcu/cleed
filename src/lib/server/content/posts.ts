@@ -815,10 +815,13 @@ export async function notifyMentions(
 ) {
 	const handles = mentionedHandles(body);
 	if (!handles.length) return;
+	// Members who chose "People I follow" in Settings › Privacy only hear from people they follow.
 	const users = await env.DB.prepare(
-		`SELECT id FROM users WHERE handle IN (${handles.map(() => '?').join(',')}) AND status = 'active'`
+		`SELECT u.id FROM users u WHERE u.handle IN (${handles.map(() => '?').join(',')}) AND u.status = 'active'
+		   AND (coalesce(json_extract(u.prefs, '$.mentions'), 'everyone') != 'following' OR EXISTS (
+		     SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.followee_type = 'user' AND f.followee_id = ?))`
 	)
-		.bind(...handles)
+		.bind(...handles, me.id)
 		.all<{ id: string }>();
 	for (const u of users.results) {
 		await notify(env, {

@@ -318,6 +318,15 @@ describe('steps 2–5', () => {
 		});
 		expect(res.status).toBe(200);
 		expect(await count(env, 'follows', 'follower_id = ?', u.id)).toBe(1);
+		// Counters move and the person hears about it, as with Follow anywhere else (4·M7).
+		const counts = async (id: string) =>
+			(await env.DB.prepare('SELECT follower_count, following_count FROM users WHERE id = ?')
+				.bind(id)
+				.first<{ follower_count: number; following_count: number }>())!;
+		expect((await counts(a.id)).follower_count).toBe(1);
+		expect((await counts(u.id)).following_count).toBe(1);
+		await settle(env);
+		expect(await count(env, 'notifications', "user_id = ? AND type = 'follow'", a.id)).toBe(1);
 	});
 });
 

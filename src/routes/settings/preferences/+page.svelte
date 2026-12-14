@@ -1,8 +1,11 @@
 <!-- Settings › Preferences: theme (Dark, Paper or System), applied at once and saved to the
-     account; for adults, Show Mature posts and Learn from what I read (Legal checkpoints 4 and 5,
-     each recorded when turned on or off); interests (at least 3) that rank the News For you tab. -->
+     account; interests (at least 3) that rank the News For you tab; the Home tab that opens first;
+     Reduce motion; GIFs on tap; for adults, Mask swear words, Show Mature posts and Learn from
+     what I read (Legal checkpoints 4 and 5, each recorded when turned on or off). -->
 <script lang="ts">
 	import { page } from '$app/state';
+	import { invalidateAll } from '$app/navigation';
+	import RadioGroup from '#lib/components/RadioGroup.svelte';
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
 	import Toggle from '#lib/components/Toggle.svelte';
 	import { api } from '#lib/client/api.ts';
@@ -20,16 +23,52 @@
 
 	// svelte-ignore state_referenced_locally
 	let gifsOnTap = $state(data.gifsOnTap);
+	// svelte-ignore state_referenced_locally
+	let swearMask = $state(data.swearMask);
+	// svelte-ignore state_referenced_locally
+	let reduceMotion = $state(data.reduceMotion);
 
-	async function save(key: 'showMature' | 'personalise' | 'gifsOnTap', value: boolean) {
+	type ToggleKey = 'showMature' | 'personalise' | 'gifsOnTap' | 'swearMask' | 'reduceMotion';
+	async function save(key: ToggleKey, value: boolean) {
 		const res = await api('/me/prefs', { method: 'PATCH', body: { [key]: value } });
 		if (!res.ok) {
 			toast('error', res.message);
 			if (key === 'showMature') showMature = !value;
 			else if (key === 'gifsOnTap') gifsOnTap = !value;
+			else if (key === 'swearMask') swearMask = !value;
+			else if (key === 'reduceMotion') reduceMotion = !value;
 			else personalise = !value;
-		} else toast('success', 'Saved');
+			return;
+		}
+		toast('success', 'Saved');
+		if (key === 'reduceMotion') document.documentElement.dataset.reduceMotion = String(value);
+		// Masking changes how every page renders text: reload the data with the new setting.
+		if (key === 'swearMask') await invalidateAll();
 	}
+
+	const FEED_TAB_OPTIONS = [
+		{ value: 'following', label: 'Following' },
+		{ value: 'latest', label: 'Latest' },
+		{ value: 'top', label: 'Top' },
+		{ value: 'discussions', label: 'Discussions' }
+	];
+	// svelte-ignore state_referenced_locally
+	let defaultTab = $state(data.defaultTab);
+	// svelte-ignore state_referenced_locally
+	let savedTab = data.defaultTab;
+	$effect(() => {
+		if (defaultTab === savedTab) return;
+		const next = defaultTab;
+		void api('/me/prefs', { method: 'PATCH', body: { defaultTab: next } }).then((res) => {
+			if (res.ok) {
+				savedTab = next;
+				toast('success', 'Saved');
+			} else {
+				toast('error', res.message);
+				defaultTab = savedTab;
+			}
+		});
+	});
 
 	// svelte-ignore state_referenced_locally
 	let interests = $state<string[]>([...data.interests]);
@@ -111,6 +150,26 @@
 		{/each}
 		{#if interestError}<p class="muted" role="status">{interestError}</p>{/if}
 	</div>
+	<div class="card">
+		<h3>Home feed</h3>
+		<RadioGroup
+			legend="Tab that opens first"
+			name="default-tab"
+			options={FEED_TAB_OPTIONS}
+			bind:value={defaultTab}
+			inline
+		/>
+	</div>
+	<div class="card toggles">
+		<h3>Motion</h3>
+		<Toggle
+			bind:checked={reduceMotion}
+			description="Turns off animations on Cleed, whatever your device is set to."
+			onchange={(v) => save('reduceMotion', v)}
+		>
+			Reduce motion
+		</Toggle>
+	</div>
 	<div class="card toggles">
 		<h3>GIFs</h3>
 		<Toggle
@@ -124,6 +183,13 @@
 	{#if data.adult}
 		<div class="card toggles">
 			<h3>Content</h3>
+			<Toggle
+				bind:checked={swearMask}
+				description="Hides swear words in posts and comments. Slurs are always masked."
+				onchange={(v) => save('swearMask', v)}
+			>
+				Mask swear words
+			</Toggle>
 			<Toggle
 				bind:checked={showMature}
 				description="Blurred until you tap to reveal."
@@ -141,7 +207,8 @@
 		</div>
 	{:else}
 		<p class="muted">
-			Mature posts and reading-based personalisation are off for accounts under 18.
+			Mature posts and reading-based personalisation are off, and swear words are masked, for
+			accounts under 18.
 		</p>
 	{/if}
 </section>

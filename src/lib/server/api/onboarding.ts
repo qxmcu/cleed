@@ -1,5 +1,7 @@
 // POST /api/onboarding/:step and GET /api/handles/check (build-spec › API › Onboarding).
 import { Hono } from 'hono';
+import { notify } from '../notify/notify.ts';
+import { prefsPatchStatement } from '../prefs.ts';
 import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
 import { ApiError, errors } from '../errors.ts';
@@ -102,14 +104,17 @@ export function onboardingRoutes() {
 			// Teens: no behavioural personalisation, no Mature, swear masking always on.
 			if (me.ageBand !== '18+' && (personalise || mature || body.swearMask === false))
 				throw errors.forbidden('That setting is for adults only.');
-			const prefs = { ...me.prefs, swearMask: body.swearMask, personalise, showMature: mature };
 			const statements: D1PreparedStatement[] = [
 				env.DB.prepare('DELETE FROM interests WHERE user_id = ?').bind(me.id),
 				...interests.map((t) =>
 					env.DB.prepare('INSERT INTO interests (user_id, topic) VALUES (?, ?)').bind(me.id, t)
 				),
-				env.DB.prepare('UPDATE users SET prefs = ?, theme = COALESCE(?, theme) WHERE id = ?').bind(
-					JSON.stringify(prefs),
+				prefsPatchStatement(env.DB, me.id, {
+					swearMask: body.swearMask,
+					personalise,
+					showMature: mature
+				}),
+				env.DB.prepare('UPDATE users SET theme = COALESCE(?, theme) WHERE id = ?').bind(
 					(theme as string | undefined) ?? null,
 					me.id
 				)
@@ -159,14 +164,26 @@ export function onboardingRoutes() {
 			const communities = ids(body.join);
 			if (people.length > 9 || communities.length > 3) throw errors.badRequest();
 			const statements: D1PreparedStatement[] = [];
+			// Same effects as Follow anywhere else: counters move and the person hears about it.
 			for (const id of people) {
 				statements.push(
 					env.DB.prepare(
 						`INSERT OR IGNORE INTO follows (follower_id, followee_type, followee_id)
 						 SELECT ?, 'user', id FROM users WHERE id = ? AND status = 'active'`
-					).bind(me.id, id)
+					).bind(me.id, id),
+					env.DB.prepare(
+						'UPDATE users SET follower_count = follower_count + 1 WHERE id = ? AND changes() > 0'
+					).bind(id)
 				);
 			}
+			if (people.length)
+				statements.push(
+					env.DB.prepare(
+						`UPDATE users SET following_count = (
+						   SELECT count(*) FROM follows WHERE follower_id = ?1 AND followee_type = 'user'
+						 ) WHERE id = ?1`
+					).bind(me.id)
+				);
 			for (const id of communities) {
 				statements.push(
 					env.DB.prepare(
@@ -179,7 +196,24 @@ export function onboardingRoutes() {
 				);
 			}
 			statements.push(advance(env, me.id, 5));
-			await env.DB.batch(statements);
+			const results = await env.DB.batch(statements);
+			const followed = people.filter((_, i) => results[i * 2]?.meta.changes);
+			if (followed.length)
+				c.executionCtx.waitUntil(
+					Promise.allSettled(
+						followed.map((id) =>
+							notify(env, {
+								userId: id,
+								type: 'follow',
+								actorId: me.id,
+								target: `user:${me.handle}`,
+								groupKey: 'follow',
+								text: `${me.displayName} followed you`,
+								url: `/@${me.handle}`
+							})
+						)
+					)
+				);
 			return c.json({ next: nextUrl(5) });
 		}
 

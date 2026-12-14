@@ -2,6 +2,7 @@
 // Legal checkpoints 4, 5, 10, 11, 15 and 16). Export and delete need a fresh sign-in with a
 // linked provider on this session (checkpoint 16), recorded as an `account_action` consent row.
 import { Hono } from 'hono';
+import { istDate } from '../../shared/format.ts';
 import type { Context } from 'hono';
 import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
@@ -373,7 +374,7 @@ export function accountRoutes() {
 		const body = await jsonBody<{ handle?: unknown }>(c.req.raw);
 		if (
 			typeof body.handle !== 'string' ||
-			body.handle.trim().toLowerCase() !== me.handle.toLowerCase()
+			body.handle.trim().replace(/^@/, '').toLowerCase() !== me.handle.toLowerCase()
 		)
 			throw errors.badRequest('Type your handle exactly to confirm.', 'handle_mismatch');
 		const now = Date.now();
@@ -385,7 +386,7 @@ export function accountRoutes() {
 			// Signed out everywhere.
 			c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(me.id)
 		]);
-		const at = new Date(now + DELETION_GRACE_MS).toISOString().slice(0, 10);
+		const at = istDate(now + DELETION_GRACE_MS);
 		c.executionCtx.waitUntil(
 			emailMember(
 				c.env,

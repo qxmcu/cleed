@@ -1,6 +1,7 @@
 // /api/me: the signed-in member's own account (build-spec › API › Me).
 import { Hono } from 'hono';
 import type { ApiEnv } from './app.ts';
+import { prefsPatchStatement } from '../prefs.ts';
 import { jsonBody } from './app.ts';
 import { errors } from '../errors.ts';
 import { isProvider, PROVIDER_NAMES, type Provider } from '../auth/providers.ts';
@@ -15,6 +16,8 @@ import {
 	isInterest
 } from '../../shared/interests.ts';
 import { THEMES } from '../../shared/theme.ts';
+import { FEED_TABS } from '../content/feed.ts';
+import { MUTED_WORDS_MAX } from '../content/privacy.ts';
 import type { UserPrefs } from '../auth/session.ts';
 
 export function meRoutes() {
@@ -126,9 +129,9 @@ export function meRoutes() {
 		const me = c.get('me');
 		if (!me) throw errors.unauthorized();
 		const body = await jsonBody(c.req.raw);
-		const next: UserPrefs = { ...me.prefs };
-		const sets: string[] = [];
-		const params: unknown[] = [];
+		// Only the keys sent change (merge patch), so parallel toggles don't undo each other.
+		const next: Partial<UserPrefs> = {};
+		let theme: string | null = null;
 		if ('swearMask' in body) {
 			if (typeof body.swearMask !== 'boolean') throw errors.badRequest();
 			if (!body.swearMask && !canTurnOffSwearMasking(me))
@@ -138,8 +141,7 @@ export function meRoutes() {
 		if ('theme' in body) {
 			if (typeof body.theme !== 'string' || !(THEMES as readonly string[]).includes(body.theme))
 				throw errors.badRequest();
-			sets.push('theme = ?');
-			params.push(body.theme);
+			theme = body.theme;
 		}
 		if ('quietHours' in body) {
 			const q = body.quietHours as { enabled?: unknown; start?: unknown; end?: unknown };
@@ -172,6 +174,28 @@ export function meRoutes() {
 				);
 			next[key] = body[key];
 		}
+		if ('mentions' in body) {
+			if (body.mentions !== 'everyone' && body.mentions !== 'following') throw errors.badRequest();
+			next.mentions = body.mentions;
+		}
+		if ('searchIndex' in body) {
+			if (typeof body.searchIndex !== 'boolean') throw errors.badRequest();
+			if (body.searchIndex && me.ageBand !== '18+')
+				throw errors.forbidden('Profiles stay hidden from search engines while you’re under 18.');
+			next.searchIndex = body.searchIndex;
+		}
+		if ('reduceMotion' in body) {
+			if (typeof body.reduceMotion !== 'boolean') throw errors.badRequest();
+			next.reduceMotion = body.reduceMotion;
+		}
+		if ('defaultTab' in body) {
+			if (
+				typeof body.defaultTab !== 'string' ||
+				!(FEED_TABS as readonly string[]).includes(body.defaultTab)
+			)
+				throw errors.badRequest();
+			next.defaultTab = body.defaultTab;
+		}
 		if ('gifsOnTap' in body) {
 			if (typeof body.gifsOnTap !== 'boolean') throw errors.badRequest();
 			next.gifsOnTap = body.gifsOnTap;
@@ -180,13 +204,42 @@ export function meRoutes() {
 			if (typeof body.bundlePush !== 'boolean') throw errors.badRequest();
 			next.bundlePush = body.bundlePush;
 		}
-		sets.push('prefs = ?', 'updated_at = ?');
-		params.push(JSON.stringify(next), Date.now());
-		await c.env.DB.batch([
-			c.env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...params, me.id),
+		const [saved] = await c.env.DB.batch([
+			prefsPatchStatement(c.env.DB, me.id, next),
+			...(theme
+				? [c.env.DB.prepare('UPDATE users SET theme = ? WHERE id = ?').bind(theme, me.id)]
+				: []),
 			...consentChanges
 		]);
-		return c.json({ prefs: next });
+		const row = saved?.results[0] as { prefs?: string } | undefined;
+		return c.json({ prefs: row?.prefs ? (JSON.parse(row.prefs) as UserPrefs) : next });
+	});
+
+	// Settings › Privacy: muted words (up to 50). Posts and comments containing one are hidden
+	// from this member's feeds and threads.
+	r.put('/me/muted-words', async (c) => {
+		const me = c.get('me');
+		if (!me) throw errors.unauthorized();
+		const body = await jsonBody<{ words?: unknown }>(c.req.raw);
+		if (!Array.isArray(body.words) || !body.words.every((w) => typeof w === 'string'))
+			throw errors.badRequest();
+		const words = [
+			...new Set((body.words as string[]).map((w) => w.trim().toLowerCase()).filter(Boolean))
+		];
+		if (words.length > MUTED_WORDS_MAX)
+			throw errors.badRequest(`Mute up to ${MUTED_WORDS_MAX} words.`, 'muted_words_max');
+		if (words.some((w) => w.length > 40))
+			throw errors.badRequest('Each muted word is up to 40 characters.', 'muted_word_long');
+		await c.env.DB.batch([
+			c.env.DB.prepare('DELETE FROM muted_words WHERE user_id = ?').bind(me.id),
+			...words.map((w) =>
+				c.env.DB.prepare('INSERT OR IGNORE INTO muted_words (user_id, word) VALUES (?, ?)').bind(
+					me.id,
+					w
+				)
+			)
+		]);
+		return c.json({ words });
 	});
 
 	r.get('/me/interests', async (c) => {

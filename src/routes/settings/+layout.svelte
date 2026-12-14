@@ -1,5 +1,5 @@
 <!--
-  Settings frame. Pages so far: profile, sign-in methods, notifications, connections, preferences, your data,
+  Settings frame. Pages so far: profile, sign-in methods, notifications, connections, preferences, privacy and safety, your data,
   delete account;
   phones see the list at /settings, desktop shows it beside the page.
 -->
@@ -16,6 +16,7 @@
 		{ href: '/settings/messages', label: 'Messages' },
 		{ href: '/settings/connections', label: 'Connections' },
 		{ href: '/settings/preferences', label: 'Preferences' },
+		{ href: '/settings/privacy', label: 'Privacy and safety' },
 		{ href: '/settings/data', label: 'Your data' },
 		{ href: '/settings/delete', label: 'Delete account' }
 	];

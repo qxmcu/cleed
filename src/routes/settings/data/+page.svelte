@@ -5,6 +5,7 @@
   accepted.
 -->
 <script lang="ts">
+	import { istDate } from '#lib/shared/format.ts';
 	import { invalidateAll } from '$app/navigation';
 	import Button from '#lib/components/Button.svelte';
 	import RelativeTime from '#lib/components/RelativeTime.svelte';
@@ -82,7 +83,7 @@
 					<li>
 						Requested <RelativeTime at={e.createdAt} />,
 						{e.expiresAt > Date.now() ? 'link valid until' : 'expired'}
-						{new Date(e.expiresAt).toISOString().slice(0, 10)}{e.downloadedAt ? ', downloaded' : ''}
+						{istDate(e.expiresAt)}{e.downloadedAt ? ', downloaded' : ''}
 					</li>
 				{/each}
 			</ul>

@@ -35,7 +35,8 @@
 			'That account has no verified email with the provider. Verify it there and try again.',
 		rate_limited: 'Too many attempts. Wait a minute and try again.',
 		state: 'That link attempt expired. Try again.',
-		provider: 'The provider didn’t answer. Try again in a minute.'
+		provider: 'The provider didn’t answer. Try again in a minute.',
+		banned: 'That account can’t be linked to Cleed.'
 	};
 
 	let confirm = $state<{ id: string; provider: string } | null>(null);
@@ -63,6 +64,8 @@
 
 	{#if data.linked}
 		<p class="ok" role="status">{label(data.linked)} is linked. A security email is on its way.</p>
+	{:else if data.already}
+		<p class="ok" role="status">{label(data.already)} is already linked. Nothing changed.</p>
 	{/if}
 	{#if data.error}
 		<p class="alert" role="alert">{ERRORS[data.error] ?? ERRORS.provider}</p>

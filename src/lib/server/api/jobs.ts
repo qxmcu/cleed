@@ -16,7 +16,7 @@ import { flushOutbox } from '../notify/flush.ts';
 import { istWeek, scoreWeek, weekBounds } from '../content/ship-friday.ts';
 import { pendingChecks, recordResults } from '../content/builder-checks.ts';
 import { expireRequests } from '../consent/teen.ts';
-import { remindInactive, wipeDueAccounts } from '../account.ts';
+import { promoteAdults, remindInactive, wipeDueAccounts } from '../account.ts';
 import { escalateGrievances } from '../legal/grievances.ts';
 import { enabledSources, pruneNews } from '../news/ingest.ts';
 import { sendSecurityTestEmail } from '../security-email.ts';
@@ -149,12 +149,16 @@ export function jobRoutes() {
 		const dms = await step('dms', () => pruneDms(c.env, now));
 		const dmMedia = await step('dm-media', () => pruneDmMedia(c.env, now));
 		const teens = await step('teens', () => expireRequests(c.env, now));
+		const adults = await step('adults', async () => ({
+			turned18: await promoteAdults(c.env, undefined, now)
+		}));
 		const wiped = await step('wipe', () => wipeDueAccounts(c.env, now));
 		const reminded = await step('reminders', () => remindInactive(c.env, now));
 		const body = {
 			deleted: res.map((x) => x.meta.changes ?? 0),
 			...cooloffsEnded,
 			...teens,
+			...adults,
 			...wiped,
 			...reminded,
 			...dms,

@@ -68,6 +68,17 @@ Updated by the AI coding agent at the end of every task.
   - **No blue tap box on mobile.** `-webkit-tap-highlight-color: transparent` globally; controls with a hover fill now show the tonal `--pressed` fill on `:active`, the bottom bar included.
   - `docs/build-spec.md` and `docs/blueprint.md` updated to match.
 
+## Done in the bug-hunt fixes, batch 2 (14 Dec 2026)
+Batch 2 covers section 4 of `docs/reviews/bug-hunt-2026-12-14.md` (sign-in, onboarding, settings, account; MEDIUM and LOW). Tests: `tests/api/bug-hunt-2.test.ts`, plus additions in `tests/api/onboarding.test.ts` and `tests/api/builder.test.ts`. Migration `0015_bug_hunt_2.sql` (partial index for under-18 birth months).
+- **Settings no longer undo each other:** every prefs write goes through one `prefsPatchStatement` (`src/lib/server/prefs.ts`, `json_patch` in a single UPDATE), used by Preferences, notification settings and onboarding step 2.
+- **Theme follows the account:** the saved account theme applies on any device unless it is `system`; onboarding step 2 applies the picked theme straight away.
+- **New preferences:** swear masking can be turned off by adults (forced on for under-18s), reduce motion, and a default feed tab used when the feed opens without a tab.
+- **Privacy and safety page** (`/settings/privacy`): blocked, muted and hidden people with undo, muted words (up to 50, whole-word match in feeds and comments), who can mention the member (everyone or people they follow), and, for adults, whether search engines may show the profile (noindex and sitemap exclusion when off; default on).
+- **Turning 18:** `promoteAdults` moves members whose birth month reaches 18 to the 18+ band at sign-in and in the daily reset job.
+- **Onboarding follows** at step 4 now raise follower counts and notify the people followed. Step 3 offers "Check my repos" when the 30-minute import grant has run out (`/auth/<provider>/start?repos=onboarding`), and under-18 members who are not Builders see teen copy and cannot import builds (server returns 403 `builds_teen`).
+- **Rate limits:** signed-in writes are limited per session (plus a looser per-IP cap), so people on shared wifi don't block each other; sign-in is limited per IP and provider, and the auth limit rose from 10 to 30 a minute. A rate-limited link or re-auth returns to the page it started from.
+- **Small fixes:** "already linked" message on Settings › Sign-in, IST dates on the delete and data pages and the deletion email, delete confirmation accepts a leading `@`, mutes and suspensions only apply to active or cooling-off accounts and never shorten a running cool-off, a reclaimed handle that someone else now holds returns 409, and the weekly digest toggle is hidden until the digest is built.
+
 ## Done in the bug-hunt fixes, batch 1 (14 Dec 2026)
 Source: `docs/reviews/bug-hunt-2026-12-14.md`. Batch 1 covers the Top 20, every HIGH finding and the Dec 13 items still present. Tests: `tests/api/bug-hunt-1.test.ts` plus additions in `tests/unit/http.test.ts`, `tests/unit/email.test.ts`, `tests/unit/notify-events.test.ts`, `tests/api/uploads.test.ts`, `tests/api/moderation.test.ts` and `tests/api/ship-friday.test.ts`. Migration `0014_bug_hunt.sql`.
 - **Teen sign-up** is off in production again (`TEEN_SIGNUP_ENABLED: "false"`). Parent verification in production shows no "test step" wording and refuses until a real verifier exists.

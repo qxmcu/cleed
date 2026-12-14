@@ -34,6 +34,8 @@ export type SessionUser = {
 	/** When this session last re-confirmed a linked provider (checkpoint 16), or null. */
 	reauthAt: number | null;
 	rulesRemindedAt: number | null;
+	/** The theme saved on the account, used on a device with no theme cookie yet. */
+	theme?: 'dark' | 'paper' | 'system';
 	sessionId: string;
 	/** True when this request moved the session's expiry forward; the cookie is re-sent then. */
 	sessionRenewed?: boolean;
@@ -49,7 +51,14 @@ export type UserPrefs = {
 	swearMask?: boolean;
 	showMature?: boolean;
 	personalise?: boolean;
+	/** The Home feed tab that opens by default (one of FEED_TABS). */
 	defaultTab?: string;
+	/** Cut animations site-wide, whatever the device setting. */
+	reduceMotion?: boolean;
+	/** Who can @mention this member: everyone (default) or only people they follow. */
+	mentions?: 'everyone' | 'following';
+	/** Adults: false keeps the profile out of search engines and the sitemap (default on). */
+	searchIndex?: boolean;
 	notify?: Record<string, Record<string, boolean>>;
 	quietHours?: { enabled: boolean; start: string; end: string };
 	bundlePush?: boolean;
@@ -84,6 +93,7 @@ type Row = {
 	privacy_version: string | null;
 	reauth_at: number | null;
 	rules_reminded_at: number | null;
+	theme: 'dark' | 'paper' | 'system';
 };
 
 export function sessionTokenFrom(request: Request): string | undefined {
@@ -112,7 +122,7 @@ export async function loadSession(
 		`SELECT s.id AS sid, s.last_seen, s.expires_at, u.id, u.handle, u.display_name, u.status, u.role,
 		        u.is_builder, u.karma, u.age_band, u.prefs, u.created_at, u.post_count, u.onboarding_step,
 		        u.cooloff_until, u.human_check, u.terms_version, u.privacy_version, s.reauth_at,
-		        u.rules_reminded_at
+		        u.rules_reminded_at, u.theme
 		   FROM sessions s JOIN users u ON u.id = s.user_id
 		  WHERE s.id = ? AND s.expires_at > ?`,
 		sid,
@@ -163,6 +173,7 @@ function toSessionUser(row: Row, sid: string, renew: boolean): SessionUser {
 		privacyVersion: row.privacy_version,
 		reauthAt: row.reauth_at,
 		rulesRemindedAt: row.rules_reminded_at,
+		theme: row.theme,
 		sessionId: sid,
 		sessionRenewed: renew
 	};
@@ -175,7 +186,7 @@ export async function userById(db: Db, id: string): Promise<SessionUser | null> 
 		`SELECT '' AS sid, 0 AS last_seen, 0 AS expires_at, NULL AS reauth_at, u.id, u.handle, u.display_name, u.status,
 		        u.role, u.is_builder, u.karma, u.age_band, u.prefs, u.created_at, u.post_count,
 		        u.onboarding_step, u.cooloff_until, u.human_check, u.terms_version, u.privacy_version,
-		        u.rules_reminded_at
+		        u.rules_reminded_at, u.theme
 		   FROM users u WHERE u.id = ?`,
 		id
 	);

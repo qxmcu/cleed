@@ -245,7 +245,7 @@
 <svelte:head>
 	<title>{p.name} (@{p.handle}) · cleed.</title>
 	{#if p.oneLiner}<meta name="description" content={p.oneLiner} />{/if}
-	{#if p.teen || p.suspended}
+	{#if p.teen || p.suspended || p.searchHidden}
 		<meta name="robots" content="noindex" />
 	{:else}
 		<meta property="og:title" content="{p.name} (@{p.handle})" />

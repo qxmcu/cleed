@@ -8,6 +8,9 @@ export const load: PageServerLoad = async ({ locals }) => ({
 	showMature: locals.me?.prefs.showMature === true,
 	personalise: locals.me?.prefs.personalise === true,
 	gifsOnTap: gifsOnTap(locals.me),
+	swearMask: locals.me?.prefs.swearMask !== false,
+	reduceMotion: locals.me?.prefs.reduceMotion === true,
+	defaultTab: locals.me?.prefs.defaultTab ?? 'latest',
 	interests: locals.me
 		? (
 				await new Db(env.DB).all<{ topic: string }>(

@@ -1,6 +1,7 @@
 // Notifications API (build-spec › API › Notifications): the bell, notification settings,
 // Web Push subscriptions, Telegram and Discord connections.
 import { Hono } from 'hono';
+import { prefsPatchStatement } from '../prefs.ts';
 import type { ApiEnv } from './app.ts';
 import { jsonBody } from './app.ts';
 import { ApiError, errors } from '../errors.ts';
@@ -193,14 +194,17 @@ export function notificationRoutes() {
 		const body = await jsonBody<{ notify?: unknown; quietHours?: unknown; bundlePush?: unknown }>(
 			c.req.raw
 		);
-		const prefs: UserPrefs = { ...me.prefs, notify: { ...(me.prefs.notify ?? {}) } };
+		// A merge patch of only what was sent, applied in SQL (see prefs.ts).
+		const prefs: Partial<UserPrefs> & { notify: Record<string, Record<string, boolean>> } = {
+			notify: {}
+		};
 		if (body.notify !== undefined) {
 			if (!body.notify || typeof body.notify !== 'object') throw errors.badRequest();
 			for (const [type, chans] of Object.entries(body.notify as Record<string, unknown>)) {
 				const ev = SETTINGS_EVENTS.find((e) => e.type === type);
 				if (!ev || !chans || typeof chans !== 'object')
 					throw errors.badRequest('Unknown notification type.', 'notify');
-				const next = { ...(prefs.notify![type] ?? {}) };
+				const next: Record<string, boolean> = {};
 				for (const [ch, on] of Object.entries(chans as Record<string, unknown>)) {
 					if (
 						!(CHANNELS as readonly string[]).includes(ch) ||
@@ -211,7 +215,7 @@ export function notificationRoutes() {
 					}
 					next[ch] = on;
 				}
-				prefs.notify![type] = next;
+				prefs.notify[type] = next;
 			}
 		}
 		if (body.quietHours !== undefined) {
@@ -225,14 +229,7 @@ export function notificationRoutes() {
 			if (typeof body.bundlePush !== 'boolean') throw errors.badRequest();
 			prefs.bundlePush = body.bundlePush;
 		}
-		await c
-			.get('db')
-			.run(
-				'UPDATE users SET prefs = ?, updated_at = ? WHERE id = ?',
-				JSON.stringify(prefs),
-				Date.now(),
-				me.id
-			);
+		await prefsPatchStatement(c.env.DB, me.id, prefs).run();
 		return c.json({ ok: true });
 	});
 

@@ -29,7 +29,8 @@ export const GET: RequestHandler = async () => {
 		),
 		env.DB.prepare(
 			`SELECT handle, updated_at, created_at FROM users
-			  WHERE status = 'active' AND age_band = '18+' LIMIT ${LIMIT}`
+			  WHERE status = 'active' AND age_band = '18+'
+			    AND coalesce(json_extract(prefs, '$.searchIndex'), 1) != 0 LIMIT ${LIMIT}`
 		),
 		env.DB.prepare(
 			"SELECT slug, last_post_at FROM communities WHERE archived = 0 AND visibility = 'public' LIMIT 500"

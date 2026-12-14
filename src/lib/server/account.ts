@@ -10,6 +10,7 @@
 import { sendEmail } from './email.ts';
 import { decrypt } from './crypto.ts';
 import { RULES_REMINDER_MS } from '../shared/policy.ts';
+import { ageBand, ageFromBirthYm, parseBirthYm } from '../shared/age.ts';
 
 export const DELETION_GRACE_MS = 14 * 86_400_000;
 /** How long a fresh provider sign-in unlocks export and delete on that session (checkpoint 16). */
@@ -144,4 +145,32 @@ export async function remindInactive(env: Env, now = Date.now()) {
 		await env.DB.prepare('UPDATE users SET rules_reminded_at = ? WHERE id = ?').bind(now, id).run();
 	}
 	return { reminded: due.results.length - failed, reminderFailures: failed };
+}
+
+/**
+ * Members who turned 18 move to the 18+ band (spec QA: "the age band updates on the next
+ * sign-in after their birthday"). With a user id it checks that member (sign-in); without, it
+ * sweeps under-18 accounts in pages of 200 (daily-reset).
+ */
+export async function promoteAdults(env: Env, userId?: string, now = Date.now()) {
+	const rows = await env.DB.prepare(
+		userId
+			? "SELECT id, birth_ym FROM users WHERE id = ? AND age_band = '14-17' AND birth_ym IS NOT NULL"
+			: "SELECT id, birth_ym FROM users INDEXED BY users_teen_birth WHERE age_band = '14-17' AND birth_ym IS NOT NULL ORDER BY birth_ym LIMIT 200"
+	)
+		.bind(...(userId ? [userId] : []))
+		.all<{ id: string; birth_ym: string }>();
+	const adults = rows.results.filter((r) => {
+		const ym = parseBirthYm(r.birth_ym);
+		return ym && ageBand(ageFromBirthYm(ym, now)) === '18+';
+	});
+	if (adults.length)
+		await env.DB.batch(
+			adults.map((r) =>
+				env.DB.prepare(
+					"UPDATE users SET age_band = '18+', updated_at = ? WHERE id = ? AND age_band = '14-17'"
+				).bind(now, r.id)
+			)
+		);
+	return adults.length;
 }
