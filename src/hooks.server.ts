@@ -98,6 +98,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (SAFE.has(request.method) && APPEAL_EXIT.test(path)) {
 			cookies.delete(APPEAL_COOKIE, { path: '/', secure: true, httpOnly: true, sameSite: 'lax' });
 			appeal = null;
+		} else if (
+			SAFE.has(request.method) &&
+			!path.startsWith('/api/') &&
+			!path.endsWith('/__data.json')
+		) {
+			// Any other page goes back to the decision instead of a bare 403 (6·L7).
+			return applySecurityHeaders(
+				new Response(null, { status: 303, headers: { location: '/appeal/' + appeal.caseId } })
+			);
 		} else {
 			return applySecurityHeaders(toErrorResponse(errors.forbidden(), event.locals.requestId));
 		}

@@ -3,7 +3,7 @@
 // build_stack index (migration 0017), with the same "visible to viewer" rule as profiles.
 import type { Db } from '../db.ts';
 import type { SessionUser } from '../auth/session.ts';
-import { masksSwears } from '../permissions.ts';
+import { masking } from './masking.ts';
 import { BUILD_COLS, buildCard, type BuildRow } from './profile.ts';
 import { visiblePostSql } from './visibility.ts';
 
@@ -38,7 +38,7 @@ export async function stackBuilds(
 		...(m ? [Number(m[1]), m[2]] : []),
 		PAGE + 1
 	);
-	const mask = masksSwears(me);
+	const mask = await masking(db, me);
 	const page = rows.slice(0, PAGE);
 	const last = page.at(-1);
 	return {

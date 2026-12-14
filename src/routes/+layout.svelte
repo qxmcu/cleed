@@ -8,6 +8,7 @@
 	import FeedRail from '#lib/components/shell/FeedRail.svelte';
 	import Banner from '#lib/components/Banner.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import { istDateTime } from '#lib/shared/format.ts';
 	import PolicyUpdateDialog from '#lib/components/legal/PolicyUpdateDialog.svelte';
 	import { api } from '#lib/client/api.ts';
 	import type { LayoutProps } from './$types';
@@ -111,10 +112,7 @@
 	{/if}
 	{#if data.cooloffUntil}
 		<p role="status">
-			Your account is read-only until {new Date(data.cooloffUntil)
-				.toISOString()
-				.slice(0, 16)
-				.replace('T', ' ')} UTC.
+			Your account is read-only until {istDateTime(data.cooloffUntil)}.
 			{#if data.caseId}<a href={'/appeal/' + data.caseId}>Appeal</a>{/if}
 		</p>
 	{/if}

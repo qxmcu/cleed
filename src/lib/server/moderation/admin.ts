@@ -5,6 +5,7 @@ import { jobRuns } from '../job-runs.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { testFeedFetch, urlAllowed } from '../content/unfurl.ts';
 import { Db } from '../db.ts';
+import { guardTarget, requireFounder } from './founder.ts';
 import { ApiError, errors } from '../errors.ts';
 import { audit, requireAdmin } from './cases.ts';
 import { cloudUsage } from './metrics.ts';
@@ -250,9 +251,19 @@ export async function changeUser(
 	requireAdmin(actor);
 	const reason = text(input.reason, 1000);
 	const db = new Db(env.DB);
-	if (!(await db.first('SELECT 1 FROM users WHERE id = ?', id))) throw errors.notFound();
-	let edit: D1PreparedStatement;
+	const target = await db.first<{ id: string; role: string; is_founder: number }>(
+		'SELECT id, role, is_founder FROM users WHERE id = ?',
+		id
+	);
+	if (!target) throw errors.notFound();
 	const operation = input.operation;
+	// Founder protection: only the founder changes who is an admin, the founder can't be demoted
+	// by anyone, and other admins can't change the founder's account at all.
+	if (operation === 'grant_admin' || operation === 'revoke_admin') await requireFounder(db, actor);
+	if (operation === 'revoke_admin' && target.is_founder)
+		throw new ApiError(403, 'founder_protected', 'The founder always stays an admin.');
+	await guardTarget(db, actor, target, operation !== 'revoke_session' || target.id !== actor.id);
+	let edit: D1PreparedStatement;
 	switch (operation) {
 		case 'revoke_session':
 			edit = env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND id = ?').bind(
@@ -321,11 +332,16 @@ export async function communityChange(
 			)
 		);
 	} else if (op === 'add_mod' || op === 'remove_mod' || op === 'transfer_ownership') {
-		const other = await db.first<{ id: string }>(
-			"SELECT id FROM users WHERE handle = ? AND status = 'active'",
+		// Removing a mod works whatever their account status, so a banned or cooling-off mod can
+		// be taken off the list (L11). Adding a mod or an owner needs an active account.
+		const other = await db.first<{ id: string; role: string }>(
+			`SELECT id, role FROM users WHERE handle = ? ${op === 'remove_mod' ? '' : "AND status = 'active'"}`,
 			text(input.handle, 40)
 		);
 		if (!other) throw errors.notFound();
+		if (op === 'remove_mod') await guardTarget(db, actor, other, false);
+		if (op === 'transfer_ownership' && row.owner_id)
+			await guardTarget(db, actor, { id: row.owner_id, role: 'member' }, false);
 		if (op === 'remove_mod') {
 			if (other.id === row.owner_id) throw errors.badRequest();
 			statements.push(

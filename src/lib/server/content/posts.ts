@@ -15,6 +15,7 @@ import { maskText } from './swears.ts';
 import { mentionedHandles, plainExcerpt, renderMarkdown } from './markdown.ts';
 import { moderationWordLists, reviewContent } from '../moderation/review.ts';
 import { unfurl } from './unfurl.ts';
+import { closeTargetStatements } from '../moderation/close.ts';
 import { canPostInHub } from './hubs.ts';
 import {
 	autoQueue,
@@ -1000,7 +1001,9 @@ export async function deletePost(env: Env, me: Actor, id: string) {
 	const statements = [
 		env.DB.prepare(
 			"UPDATE posts SET status = 'deleted', title = NULL, body = '', body_masked = '', body_html = '', body_html_masked = '', images = '[]', link_url = NULL, link_meta = NULL, hub_id = NULL WHERE id = ?"
-		).bind(p.id)
+		).bind(p.id),
+		// Nothing is left to review: open reports and AI review flags close with the post.
+		...closeTargetStatements(env.DB, 'post:' + p.id)
 	];
 	if (listed?.news_item_id && !listed.repost && p.status === 'live')
 		statements.push(

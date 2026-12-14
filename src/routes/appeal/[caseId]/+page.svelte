@@ -35,6 +35,8 @@
 		{#if form?.message}<p role="status">{form.message}</p>{/if}
 		{#if data.decision.status}
 			{#if status[data.decision.status] !== form?.message}<p>{status[data.decision.status]}</p>{/if}
+		{:else if !data.decision.appealable}
+			<p>This is a note from the moderators. It isn’t a strike, so there’s nothing to appeal.</p>
 		{:else}
 			<form method="POST" use:enhance>
 				<input type="hidden" name="_csrf" value={page.data.csrfToken} />
@@ -46,13 +48,22 @@
 			</form>
 		{/if}
 	{:else}
-		<p>Sign in with a provider linked to your account to view this decision.</p>
-		<nav aria-label="Sign-in providers">
-			{#each providers as [id, label] (id)}
-				<a href={'/auth/' + id + '/start?appeal=' + data.caseId}>{label}</a>
-			{/each}
-			<a href={'/signin?next=' + encodeURIComponent('/appeal/' + data.caseId)}>Sign in</a>
-		</nav>
+		{#if data.ban}
+			<p>Sign in with a provider linked to your account to view this decision.</p>
+			<nav aria-label="Sign-in providers">
+				{#each providers as [id, label] (id)}
+					<a href={'/auth/' + id + '/start?appeal=' + data.caseId}>{label}</a>
+				{/each}
+			</nav>
+		{:else}
+			<p>Sign in to view this decision.</p>
+			<Button
+				variant="primary"
+				href={'/signin?next=' + encodeURIComponent('/appeal/' + data.caseId)}
+			>
+				Sign in
+			</Button>
+		{/if}
 	{/if}
 </main>
 

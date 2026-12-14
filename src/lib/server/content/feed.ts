@@ -447,11 +447,12 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 	const authors = new Map(page.authors.map((a) => [a.id, a]));
 	const builds = new Map(page.builds.map((b) => [b.post_id, b]));
 	const mask = masksSwears(me);
-	const extra =
-		mask && page.posts.length
-			? new Set((await moderationWordLists(env).catch(() => ({ masked: [] }))).masked)
-			: undefined;
-	const viewer = { id: me?.id ?? null, mask, extra, votes, bookmarks };
+	const lists = page.posts.length
+		? await moderationWordLists(env).catch(() => ({ masked: [], always: [] }))
+		: null;
+	const extra = lists && mask ? new Set(lists.masked) : undefined;
+	const always = lists ? new Set(lists.always) : undefined;
+	const viewer = { id: me?.id ?? null, mask, extra, always, votes, bookmarks };
 	const seeMature = !!me && canSeeMature(me);
 	const reposter = (p: PostRow) => {
 		const a = authors.get(p.author_id);

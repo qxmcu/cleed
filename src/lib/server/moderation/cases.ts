@@ -1,4 +1,6 @@
 import { FLAIRS } from '../../shared/catalog.ts';
+import { guardTarget } from './founder.ts';
+import { closeTargetStatements } from './close.ts';
 import { SELF_REVIEW_MIN } from '../../shared/policy.ts';
 import { ulid } from '../../shared/ulid.ts';
 import type { SessionUser } from '../auth/session.ts';
@@ -147,6 +149,16 @@ async function decisionEmail(env: Env, user: string, decision: string, message: 
 		});
 }
 
+const REPORTABLE = /^(post|comment|user|community|feedback|career):[0-9A-Za-z_-]{1,40}$/;
+
+/** Content that still exists and isn't deleted; anything else only has reports left to close. */
+async function decidable(env: Env, target: NonNullable<ReturnType<typeof decisionTarget>>) {
+	const row = await env.DB.prepare(`SELECT status FROM ${target.table} WHERE id = ?`)
+		.bind(target.id)
+		.first<{ status: string }>();
+	return !!row && row.status !== 'deleted';
+}
+
 export async function moderate(
 	env: Env,
 	actor: SessionUser,
@@ -158,7 +170,14 @@ export async function moderate(
 	const requested = typeof input.action === 'string' ? input.action : '';
 	if (!ACTIONS.includes(requested) || typeof input.target !== 'string') throw errors.badRequest();
 	const target = decisionTarget(input.target);
-	if (!target) throw errors.badRequest();
+	// Reports on things with no decision of their own (a community, a feedback reply, a career
+	// entry) and on content that was deleted can only be dismissed, which closes them (M1).
+	if (!target || !(await decidable(env, target))) {
+		if (requested !== 'approve' || !REPORTABLE.test(input.target)) throw errors.badRequest();
+		const [reports, labels] = await env.DB.batch(closeTargetStatements(env.DB, input.target));
+		if (!reports?.meta.changes && !labels?.meta.changes) throw errors.notFound();
+		return { ok: true, closed: reports?.meta.changes ?? 0 };
+	}
 	const reason = reasonText(input.reason);
 	const rule =
 		typeof input.rule === 'string' && /^[a-z0-9_:-]{1,60}$/.test(input.rule) ? input.rule : null;
@@ -175,6 +194,14 @@ export async function moderate(
 		target.id
 	);
 	if (!row || row.status === 'deleted') throw errors.notFound();
+	// Founder protection: other admins can't act on the founder or the founder's content, and
+	// only the founder takes account actions (warnings, strikes, bans) against another admin.
+	await guardTarget(
+		db,
+		actor,
+		{ id: row.author_id, role: row.role },
+		['warn', 'nudge', 'strike', ...BAN_ACTIONS, 'mute_24h', 'suspend_7d'].includes(requested)
+	);
 	const profile = target.type === 'user';
 	// A profile has no content to hide, hold or relabel; those actions need a post or comment.
 	if (
@@ -182,6 +209,18 @@ export async function moderate(
 		['hold', 'remove', 'emergency_hide', 'fix_flair', 'mark_mature', 'lock'].includes(requested)
 	)
 		throw errors.badRequest('That action needs a post or comment.');
+	if (requested === 'mark_mature') {
+		// Mature hides a post from every under-18 account, the teen author's own included (M8).
+		const author = await db.first<{ age_band: string | null }>(
+			'SELECT age_band FROM users WHERE id = ?',
+			row.author_id
+		);
+		if (author?.age_band !== '18+')
+			throw errors.badRequest(
+				'Posts by under-18 members can’t be marked Mature. Hold or remove it instead.',
+				'teen_author'
+			);
+	}
 	if (requested === 'hold' && row.status !== 'live')
 		throw new ApiError(409, 'moderation_conflict', 'This item changed. Reload and try again.');
 	const strike = requested === 'strike';
@@ -432,13 +471,32 @@ export async function moderate(
 	// A held post that a moderator approves goes live the same way a new post does.
 	if (action === 'approve' && row.status === 'held' && target.type === 'post')
 		waitUntil(publishApproved(env, target.id, waitUntil, now));
-	if (MEMBER_DECISIONS[action])
-		waitUntil(notifyDecision(env, row.author_id, id, input.target, action));
+	// "Your post is live" only when it really was held or removed; dismissing reports on live
+	// content tells the author nothing (M2). The member's message goes with holds, locks, Mature
+	// and flair changes (L12).
+	const wasHidden = row.status === 'held' || row.status === 'removed';
+	if (MEMBER_DECISIONS[action] && (action !== 'approve' || (wasHidden && !profile)))
+		waitUntil(
+			notifyDecision(env, row.author_id, id, input.target, action, {
+				comment: target.type === 'comment',
+				message: ['hold', 'lock', 'mark_mature', 'fix_flair'].includes(action) ? reason : null
+			})
+		);
 	return { id, action };
 }
 
-async function notifyDecision(env: Env, user: string, id: string, target: string, action: string) {
-	const text = MEMBER_DECISIONS[action]!;
+async function notifyDecision(
+	env: Env,
+	user: string,
+	id: string,
+	target: string,
+	action: string,
+	opts: { comment?: boolean; message?: string | null } = {}
+) {
+	let text = MEMBER_DECISIONS[action]!;
+	if (opts.comment)
+		text = text.replace('your post', 'your comment').replace('Your post', 'Your comment');
+	if (opts.message) text = `${text} Moderator’s note: ${opts.message.slice(0, 300)}`;
 	// Bell and push for every decision (bans included: the bell shows once the ban lifts and the
 	// push reaches the member's devices); bans and suspensions also send an email (spec).
 	await notify(env, {
@@ -632,7 +690,17 @@ export async function expireTrackA(env: Env, now = Date.now(), userId?: string) 
 			).bind(now, decision.id, now),
 			...unban(env, decision, now)
 		]);
-		if (lift?.meta.changes) await recordBanFlag(env, decision.user_id, null);
+		if (lift?.meta.changes) {
+			await recordBanFlag(env, decision.user_id, null);
+			// The member hears about an automatic lift too, like one by a moderator (6·L3).
+			await notify(env, {
+				userId: decision.user_id,
+				type: 'mod_action',
+				target: decision.target,
+				text: 'Your ban has been lifted.',
+				url: '/appeal/' + decision.id
+			}).catch(() => undefined);
+		}
 	}
 	return { checked: due.length };
 }

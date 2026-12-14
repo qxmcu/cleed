@@ -1,6 +1,7 @@
 import { b64url } from '../keys.ts';
 import { decodeCursor, encodeCursor } from '../content/feed.ts';
 import { REPORT_REASONS } from '../../shared/reports.ts';
+import { PUBLIC_DECISIONS_SQL, PUBLIC_LOG_SQL } from '../../shared/policy.ts';
 import type { SessionUser } from '../auth/session.ts';
 import type { Db } from '../db.ts';
 import { errors } from '../errors.ts';
@@ -289,14 +290,18 @@ export async function publicModlog(db: Db, params: URLSearchParams, communityId?
 	end.setUTCMonth(end.getUTCMonth() + 1);
 	const action = params.get('action');
 	const cursor = decodeCursor(params.get('cursor'));
-	const scope =
+	const window =
 		'm.actor_id IS NOT NULL AND m.created_at >= ? AND m.created_at < ? AND ' +
 		(communityId ? 'm.community_id = ?' : '1 = 1');
+	// The list shows decisions and appeal outcomes; the figures count decisions only, so an
+	// appeal never counts twice and admin housekeeping never counts at all (6·M11).
+	const listed = `m.action IN (${PUBLIC_LOG_SQL}) AND ${window}`;
+	const scope = `m.action IN (${PUBLIC_DECISIONS_SQL}) AND ${window}`;
 	const base = [start, end.valueOf(), ...(communityId ? [communityId] : [])];
 	const [rows, stats] = await Promise.all([
 		db.all<LogRow>(
 			`SELECT m.id, m.action, m.rule, m.created_at, m.ai_flagged, m.appeal_status, m.self_review
-			 FROM moderation_actions m WHERE ${scope} AND (? IS NULL OR m.action = ?)
+			 FROM moderation_actions m WHERE ${listed} AND (? IS NULL OR m.action = ?)
 			 ${cursor ? 'AND (m.created_at, m.id) < (?, ?)' : ''}
 			 ORDER BY m.created_at DESC, m.id DESC LIMIT ?`,
 			...base,
@@ -313,12 +318,19 @@ export async function publicModlog(db: Db, params: URLSearchParams, communityId?
 			  ),
 			  ranked AS (
 				SELECT elapsed, row_number() OVER (ORDER BY elapsed) AS n, count(*) OVER () AS total FROM times WHERE elapsed IS NOT NULL
+			  ),
+			  labels AS (
+				SELECT count(*) AS appealed, coalesce(sum(appeal_status = 'overturned'), 0) AS overturned
+				FROM moderation_actions m WHERE m.action = 'ai_label' AND m.actor_id IS NULL
+				AND m.created_at >= ? AND m.created_at < ? AND ${communityId ? '0' : '1'}
 			  )
-			 SELECT count(*) AS total, coalesce(sum(ai_flagged), 0) AS flagged,
-			  coalesce(sum(ai_flagged = 1 AND appeal_status = 'overturned'), 0) AS overturned,
+			 SELECT count(*) AS total, coalesce(sum(ai_flagged), 0) + (SELECT appealed FROM labels) AS flagged,
+			  coalesce(sum(ai_flagged = 1 AND appeal_status = 'overturned'), 0) + (SELECT overturned FROM labels) AS overturned,
 			  (SELECT avg(elapsed) FROM ranked WHERE n IN ((total + 1) / 2, (total + 2) / 2)) AS median
 			 FROM actions`,
-			...base
+			...base,
+			start,
+			end.valueOf()
 		)
 	]);
 	const last = rows[SIZE - 1];

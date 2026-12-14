@@ -17,6 +17,7 @@ import { notify } from '../notify/notify.ts';
 import { privateLabelRows, type PrivateLabel } from '../moderation/queries.ts';
 import { moderationWordLists, reviewContent } from '../moderation/review.ts';
 import { encodeCursor, decodeCursor, PAGE_SIZE } from './feed.ts';
+import { closeTargetStatements } from '../moderation/close.ts';
 import { latestConsent, consentStatement } from '../consent.ts';
 
 export const COMMENT_MAX = 10_000;
@@ -350,7 +351,9 @@ export async function deleteComment(env: Env, me: SessionUser, id: string) {
 		// The post's "N comments" stops counting it (only when this call did the delete).
 		env.DB.prepare(
 			'UPDATE posts SET comment_count = max(0, comment_count - 1) WHERE id = ? AND changes() > 0'
-		).bind(c.post_id)
+		).bind(c.post_id),
+		// Nothing is left to review: open reports and AI review flags close with the comment.
+		...closeTargetStatements(env.DB, 'comment:' + id)
 	]);
 	return { ok: true };
 }

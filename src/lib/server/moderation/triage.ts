@@ -46,7 +46,11 @@ const SOURCES: Record<Exclude<TriageFilter, 'all'>, string> = {
 	reports: `SELECT target AS key, min(created_at) AS created_at, max(priority) AS priority, NULL AS deadline,
 		count(*) AS reports, group_concat(reason) AS reasons
 		FROM reports WHERE status = 'open' GROUP BY target`,
-	ai: `SELECT target AS key, min(created_at) AS created_at, 0 AS priority, NULL AS deadline, 0 AS reports, NULL AS reasons
+	// AI removals and severe safety categories come first (M12).
+	ai: `SELECT target AS key, min(created_at) AS created_at,
+		max(CASE WHEN disposition = 'removed' OR labels LIKE '%child_sexual%' OR labels LIKE '%malware%'
+		              OR labels LIKE '%doxxing%' OR labels LIKE '%"violent_crimes"%' THEN 1 ELSE 0 END) AS priority,
+		NULL AS deadline, 0 AS reports, NULL AS reasons
 		FROM ai_labels WHERE needs_human = 1 AND overturned = 0 GROUP BY target`,
 	held: `SELECT 'post:' || id AS key, created_at, 0 AS priority, NULL AS deadline, 0 AS reports, held_reason AS reasons
 		FROM posts WHERE status = 'held'
@@ -289,7 +293,8 @@ async function reportGroups(db: Db, key: string): Promise<ReportGroup[]> {
 export function suggest(
 	reports: ReportGroup[],
 	labels: PrivateLabel[],
-	status: string | null
+	status: string | null,
+	teenAuthor = false
 ): Suggestion {
 	const top = reports[0];
 	const label = labels.find((l) => l.labels.length);
@@ -310,7 +315,10 @@ export function suggest(
 	]
 		.filter(Boolean)
 		.join(' ');
-	const onlyMature = !!label && label.labels.length === 1 && label.labels[0] === 'mature';
+	// Mature hides a post from under-18s, its own teen author included, so it's never suggested
+	// for a teen's post (M8); hold or remove fit there instead.
+	const onlyMature =
+		!teenAuthor && !!label && label.labels.length === 1 && label.labels[0] === 'mature';
 	return {
 		rule,
 		track: severe ? 'A' : rule ? 'B' : null,
@@ -429,7 +437,7 @@ export async function triageItem(db: Db, viewer: SessionUser, key: string, now =
 		};
 	}
 	const content = await loadContent(db, key);
-	if (!content) throw errors.notFound();
+	if (!content || content.status === 'deleted') return closedTarget(db, key);
 	const [labels, reports, member] = await Promise.all([
 		content.type === 'user'
 			? Promise.resolve([] as PrivateLabel[])
@@ -444,8 +452,53 @@ export async function triageItem(db: Db, viewer: SessionUser, key: string, now =
 		labels,
 		reports,
 		member,
-		suggestion: suggest(reports, labels, content.status)
+		suggestion: suggest(reports, labels, content.status, member?.age_band === '14-17')
 	};
+}
+
+const ORPHAN_KIND: Record<string, string> = {
+	post: 'A deleted post',
+	comment: 'A deleted comment',
+	user: 'A deleted account',
+	community: 'A community',
+	feedback: 'A feedback reply',
+	career: 'A career entry'
+};
+
+/**
+ * Reports on something with no decision of its own (a community, a feedback reply, a career
+ * entry) or on content that was deleted: the panel shows the reports, a link to where the thing
+ * lives, and one action, Dismiss, which closes them (M1).
+ */
+async function closedTarget(db: Db, key: string) {
+	const [type, id = ''] = key.split(':') as [string, string?];
+	if (!ORPHAN_KIND[type]) throw errors.notFound();
+	const [reports, flagged, url] = await Promise.all([
+		reportGroups(db, key),
+		db.first('SELECT 1 FROM ai_labels WHERE target = ? AND needs_human = 1 LIMIT 1', key),
+		orphanUrl(db, type, id)
+	]);
+	if (!reports.length && !flagged) throw errors.notFound();
+	return { kind: 'closed' as const, key, what: ORPHAN_KIND[type]!, url, reports };
+}
+
+async function orphanUrl(db: Db, type: string, id: string): Promise<string | null> {
+	if (type === 'community')
+		return db
+			.first<{ slug: string }>('SELECT slug FROM communities WHERE id = ?', id)
+			.then((row) => (row ? '/c/' + row.slug : null));
+	if (type === 'career')
+		return db
+			.first<{ handle: string }>(
+				'SELECT u.handle FROM career_entries e JOIN users u ON u.id = e.user_id WHERE e.id = ?',
+				id
+			)
+			.then((row) => (row ? '/@' + row.handle : null));
+	if (type === 'feedback')
+		return db
+			.first<{ build_id: string }>('SELECT build_id FROM feedback WHERE id = ?', id)
+			.then((row) => (row ? '/b/' + row.build_id + '/feedback' : null));
+	return null;
 }
 
 export type TriageItem = Awaited<ReturnType<typeof triageItem>>;
@@ -460,9 +513,23 @@ export async function communityItem(db: Db, viewer: SessionUser, key: string) {
 		viewer.id
 	);
 	if (!mod) throw errors.forbidden();
-	const [labels, reports] = await Promise.all([
+	const [labels, reports, state] = await Promise.all([
 		privateLabelRows(db, key, content.moderation_version),
-		reportGroups(db, key)
+		reportGroups(db, key),
+		db.first<{ hidden: number; escalated: number }>(
+			`SELECT ${content.type === 'post' ? '(SELECT community_hidden FROM posts WHERE id = ?)' : "(SELECT status = 'removed' FROM comments WHERE id = ?)"} AS hidden,
+			 EXISTS (SELECT 1 FROM reports WHERE target = ? AND status = 'open' AND escalated_at IS NOT NULL) AS escalated`,
+			content.id,
+			key
+		)
 	]);
-	return { kind: 'community' as const, key, content, labels, reports };
+	return {
+		kind: 'community' as const,
+		key,
+		content,
+		labels,
+		reports,
+		hidden: state?.hidden === 1,
+		escalated: state?.escalated === 1
+	};
 }

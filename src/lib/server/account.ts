@@ -8,6 +8,7 @@
 // and are kept for as long as the law requires. Provider fingerprints are only kept for bans, and
 // those are written when the ban happens, not here.
 import { sendEmail } from './email.ts';
+import { closeAccountStatements } from './moderation/close.ts';
 import { decrypt } from './crypto.ts';
 import { RULES_REMINDER_MS } from '../shared/policy.ts';
 import { ageBand, ageFromBirthYm, parseBirthYm } from '../shared/age.ts';
@@ -19,6 +20,8 @@ const OUTCOME_TTL_MS = 30 * 86_400_000;
 
 export function wipeStatements(env: Env, userId: string): D1PreparedStatement[] {
 	return [
+		// First, while the rows still exist: close the reports and AI flags on everything removed.
+		...closeAccountStatements(env.DB, userId),
 		env.DB.prepare(
 			`UPDATE comments SET status = 'deleted', body = '', body_masked = '', body_html = '',
 			        body_html_masked = '', author_id = NULL

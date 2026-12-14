@@ -3,8 +3,8 @@
 // community breadcrumb and the first page of comments.
 import type { Db } from '../db.ts';
 import type { SessionUser } from '../auth/session.ts';
-import { canSeeMature, canDownvote, masksSwears, isAdmin } from '../permissions.ts';
-import { maskText } from './swears.ts';
+import { canSeeMature, canDownvote, isAdmin } from '../permissions.ts';
+import { line, masking } from './masking.ts';
 import { plainExcerpt } from './markdown.ts';
 import { postUrl } from './posts.ts';
 import { privateLabels } from '../moderation/queries.ts';
@@ -180,7 +180,8 @@ export async function loadPostPage(
 		))
 	)
 		return null;
-	const mask = masksSwears(me);
+	const masks = await masking(db, me);
+	const mask = masks.mask;
 	const labels = await privateLabels(
 		db,
 		'post:' + p.id,
@@ -331,7 +332,7 @@ export async function loadPostPage(
 			id: p.id,
 			url: postUrl(p),
 			type: p.type,
-			title: gone || !title ? null : mask ? maskText(title) : title,
+			title: gone || !title ? null : line(title, masks),
 			html: gone || matureMode === 'hidden' ? '' : mask ? p.body_html_masked : p.body_html,
 			summary: gone || p.is_mature ? '' : plainExcerpt(p.body_masked, 200),
 			flair: p.flair,
@@ -342,7 +343,7 @@ export async function loadPostPage(
 			aiAssisted: p.ai_assisted === 1,
 			aiMark: gone ? null : aiView.label,
 			aiMarkPending: !gone && aiView.pending,
-			canReviewAiMark: !gone && moderator && p.ai_marks >= AI_MARK_THRESHOLD,
+			canReviewAiMark: !gone && moderator && !own && p.ai_marks >= AI_MARK_THRESHOLD,
 			aiMarkKind: aiMarkKind(minorAuthor),
 			myAiMark: !!myAiMark,
 			canAiMark:
@@ -375,8 +376,8 @@ export async function loadPostPage(
 			build:
 				build && !gone
 					? {
-							name: mask ? maskText(build.name) : build.name,
-							oneLiner: mask ? maskText(build.one_liner) : build.one_liner,
+							name: line(build.name, masks),
+							oneLiner: line(build.one_liner, masks),
 							status: build.build_status,
 							links: safeJson(build.links),
 							stack: safeJson(build.stack),
