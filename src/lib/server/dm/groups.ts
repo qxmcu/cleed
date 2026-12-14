@@ -21,12 +21,14 @@ import {
 	GROUPS_PER_DAY
 } from '../../shared/groups.ts';
 import { isMinor } from './rules.ts';
-import { publish } from './relay.ts';
+import { kick, publish } from './relay.ts';
 import {
 	appendStatements,
 	bodyEnc,
 	loadMembership,
 	requireDmTerms,
+	GROUP_NOTIFY_INLINE,
+	notifyGroups,
 	type ConversationRow,
 	type MemberRow,
 	type Wait
@@ -71,6 +73,18 @@ async function communityRole(db: Db, me: SessionUser, communityId: string) {
 	);
 }
 
+/** Handles as typed ("@Asha", "asha"), cleaned and de-duplicated; invalid ones are dropped. */
+function cleanHandles(raw: unknown): string[] {
+	return [
+		...new Set(
+			(Array.isArray(raw) ? raw : [])
+				.filter((h): h is string => typeof h === 'string')
+				.map((h) => h.trim().replace(/^@/, '').toLowerCase())
+				.filter((h) => /^[a-z0-9_-]{1,30}$/.test(h))
+		)
+	].slice(0, GROUP_ADD_BATCH);
+}
+
 export async function createGroup(
 	env: Env,
 	db: Db,
@@ -103,6 +117,10 @@ export async function createGroup(
 	);
 	if ((today?.n ?? 0) >= GROUPS_PER_DAY)
 		throw fail(429, 'group_daily', `You can start up to ${GROUPS_PER_DAY} groups a day.`);
+	// Check the people first, so a typo never leaves an empty group behind (7·M9).
+	const typed = Array.isArray(raw.handles) ? raw.handles : [];
+	if (typed.length && !cleanHandles(typed).length)
+		throw errors.badRequest('Add people by their @handle.', 'group_handles');
 	const id = ulid(now);
 	const teen = isMinor(me) ? 'teen' : 'none';
 	const statements = [
@@ -138,14 +156,7 @@ export async function addMembers(
 	const g = await loadGroup(db, me, groupId);
 	if (!canManage(g))
 		throw errors.forbidden('Only the group’s owner and moderators can add people.');
-	const handles = [
-		...new Set(
-			(Array.isArray(raw.handles) ? raw.handles : [])
-				.filter((h): h is string => typeof h === 'string')
-				.map((h) => h.trim().replace(/^@/, '').toLowerCase())
-				.filter((h) => /^[a-z0-9_-]{1,30}$/.test(h))
-		)
-	].slice(0, GROUP_ADD_BATCH);
+	const handles = cleanHandles(raw.handles);
 	if (!handles.length) throw errors.badRequest('Add at least one person.', 'group_handles');
 	const marks = handles.map(() => '?').join(',');
 	const people = await db.all<{
@@ -197,15 +208,24 @@ export async function addMembers(
 			...ok.map((p) =>
 				// Invited people land in Requests with one unread, and see messages from now on.
 				env.DB.prepare(
-					`INSERT OR IGNORE INTO dm_members (conversation_id, user_id, folder, role, unread, cleared_seq, last_read_seq, last_message_at)
-					 VALUES (?, ?, 'requests', 'member', 1, ?, ?, ?)`
+					`INSERT OR IGNORE INTO dm_members (conversation_id, user_id, folder, role, unread, cleared_seq, last_read_seq, last_message_at, notify_due)
+					 VALUES (?, ?, 'requests', 'member', 1, ?, ?, ?, 1)`
 				).bind(g.id, p.id, g.last_seq, g.last_seq, now)
+			),
+			// An invite from the owner or a mod lifts an earlier removal.
+			...ok.map((p) =>
+				env.DB.prepare('DELETE FROM dm_group_bans WHERE conversation_id = ? AND user_id = ?').bind(
+					g.id,
+					p.id
+				)
 			),
 			env.DB.prepare(
 				`UPDATE dm_conversations SET member_count = (SELECT COUNT(*) FROM dm_members WHERE conversation_id = ?1), version = version + 1 WHERE id = ?1`
 			).bind(g.id)
 		]);
 		wait(publish(env, g.id, { t: 'changed', v: g.version + 1 }));
+		// Invited people hear about it (7·M10): the first few now, the rest from the job.
+		wait(notifyGroups(env, { budget: GROUP_NOTIFY_INLINE }).catch(() => 0));
 	}
 	return { added: ok.map((p) => p.handle), skipped };
 }
@@ -229,6 +249,22 @@ export async function joinGroup(
 	const role = await communityRole(db, me, g.community_id);
 	if (!role?.member && !role?.mod)
 		throw errors.forbidden('Join the community first to join its group chat.');
+	// Someone a group's owner or mods removed needs a new invite to come back (7·M7).
+	if (
+		await db.first(
+			'SELECT 1 FROM dm_group_bans WHERE conversation_id = ? AND user_id = ?',
+			g.id,
+			me.id
+		)
+	)
+		throw errors.forbidden('The group’s moderators removed you. Ask them for an invite.');
+	const banned = await db.first(
+		'SELECT 1 FROM community_bans WHERE community_id = ? AND user_id = ? AND (expires_at IS NULL OR expires_at > ?)',
+		g.community_id,
+		me.id,
+		now
+	);
+	if (banned) throw errors.forbidden('You are banned from that community.');
 	if (isMinor(me) !== (g.teen !== 'none'))
 		throw errors.forbidden(
 			g.teen !== 'none'
@@ -333,6 +369,7 @@ export async function leaveGroup(
 		statements.push(...(await systemMessage(env, g, `${me.displayName} left.`, now)));
 	await env.DB.batch(statements);
 	wait(publish(env, g.id, { t: 'changed', v: g.version + 1 }));
+	wait(kick(env, g.id, me.id));
 	return { ok: true };
 }
 
@@ -364,11 +401,16 @@ export async function removeMember(
 		env.DB.prepare(
 			'UPDATE dm_conversations SET member_count = max(0, member_count - 1) WHERE id = ?'
 		).bind(g.id),
+		env.DB.prepare(
+			'INSERT OR IGNORE INTO dm_group_bans (conversation_id, user_id, created_at) VALUES (?, ?, ?)'
+		).bind(g.id, userId, now),
 		...(target.folder === 'requests'
 			? []
 			: await systemMessage(env, g, `${target.display_name} was removed.`, now))
 	]);
 	wait(publish(env, g.id, { t: 'changed', v: g.version + 1 }));
+	// Their open chat stops getting live updates at once (7·L4).
+	wait(kick(env, g.id, userId));
 	return { ok: true };
 }
 
@@ -467,4 +509,66 @@ export async function communityGroups(db: Db, me: SessionUser | null, communityI
 			teen
 		)
 	).map((g) => ({ id: g.id, name: g.name, members: g.member_count, joined: !!g.joined }));
+}
+
+/**
+ * Takes a member out of group chats: every group (account deletion) or one community's groups
+ * (they left it, blocked it or were banned from it, 7·M7). With `ownerOnly` (a site ban) they
+ * stay a member but hand over the groups they own (7·M8). An owner hands a group to the
+ * longest-serving mod, else the longest-serving member; a group left empty is deleted.
+ */
+export async function departGroups(
+	env: Env,
+	userId: string,
+	opts: { communityId?: string; ownerOnly?: boolean; teenOnly?: boolean } = {}
+): Promise<number> {
+	const groups = await env.DB.prepare(
+		`SELECT m.conversation_id AS id, m.role FROM dm_members m JOIN dm_conversations c ON c.id = m.conversation_id
+		  WHERE m.user_id = ? AND c.kind = 'group' ${opts.communityId ? 'AND c.community_id = ?' : ''}
+		  ${opts.ownerOnly ? "AND m.role = 'owner'" : ''} ${opts.teenOnly ? "AND c.teen != 'none'" : ''} LIMIT 50`
+	)
+		.bind(userId, ...(opts.communityId ? [opts.communityId] : []))
+		.all<{ id: string; role: string }>();
+	if (!groups.results.length) return 0;
+	const statements: D1PreparedStatement[] = [];
+	for (const g of groups.results) {
+		if (g.role === 'owner') {
+			const next = await env.DB.prepare(
+				`SELECT user_id FROM dm_members WHERE conversation_id = ? AND user_id != ? AND folder != 'requests'
+				  ORDER BY CASE role WHEN 'mod' THEN 0 ELSE 1 END, rowid LIMIT 1`
+			)
+				.bind(g.id, userId)
+				.first<{ user_id: string }>();
+			if (!next) {
+				if (!opts.ownerOnly)
+					statements.push(env.DB.prepare('DELETE FROM dm_conversations WHERE id = ?').bind(g.id));
+				continue;
+			}
+			statements.push(
+				env.DB.prepare(
+					"UPDATE dm_members SET role = 'owner' WHERE conversation_id = ? AND user_id = ?"
+				).bind(g.id, next.user_id)
+			);
+			if (opts.ownerOnly)
+				statements.push(
+					env.DB.prepare(
+						"UPDATE dm_members SET role = 'member' WHERE conversation_id = ? AND user_id = ?"
+					).bind(g.id, userId)
+				);
+		}
+		if (!opts.ownerOnly)
+			statements.push(
+				env.DB.prepare('DELETE FROM dm_members WHERE conversation_id = ? AND user_id = ?').bind(
+					g.id,
+					userId
+				),
+				env.DB.prepare(
+					`UPDATE dm_conversations SET member_count = (SELECT COUNT(*) FROM dm_members WHERE conversation_id = ?1),
+					 version = version + 1 WHERE id = ?1`
+				).bind(g.id)
+			);
+	}
+	if (statements.length) await env.DB.batch(statements);
+	if (!opts.ownerOnly) for (const g of groups.results) await kick(env, g.id, userId);
+	return groups.results.length;
 }

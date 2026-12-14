@@ -29,12 +29,19 @@ import {
 	dmAllows,
 	type DmTeen
 } from '../../shared/dm.ts';
-import { eligibility, ELIGIBILITY_MESSAGE, pairKey, type Person } from './rules.ts';
+import {
+	eligibility,
+	ELIGIBILITY_MESSAGE,
+	isMinor,
+	mutualFollow,
+	pairKey,
+	type Person
+} from './rules.ts';
 import { checkDmMessage } from './safety.ts';
 import { publish, kick } from './relay.ts';
 import { libraryGif } from '../content/gifs.ts';
 import { GIPHY_KEY, giphyEnabled, giphyUrl, verifyGiphy } from '../content/giphy.ts';
-import { archiveBefore, type ArchivedMessage } from './storage.ts';
+import { archiveBefore, deleteOrphanDmMedia, type ArchivedMessage } from './storage.ts';
 
 type Wait = (p: Promise<unknown>) => void;
 
@@ -74,6 +81,7 @@ type ConversationRow = {
 	teen: DmTeen;
 	trusted_id: string | null;
 	last_seq: number;
+	request_seq: number;
 	version: number;
 	last_message_at: number | null;
 	created_at: number;
@@ -185,6 +193,9 @@ async function sendable(db: Db, me: SessionUser, c: ConversationRow & Partial<Me
 		if (c.folder === 'requests')
 			throw new ApiError(409, 'dm_waiting', 'Join the group to send messages.');
 		if (me.status !== 'active') throw errors.forbidden();
+		// Groups never mix ages: a member who turned 18 can read and leave a teen group, not send.
+		if ((c.teen !== 'none') !== isMinor(me))
+			throw new ApiError(403, 'dm_closed', 'This group is for members under 18.');
 		return null;
 	}
 	if (c.state !== 'active')
@@ -217,6 +228,7 @@ export function appendStatements(
 		replyTo?: string | null;
 		mediaSha?: string | null;
 		mediaAlt?: string | null;
+		clientId?: string | null;
 		now: number;
 	}
 ) {
@@ -225,8 +237,8 @@ export function appendStatements(
 			`UPDATE dm_conversations SET last_seq = last_seq + 1, version = version + 1, last_message_at = ? WHERE id = ?`
 		).bind(m.now, c.id),
 		env.DB.prepare(
-			`INSERT INTO dm_messages (id, conversation_id, seq, sender_id, kind, body_enc, reply_to, media_sha, media_alt, version, created_at)
-			 SELECT ?, id, last_seq, ?, ?, ?, ?, ?, ?, version, ? FROM dm_conversations WHERE id = ?`
+			`INSERT INTO dm_messages (id, conversation_id, seq, sender_id, kind, body_enc, reply_to, media_sha, media_alt, client_id, version, created_at)
+			 SELECT ?, id, last_seq, ?, ?, ?, ?, ?, ?, ?, version, ? FROM dm_conversations WHERE id = ?`
 		).bind(
 			m.id,
 			m.sender,
@@ -235,6 +247,7 @@ export function appendStatements(
 			m.replyTo ?? null,
 			m.mediaSha ?? null,
 			m.mediaAlt ?? null,
+			m.clientId ?? null,
 			m.now,
 			c.id
 		),
@@ -247,7 +260,11 @@ export function appendStatements(
 			`UPDATE dm_members SET last_message_at = ?2,
 			   last_read_seq = CASE WHEN user_id = ?1 THEN (SELECT last_seq FROM dm_conversations WHERE id = ?3) ELSE last_read_seq END,
 			   unread = CASE WHEN user_id = ?1 OR ?4 = 'system' THEN unread ELSE unread + 1 END,
-			   folder = CASE WHEN folder = 'hidden' THEN 'inbox' ELSE folder END
+			   folder = CASE WHEN folder = 'hidden' THEN 'inbox' ELSE folder END,
+			   -- Group members this message reaches (at most once per GROUP_FANOUT_MS each) are
+			   -- queued for a push; direct chats notify straight away instead (7·M10).
+			   notify_due = CASE WHEN user_id != ?1 AND ?4 != 'system' AND muted = 0 AND folder != 'requests'
+			                 AND (SELECT kind FROM dm_conversations WHERE id = ?3) = 'group' THEN 1 ELSE notify_due END
 			 WHERE conversation_id = ?3
 			   AND (user_id = ?1 OR unread = 0 OR last_message_at < ?2 - ?5
 			        OR (SELECT kind FROM dm_conversations WHERE id = ?3) != 'group')`
@@ -301,8 +318,8 @@ export async function startConversation(
 
 	if (e.mode === 'request') {
 		const sent = await db.first<{ n: number }>(
-			`SELECT count(*) AS n FROM dm_conversations INDEXED BY dm_conversations_requester
-			  WHERE requester_id = ? AND created_at >= ?`,
+			`SELECT count(*) AS n FROM dm_conversations INDEXED BY dm_conversations_requested
+			  WHERE requester_id = ? AND requested_at >= ?`,
 			me.id,
 			now - 86_400_000
 		);
@@ -330,8 +347,17 @@ export async function startConversation(
 		// A closed conversation (for example a removed Trusted colleague) opens again.
 		statements.push(
 			env.DB.prepare(
-				`UPDATE dm_conversations SET state = ?, requester_id = ?, teen = ?, trusted_id = ? WHERE id = ?`
-			).bind(direct ? 'active' : 'request', me.id, e.teen, e.trustedId, id),
+				`UPDATE dm_conversations SET state = ?, requester_id = ?, teen = ?, trusted_id = ?,
+				 requested_at = ?, request_seq = CASE WHEN ? THEN request_seq ELSE last_seq + 1 END WHERE id = ?`
+			).bind(
+				direct ? 'active' : 'request',
+				me.id,
+				e.teen,
+				e.trustedId,
+				direct ? null : now,
+				direct ? 1 : 0,
+				id
+			),
 			env.DB.prepare(
 				`UPDATE dm_members SET folder = CASE WHEN user_id = ? OR ? THEN 'inbox' ELSE 'requests' END WHERE conversation_id = ?`
 			).bind(me.id, direct ? 1 : 0, id)
@@ -339,8 +365,8 @@ export async function startConversation(
 	} else {
 		statements.push(
 			env.DB.prepare(
-				`INSERT INTO dm_conversations (id, pair_key, requester_id, state, teen, trusted_id, created_at)
-				 VALUES (?, ?, ?, ?, ?, ?, ?)`
+				`INSERT INTO dm_conversations (id, pair_key, requester_id, state, teen, trusted_id, requested_at, created_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
 			).bind(
 				id,
 				pairKey(me.id, other!.id),
@@ -348,6 +374,7 @@ export async function startConversation(
 				direct ? 'active' : 'request',
 				e.teen,
 				e.trustedId,
+				direct ? null : now,
 				now
 			),
 			env.DB.prepare(
@@ -398,6 +425,58 @@ export async function startConversation(
 	return { id, state: direct ? 'active' : 'request' };
 }
 
+// ───────────────────────────── Group notifications ─────────────────────────────
+
+/** Group members told right after a message; the rest wait for the group-notify job. */
+export const GROUP_NOTIFY_INLINE = 2;
+/** Members told per run of the group-notify job (each costs a few queries). */
+export const GROUP_NOTIFY_JOB = 12;
+
+/**
+ * Sends the pushes queued by group messages and invites (dm_members.notify_due): claims a few
+ * members at once, so two runs never notify the same member twice. No message text is sent,
+ * only the group's name, and a member who muted the group is skipped.
+ */
+export async function notifyGroups(
+	env: Env,
+	opts: { budget: number; flush?: boolean },
+	now = Date.now()
+): Promise<number> {
+	const claimed = await env.DB.prepare(
+		`UPDATE dm_members SET notify_due = 0
+		  WHERE rowid IN (SELECT rowid FROM dm_members INDEXED BY dm_members_notify_due WHERE notify_due = 1 LIMIT ?)
+		  RETURNING conversation_id, user_id, folder, muted`
+	)
+		.bind(opts.budget)
+		.all<{ conversation_id: string; user_id: string; folder: string; muted: number }>();
+	const rows = claimed.results.filter((r) => !r.muted);
+	if (!rows.length) return 0;
+	const ids = [...new Set(rows.map((r) => r.conversation_id))];
+	const names = await env.DB.prepare(
+		`SELECT id, name FROM dm_conversations WHERE id IN (${ids.map(() => '?').join(',')})`
+	)
+		.bind(...ids)
+		.all<{ id: string; name: string | null }>();
+	for (const r of rows) {
+		const name = names.results.find((n) => n.id === r.conversation_id)?.name ?? 'a group';
+		const invite = r.folder === 'requests';
+		await notify(
+			env,
+			{
+				userId: r.user_id,
+				type: invite ? 'dm_request' : 'dm',
+				target: `dm:${r.conversation_id}`,
+				groupKey: `dm:${r.conversation_id}`,
+				text: invite ? `You were added to ${name}` : `New messages in ${name}`,
+				url: invite ? '/messages?folder=requests' : `/messages/${r.conversation_id}`
+			},
+			now,
+			{ flush: opts.flush ?? true }
+		).catch(() => undefined);
+	}
+	return rows.length;
+}
+
 // ───────────────────────────── Requests ─────────────────────────────
 
 export async function answerRequest(
@@ -443,12 +522,29 @@ export async function sendMessage(
 	db: Db,
 	me: SessionUser,
 	conversationId: string,
-	input: { text?: unknown; replyTo?: unknown; image?: unknown; gif?: unknown },
+	input: { text?: unknown; replyTo?: unknown; image?: unknown; gif?: unknown; clientId?: unknown },
 	wait: Wait,
 	now = Date.now()
 ) {
 	await requireDmTerms(env, me);
 	const c = await loadMembership(db, me, conversationId);
+	// A retry of a message that was already stored returns it instead of sending it again (7·M6).
+	const clientId =
+		typeof input.clientId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(input.clientId)
+			? input.clientId
+			: null;
+	const repeat = async () => {
+		if (!clientId) return null;
+		const row = await db.first<{ id: string }>(
+			'SELECT id FROM dm_messages WHERE conversation_id = ? AND sender_id = ? AND client_id = ?',
+			c.id,
+			me.id,
+			clientId
+		);
+		return row ? ((await messagesById(env, db, me, c, [row.id]))[0] ?? null) : null;
+	};
+	const earlier = await repeat();
+	if (earlier) return earlier;
 	await sendable(db, me, c);
 	const text = cleanText(input.text);
 	let image =
@@ -511,19 +607,29 @@ export async function sendMessage(
 			? input.replyTo
 			: null;
 	const id = ulid(now);
-	await env.DB.batch(
-		appendStatements(env, c, {
-			id,
-			sender: me.id,
-			kind: image ? 'image' : 'text',
-			bodyEnc: text ? await bodyEnc(env, text) : null,
-			replyTo,
-			mediaSha: image ? (image.sha as string) : null,
-			mediaAlt: image ? (image.alt as string).trim().slice(0, 300) : null,
-			now
-		})
-	);
+	try {
+		await env.DB.batch(
+			appendStatements(env, c, {
+				id,
+				sender: me.id,
+				kind: image ? 'image' : 'text',
+				bodyEnc: text ? await bodyEnc(env, text) : null,
+				replyTo,
+				mediaSha: image ? (image.sha as string) : null,
+				mediaAlt: image ? (image.alt as string).trim().slice(0, 300) : null,
+				clientId,
+				now
+			})
+		);
+	} catch (problem) {
+		// Two copies of the same send raced: the other one was stored, so return it.
+		const stored = /UNIQUE/i.test(String(problem)) ? await repeat() : null;
+		if (stored) return stored;
+		throw problem;
+	}
 	wait(publish(env, c.id, { t: 'changed', v: c.version + 1 }));
+	// The first few group members hear about it now; the group-notify job sends the rest.
+	if (c.kind === 'group') wait(notifyGroups(env, { budget: GROUP_NOTIFY_INLINE }).catch(() => 0));
 	const other = c.kind === 'group' ? null : otherId(c.pair_key, me.id);
 	if (other)
 		wait(
@@ -681,6 +787,8 @@ export async function deleteMessage(
 		now
 	);
 	await db.run('DELETE FROM dm_reactions WHERE message_id = ?', m.id);
+	// A photo deleted for everyone leaves storage once no other message uses it (7·M5).
+	if (m.media_sha) wait(deleteOrphanDmMedia(env, [m.media_sha]).catch(() => 0));
 	wait(publish(env, m.conversation_id, { t: 'changed', v: 0 }));
 	return { ok: true };
 }
@@ -724,14 +832,19 @@ export async function markRead(
 	const upTo =
 		typeof seq === 'number' && Number.isSafeInteger(seq) ? Math.min(seq, c.last_seq) : c.last_seq;
 	if (upTo <= c.last_read_seq && c.unread === 0) return { ok: true };
-	await db.run(
-		`UPDATE dm_members SET last_read_seq = MAX(last_read_seq, ?),
-		   unread = (SELECT count(*) FROM dm_messages WHERE conversation_id = ?2 AND seq > MAX(?1, dm_members.last_read_seq) AND sender_id IS NOT ?3 AND kind != 'system')
-		 WHERE conversation_id = ?2 AND user_id = ?3`,
-		upTo,
-		c.id,
-		me.id
-	);
+	await env.DB.batch([
+		env.DB.prepare(
+			`UPDATE dm_members SET last_read_seq = MAX(last_read_seq, ?),
+			   unread = (SELECT count(*) FROM dm_messages WHERE conversation_id = ?2 AND seq > MAX(?1, dm_members.last_read_seq) AND sender_id IS NOT ?3 AND kind != 'system'),
+			   notify_due = 0
+			 WHERE conversation_id = ?2 AND user_id = ?3`
+		).bind(upTo, c.id, me.id),
+		// Pushes still waiting for this chat are dropped once it's read (7·M4).
+		env.DB.prepare(
+			`DELETE FROM notify_outbox WHERE id IN (SELECT id FROM notify_outbox INDEXED BY notify_outbox_user
+			   WHERE user_id = ? AND json_extract(payload, '$.group') = ? LIMIT 50)`
+		).bind(me.id, `dm:${c.id}`)
+	]);
 	if (readReceipts(me) && c.state === 'active')
 		wait(publish(env, c.id, { t: 'read', u: me.id, seq: upTo }));
 	return { ok: true };
@@ -748,6 +861,19 @@ export async function clearConversation(
 	now = Date.now()
 ) {
 	const c = await loadMembership(db, me, conversationId);
+	// Clearing a group invitation declines it, instead of leaving a hidden member behind (7·L11).
+	if (c.kind === 'group' && c.folder === 'requests') {
+		await env.DB.batch([
+			env.DB.prepare('DELETE FROM dm_members WHERE conversation_id = ? AND user_id = ?').bind(
+				c.id,
+				me.id
+			),
+			env.DB.prepare(
+				`UPDATE dm_conversations SET member_count = (SELECT COUNT(*) FROM dm_members WHERE conversation_id = ?1) WHERE id = ?1`
+			).bind(c.id)
+		]);
+		return { ok: true };
+	}
 	await db.run(
 		`UPDATE dm_members SET cleared_seq = ?, cleared_at = ?, unread = 0, folder = 'hidden'
 		  WHERE conversation_id = ? AND user_id = ?`,
@@ -777,9 +903,15 @@ export async function onBlock(env: Env, db: Db, a: string, b: string) {
 		pairKey(a, b)
 	);
 	if (!c) return;
-	await env.DB.prepare('UPDATE dm_conversations SET version = version + 1 WHERE id = ?')
-		.bind(c.id)
-		.run();
+	await env.DB.batch([
+		env.DB.prepare('UPDATE dm_conversations SET version = version + 1 WHERE id = ?').bind(c.id),
+		// The blocker's unread count clears, and a request from the blocked person leaves Requests
+		// (it can't be answered while the block stands), so no badge is stuck at 1 (7·M2).
+		env.DB.prepare(
+			`UPDATE dm_members SET unread = 0, folder = CASE WHEN folder = 'requests' THEN 'hidden' ELSE folder END
+			 WHERE conversation_id = ? AND user_id = ?`
+		).bind(c.id, a)
+	]);
 	await kick(env, c.id, null);
 }
 
@@ -964,7 +1096,10 @@ async function archivedView(
 
 /** A receiver who hasn't accepted sees only the request's first message (and the safety notice). */
 function visibleLimit(c: ConversationRow & MemberRow, me: SessionUser) {
-	return c.state !== 'active' && c.requester_id !== me.id ? 'AND seq <= 2' : '';
+	// A request's receiver sees up to its first message (and the teen notice before it).
+	return c.state !== 'active' && c.requester_id !== me.id
+		? `AND seq <= ${Number(c.request_seq) + 1}`
+		: '';
 }
 
 async function messagesById(env: Env, db: Db, me: SessionUser, c: ConversationRow, ids: string[]) {
@@ -1083,8 +1218,18 @@ async function conversationView(env: Env, db: Db, me: SessionUser, c: Conversati
 		/* default on */
 	}
 	const trustedActive = trusted?.status === 'active';
+	// Two under-18s keep chatting only while they follow each other (or are Trusted
+	// colleagues): after an unfollow the chat shows as closed instead of failing every send (7·L8).
+	const teenUnfollowed =
+		c.teen === 'teen' &&
+		c.state === 'active' &&
+		!trustedActive &&
+		!(await mutualFollow(db, me.id, otherUser));
 	const closed =
-		c.state === 'closed' || (c.teen === 'mixed' && !trustedActive) || other?.status !== 'active';
+		c.state === 'closed' ||
+		(c.teen === 'mixed' && !trustedActive) ||
+		teenUnfollowed ||
+		other?.status !== 'active';
 	return {
 		id: c.id,
 		state: c.state === 'declined' ? 'request' : c.state,
@@ -1203,11 +1348,12 @@ export async function inbox(
 		teen: DmTeen;
 		trusted_id: string | null;
 		last_seq: number;
+		request_seq: number;
 		kind: 'direct' | 'group';
 		name: string | null;
 	}>(
 		`SELECT m.conversation_id, m.unread, m.last_message_at, m.muted, m.cleared_seq,
-		        c.state, c.requester_id, c.pair_key, c.teen, c.trusted_id, c.last_seq, c.kind, c.name
+		        c.state, c.requester_id, c.pair_key, c.teen, c.trusted_id, c.last_seq, c.request_seq, c.kind, c.name
 		   FROM dm_members m INDEXED BY dm_members_folder JOIN dm_conversations c ON c.id = m.conversation_id
 		  WHERE m.user_id = ? AND m.folder = ? ${after ? 'AND (m.last_message_at, m.conversation_id) < (?, ?)' : ''}
 		  ORDER BY m.last_message_at DESC, m.conversation_id DESC LIMIT ?`,
@@ -1233,18 +1379,30 @@ export async function inbox(
 			...page.flatMap((r) => [
 				r.conversation_id,
 				r.kind !== 'group' && r.state !== 'active' && r.requester_id !== me.id
-					? Math.min(r.last_seq, 2)
+					? Math.min(r.last_seq, r.request_seq + 1)
 					: r.last_seq
 			])
 		)
 	]);
+	// A last message I deleted for myself isn't shown as the preview (7·L12).
+	const hiddenLast = lasts.length
+		? new Set(
+				(
+					await db.all<{ message_id: string }>(
+						`SELECT message_id FROM dm_hidden WHERE user_id = ? AND message_id IN (${lasts.map(() => '?').join(',')})`,
+						me.id,
+						...lasts.map((l) => l.id)
+					)
+				).map((h) => h.message_id)
+			)
+		: new Set<string>();
 	const mask = masksSwears(me);
 	const items = [];
 	for (const r of page) {
 		const u = users.find((x) => x.id === otherId(r.pair_key, me.id));
 		const last = lasts.find((l) => l.conversation_id === r.conversation_id);
 		const lastText =
-			!last || last.seq <= r.cleared_seq
+			!last || last.seq <= r.cleared_seq || hiddenLast.has(last.id)
 				? null
 				: last.deleted_at
 					? 'Message deleted'

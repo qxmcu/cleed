@@ -43,7 +43,12 @@ export function releaseTime(prefs: UserPrefs, now = Date.now()): number {
 	return release - (release % 60_000);
 }
 
-export async function deliver(env: Env, d: Delivery, now = Date.now()): Promise<void> {
+export async function deliver(
+	env: Env,
+	d: Delivery,
+	now = Date.now(),
+	opts: { flush?: boolean } = {}
+): Promise<void> {
 	const channels = (['push', 'telegram', 'discord'] as const).filter((c) =>
 		channelEnabled(d.prefs, d.type, c)
 	);
@@ -59,6 +64,6 @@ export async function deliver(env: Env, d: Delivery, now = Date.now()): Promise<
 		)
 	);
 	// Outside quiet hours it goes out now (bundling still applies); otherwise the job sends it.
-	if (sendAfter <= now)
+	if (sendAfter <= now && opts.flush !== false)
 		await flushOutbox(env, { userId: d.userId, now, budget: 6 }).catch(() => undefined);
 }

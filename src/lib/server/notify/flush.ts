@@ -50,8 +50,14 @@ export function bundle(items: Payload[]): {
 			: `${items.length} new notifications`;
 	// One link only when every item points at the same page; otherwise the notifications list.
 	const urls = new Set(items.map((p) => p.url));
+	// Messages from several chats open the inbox (DMs aren't listed under notifications, 7·M4).
+	const messagesOnly = items.every((p) => p.type === 'dm' || p.type === 'dm_request');
 	const url =
-		groups.size === 1 && urls.size === 1 && items[0]!.url ? items[0]!.url : '/notifications';
+		groups.size === 1 && urls.size === 1 && items[0]!.url
+			? items[0]!.url
+			: messagesOnly
+				? '/messages'
+				: '/notifications';
 	return { title: 'Cleed', body, url, tag: only ?? 'bundle' };
 }
 

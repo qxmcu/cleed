@@ -23,7 +23,7 @@ export async function loadShellUser(env: Env, db: Db, me: SessionUser): Promise<
 		),
 		db.first<{ c: number }>(
 			`SELECT count(*) AS c FROM (SELECT 1 FROM dm_members INDEXED BY dm_members_unread
-			  WHERE user_id = ? AND unread > 0 AND folder != 'hidden' LIMIT 100)`,
+			  WHERE user_id = ? AND unread > 0 AND folder != 'hidden' AND muted = 0 LIMIT 100)`,
 			me.id
 		)
 	]);

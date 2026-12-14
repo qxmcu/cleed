@@ -26,7 +26,18 @@ export async function pruneDms(env: Env, now = Date.now()) {
 			      AND m.seq <= k.cleared_seq
 			    LIMIT ${BATCH})`
 		).bind(cutoff),
-		// Conversations nobody is in any more.
+		// Archived blocks (messages older than 90 days, packed) follow the same rule: a block goes
+		// once every remaining member cleared past its last message 30+ days ago (7·L3).
+		env.DB.prepare(
+			`DELETE FROM dm_archives WHERE (conversation_id, to_seq) IN (
+			   SELECT a.conversation_id, a.to_seq FROM dm_members k INDEXED BY dm_members_cleared
+			     JOIN dm_archives a ON a.conversation_id = k.conversation_id
+			    WHERE k.cleared_at < ?1 AND a.to_seq <= k.cleared_seq
+			      AND NOT EXISTS (SELECT 1 FROM dm_members o WHERE o.conversation_id = k.conversation_id
+			                       AND o.user_id != k.user_id AND (o.cleared_at IS NULL OR o.cleared_at >= ?1 OR o.cleared_seq < a.to_seq))
+			    LIMIT 50)`
+		).bind(cutoff),
+		// Conversations nobody is in any more (their archived blocks go with them).
 		env.DB.prepare(
 			`DELETE FROM dm_conversations WHERE id IN (
 			   SELECT c.id FROM dm_conversations c WHERE NOT EXISTS (SELECT 1 FROM dm_members m WHERE m.conversation_id = c.id)

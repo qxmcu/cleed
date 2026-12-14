@@ -6,6 +6,7 @@ import { Db } from '../db.ts';
 import { errors } from '../errors.ts';
 import { contentTarget } from './review.ts';
 import { notify } from '../notify/notify.ts';
+import { departGroups } from '../dm/groups.ts';
 
 type Scope = {
 	id: string;
@@ -407,6 +408,9 @@ export async function communityAction(
 	]);
 	if (!changed?.meta.changes) throw errors.badRequest('The community action could not be applied.');
 	if (after.length) await env.DB.batch(after);
+	// A community ban also takes the member out of the community's group chats (7·M7).
+	if (action === 'ban' && target.startsWith('user:'))
+		await departGroups(env, target.slice(5), { communityId: id });
 	// The member hears about community decisions on their content and on their membership (L14).
 	const notice = COMMUNITY_NOTICE[action];
 	const noticeUser = author?.id ?? (target.startsWith('user:') ? target.slice(5) : null);

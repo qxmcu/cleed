@@ -200,11 +200,20 @@ export class Chat {
 		this.pending = this.pending.filter((p) => p.tempId !== tempId);
 	}
 
-	async #deliver(tempId: string) {
+	// Sends go out one at a time, in the order they were written, so they arrive in order (7·M6).
+	#queue: Promise<void> = Promise.resolve();
+	#deliver(tempId: string) {
+		const next = this.#queue.then(() => this.#deliverNow(tempId));
+		this.#queue = next.catch(() => undefined);
+		return next;
+	}
+
+	async #deliverNow(tempId: string) {
 		const p = this.pending.find((x) => x.tempId === tempId);
 		if (!p) return;
+		// The temp id doubles as the message's client id, so a retry never sends it twice.
 		const res = await api<DmMessage>(`/dm/${this.#id}/messages`, {
-			body: { text: p.text, replyTo: p.replyTo?.id ?? null }
+			body: { text: p.text, replyTo: p.replyTo?.id ?? null, clientId: p.tempId }
 		});
 		if (res.ok) {
 			// Swap the pending bubble for the stored one in the same frame (no jump).
@@ -341,7 +350,15 @@ export class Chat {
 			this.#socket = null;
 			if (this.#closed) return;
 			if (e.code === 4003) {
-				void this.refresh();
+				// Kicked or the ticket expired: reload, and reconnect only while the chat is still
+				// open to us, so a long session doesn't fall back to polling for good (7·L14).
+				void this.refresh().then(() => {
+					if (this.#closed || this.conversation.closed || this.conversation.blocked) return;
+					this.#schedulePoll(POLL_FALLBACK_MS);
+					const wait = this.#backoff;
+					this.#backoff = Math.min(this.#backoff * 2, MAX_BACKOFF_MS);
+					setTimeout(() => void this.#connect(), wait);
+				});
 				return;
 			}
 			// Reconnect quietly with backoff; poll slowly meanwhile so nothing is missed.

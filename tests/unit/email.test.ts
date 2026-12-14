@@ -40,7 +40,8 @@ describe('sendEmail (dev outbox)', () => {
 		expect(rows).toHaveLength(1);
 		const [sql, rowId, userId, toEnc, template] = rows[0]!;
 		expect(sql).toContain('INSERT INTO email_outbox');
-		expect(sql).toContain("'dev_outbox'");
+		expect(rows[0]).toContain('dev_outbox');
+		expect(rows[0]).toContain('logged');
 		expect(rowId).toBe(id);
 		expect(userId).toBe('u1');
 		expect(toEnc).not.toContain('asha');
@@ -100,13 +101,14 @@ describe('sendEmail (Resend)', () => {
 		expect(args).not.toContain(mail.body);
 	});
 
-	it('falls back to the dev outbox when Resend refuses the email', async () => {
+	it('queues the email for a retry when Resend refuses it', async () => {
 		const { DB, rows } = fakeDb();
 		const log = vi.spyOn(console, 'log').mockImplementation(() => {});
 		vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 500 }));
 		const res = await sendEmail(env(DB), mail);
 		expect(res.provider).toBe('dev_outbox');
-		expect(rows[0]![0]).toContain("'dev_outbox'");
+		// Kept with status 'queued' so retryEmails tries Resend again (7·L7).
+		expect(rows[0]).toContain('queued');
 		expect(log.mock.calls.flat().join(' ')).toContain('resend_failed');
 	});
 

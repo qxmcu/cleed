@@ -18,7 +18,7 @@ export async function pruneDmMedia(env: Env, now = Date.now()) {
 	const cutoff = now - DM_MEDIA_TTL_MS;
 	const rows = await env.DB.prepare(
 		`SELECT id, media_sha FROM dm_messages INDEXED BY dm_messages_media_age
-		  WHERE media_sha IS NOT NULL AND created_at < ?
+		  WHERE media_sha IS NOT NULL AND created_at < ? AND media_sha NOT LIKE 'giphy:%'
 		    AND media_sha NOT IN (SELECT sha256 FROM gif_library WHERE removed = 0)
 		  LIMIT ${MEDIA_BATCH}`
 	)
@@ -32,7 +32,16 @@ export async function pruneDmMedia(env: Env, now = Date.now()) {
 	)
 		.bind(...items.map((r) => r.id))
 		.run();
-	const shas = [...new Set(items.map((r) => r.media_sha))];
+	const deleted = await deleteOrphanDmMedia(env, [...new Set(items.map((r) => r.media_sha))]);
+	return { dmMediaExpired: items.length, dmMediaDeleted: deleted };
+}
+
+/**
+ * Deletes chat-only images (scope 'dm') that no chat message uses any more, from R2 and the
+ * media table. Used when photos expire and when a sender deletes a photo for everyone (7·M5).
+ */
+export async function deleteOrphanDmMedia(env: Env, shas: string[]): Promise<number> {
+	if (!shas.length) return 0;
 	const orphans = await env.DB.prepare(
 		`SELECT m.sha256, m.r2_key FROM media m
 		  WHERE m.sha256 IN (${shas.map(() => '?').join(',')}) AND m.scope = 'dm'
@@ -40,16 +49,18 @@ export async function pruneDmMedia(env: Env, now = Date.now()) {
 	)
 		.bind(...shas)
 		.all<{ sha256: string; r2_key: string }>();
-	if (orphans.results.length) {
-		await env.MEDIA?.delete(orphans.results.map((o) => o.r2_key));
-		await env.DB.prepare(
-			`DELETE FROM media WHERE sha256 IN (${orphans.results.map(() => '?').join(',')}) AND scope = 'dm'`
-		)
-			.bind(...orphans.results.map((o) => o.sha256))
-			.run();
-	}
-	return { dmMediaExpired: items.length, dmMediaDeleted: orphans.results.length };
+	if (!orphans.results.length) return 0;
+	await env.MEDIA?.delete(orphans.results.map((o) => o.r2_key));
+	await env.DB.prepare(
+		`DELETE FROM media WHERE sha256 IN (${orphans.results.map(() => '?').join(',')}) AND scope = 'dm'`
+	)
+		.bind(...orphans.results.map((o) => o.sha256))
+		.run();
+	return orphans.results.length;
 }
+
+/** GIPHY GIFs are links to GIPHY, not stored files: they never expire and never block packing. */
+const isGiphy = (sha: string) => sha.startsWith('giphy:');
 
 /** One archived message, as stored inside a block (short keys keep blocks small). */
 type Packed = {
@@ -123,7 +134,11 @@ export async function compactDms(env: Env, now = Date.now()) {
 	// Stop at the first message that is too new, or still has a chat photo (not expired yet).
 	const run: typeof rows = [];
 	for (const r of rows) {
-		if (r.created_at >= cutoff || (r.media_sha && !library.has(r.media_sha))) break;
+		if (
+			r.created_at >= cutoff ||
+			(r.media_sha && !library.has(r.media_sha) && !isGiphy(r.media_sha))
+		)
+			break;
 		run.push(r);
 	}
 	if (!run.length) return { dmArchived: 0 };

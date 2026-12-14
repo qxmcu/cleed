@@ -111,7 +111,10 @@ export async function enablePush(): Promise<EnableResult> {
 			return saved.status ? fail(`PUSH-SAVE-${saved.status}`, saved.message) : fail('PUSH-NET');
 		}
 		const test = await api('/push/test', { body: { endpoint: sub.endpoint } });
-		if (test.ok) return { ok: true };
+		if (test.ok) {
+			remember(sub.endpoint);
+			return { ok: true };
+		}
 		// The server dropped a subscription the push service no longer accepts: subscribe again once.
 		if (test.code === 'push_resubscribe' && attempt === 0) {
 			await sub.unsubscribe().catch(() => undefined);
@@ -121,4 +124,37 @@ export async function enablePush(): Promise<EnableResult> {
 		return test.status ? fail(`PUSH-SEND-${test.status}`, test.message) : fail('PUSH-NET');
 	}
 	return fail('PUSH-SEND');
+}
+
+const SAVED_ENDPOINT = 'cleed-push-endpoint';
+function remember(endpoint: string) {
+	try {
+		localStorage.setItem(SAVED_ENDPOINT, endpoint);
+	} catch {
+		// Private mode: the next sync just sends it again.
+	}
+}
+
+/**
+ * After the browser rotated this device's subscription (the service worker subscribes again on
+ * `pushsubscriptionchange`), send the new endpoint to Cleed. Runs once per page load for
+ * signed-in members who allowed notifications; it does nothing when the endpoint is unchanged.
+ */
+export async function syncPush(): Promise<void> {
+	if (pushSupport() !== 'ok' || Notification.permission !== 'granted') return;
+	const reg = await navigator.serviceWorker.getRegistration('/').catch(() => undefined);
+	const sub = await reg?.pushManager.getSubscription().catch(() => null);
+	if (!sub) return;
+	let saved: string | null;
+	try {
+		saved = localStorage.getItem(SAVED_ENDPOINT);
+	} catch {
+		return;
+	}
+	if (saved === sub.endpoint) return;
+	// First run on this device since this check existed: note the endpoint, send nothing (the
+	// member may have removed this device in Settings on purpose).
+	if (saved === null) return remember(sub.endpoint);
+	const res = await api('/push/subscribe', { body: sub.toJSON() });
+	if (res.ok) remember(sub.endpoint);
 }

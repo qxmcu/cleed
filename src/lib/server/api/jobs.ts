@@ -3,6 +3,7 @@
 // The cleed-cron Worker (Cron Triggers) calls the time-critical ones and GitHub Actions the rest
 // (news ingest, builder checks, manual runs), all signed with JOBS_HMAC_KEY.
 import { pruneDms } from '../dm/retention.ts';
+import { GROUP_NOTIFY_JOB, notifyGroups } from '../dm/service.ts';
 import { compactDms, pruneDmMedia } from '../dm/storage.ts';
 import { clearBacklog } from '../moderation/review.ts';
 import { dailyCount } from '../moderation/metrics.ts';
@@ -20,6 +21,7 @@ import { promoteAdults, remindInactive, wipeDueAccounts } from '../account.ts';
 import { escalateGrievances } from '../legal/grievances.ts';
 import { enabledSources, pruneNews } from '../news/ingest.ts';
 import { sendSecurityTestEmail } from '../security-email.ts';
+import { retryEmails } from '../email.ts';
 import { JOB_SOURCE_HEADER, jobRuns, recordJobRun } from '../job-runs.ts';
 import { recomputeHotScores } from '../content/hot-scores.ts';
 
@@ -111,6 +113,14 @@ export function jobRoutes() {
 	r.post('/jobs/email-test', async (c) => c.json(await sendSecurityTestEmail(c.env)));
 
 	r.post('/jobs/notify-flush', async (c) => c.json(await flushOutbox(c.env)));
+	// Group messages and invites: queued members are told a few at a time; the pushes go out
+	// with the next notify-flush (7·M10). The same run retries emails Resend didn't take (7·L7).
+	r.post('/jobs/group-notify', async (c) =>
+		c.json({
+			notified: await notifyGroups(c.env, { budget: GROUP_NOTIFY_JOB, flush: false }),
+			emails: await retryEmails(c.env)
+		})
+	);
 
 	// Daily: clear date-keyed counters older than 2 days and notifications older than 30 days.
 	r.post('/jobs/daily-reset', async (c) => {

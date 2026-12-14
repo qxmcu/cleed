@@ -9,6 +9,7 @@
 // those are written when the ban happens, not here.
 import { sendEmail } from './email.ts';
 import { closeAccountStatements } from './moderation/close.ts';
+import { departGroups } from './dm/groups.ts';
 import { decrypt } from './crypto.ts';
 import { RULES_REMINDER_MS } from '../shared/policy.ts';
 import { ageBand, ageFromBirthYm, parseBirthYm } from '../shared/age.ts';
@@ -41,6 +42,8 @@ export async function deleteUnapprovedTeen(
 	outcome: 'declined' | 'expired',
 	now = Date.now()
 ) {
+	// Group chats they own pass to someone else before the account goes (7·M8).
+	await departGroups(env, userId);
 	await env.DB.batch([
 		// Remember the outcome per session (no personal data) so the teen is told on their next visit.
 		env.DB.prepare(
@@ -100,6 +103,7 @@ export async function wipeDueAccounts(env: Env, now = Date.now()) {
 	let wiped = 0;
 	for (const { id } of due.results) {
 		const to = await memberEmail(env, id);
+		await departGroups(env, id);
 		await env.DB.batch(wipeStatements(env, id));
 		if (to)
 			await sendEmail(env, {
@@ -175,5 +179,8 @@ export async function promoteAdults(env: Env, userId?: string, now = Date.now())
 				).bind(now, r.id)
 			)
 		);
+	// Teen group chats are for under-18s only (7·L10). A few at a time here; anyone left over
+	// can no longer send in them (dm/service.ts sendable) and can leave.
+	for (const r of adults.slice(0, 5)) await departGroups(env, r.id, { teenOnly: true });
 	return adults.length;
 }
