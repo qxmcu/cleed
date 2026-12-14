@@ -153,7 +153,8 @@
 		const fresh = res.data.items;
 		const ids = new Set(fresh.map((p) => p.id));
 		items = [...fresh, ...items.filter((p) => !ids.has(p.id))];
-		since = Date.now();
+		// The newest post's own (server) time, so a device clock that's off can't skew the count (L1).
+		since = Math.max(since, ...fresh.map((p) => p.createdAt));
 		newCount = 0;
 		window.scrollTo({ top: 0, behavior: 'smooth' });
 		document.getElementById('feed-start')?.focus({ preventScroll: true });
@@ -162,6 +163,8 @@
 	const hooks = {
 		update: (p: PostCardData) => (items = items.map((x) => (x.id === p.id ? p : x))),
 		remove: (id: string) => (items = items.filter((x) => x.id !== id)),
+		removeAuthor: (authorId: string) =>
+			(items = items.filter((x) => x.author.id !== authorId && x.repostedBy?.id !== authorId)),
 		report: (p: PostCardData) => {
 			reportTarget = p;
 			reportOpen = true;
@@ -173,7 +176,8 @@
 	};
 
 	function downvoteBlocked(p: PostCardData): string | null {
-		if (UPVOTE_ONLY.has(p.flair)) return 'Builds, Show & Tell and Devlogs can only be upvoted.';
+		if (p.kind === 'build' || UPVOTE_ONLY.has(p.flair))
+			return 'Builds, Show & Tell and Devlogs can only be upvoted.';
 		if (!props.canDownvote) return 'Downvoting unlocks at 50 karma.';
 		return null;
 	}
@@ -292,6 +296,11 @@
 				</ul>
 			{/if}
 		</section>
+	{:else if items.length === 0 && cursor}
+		<!-- Everything on this page was hidden for this member (mutes, blocks, muted words), but
+		     more pages exist (L13). -->
+		<p class="muted">Posts here are hidden by your mutes and blocks.</p>
+		<LoadMore hasMore loading={loadingMore} error={moreError} onmore={more} />
 	{:else if items.length === 0 && filtered}
 		<EmptyState illustration="no-results" title="Nothing with these filters.">
 			{#snippet action()}

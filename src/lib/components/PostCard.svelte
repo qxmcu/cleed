@@ -109,16 +109,19 @@
 		{/if}
 		<div class="layout">
 			<div class="vote-col">
-				<VoteControl
-					score={post.score}
-					vote={post.myVote ?? 0}
-					own={post.isOwn}
-					{signedIn}
-					downvoteBlocked={downvoteBlocked ?? blockedForNewcomer}
-					upOnly={post.flair === 'show_and_tell' || post.flair === 'devlog'}
-					needsReason={post.flair === 'ask'}
-					{onvote}
-				/>
+				<!-- A news share is a repost with no content of its own, so it has no votes (L9). -->
+				{#if post.kind !== 'news_share'}<VoteControl
+						score={post.score}
+						vote={post.myVote ?? 0}
+						own={post.isOwn}
+						{signedIn}
+						downvoteBlocked={downvoteBlocked ?? blockedForNewcomer}
+						upOnly={post.kind === 'build' ||
+							post.flair === 'show_and_tell' ||
+							post.flair === 'devlog'}
+						needsReason={post.flair === 'ask'}
+						{onvote}
+					/>{/if}
 			</div>
 			<div class="main">
 				<header class="meta">

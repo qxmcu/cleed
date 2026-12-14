@@ -312,10 +312,14 @@
 				else toast('error', res.message);
 				return;
 			}
-			case 'top-answer': {
-				const res = await api(`/posts/${post.id}`, { method: 'PATCH', body: { topAnswer: c.id } });
-				if (res.ok) await invalidateAll();
-				else toast('error', res.message);
+			case 'top-answer':
+			case 'top-answer-clear': {
+				const top = id === 'top-answer' ? c.id : null;
+				const res = await api(`/posts/${post.id}`, { method: 'PATCH', body: { topAnswer: top } });
+				if (res.ok) {
+					toast('success', top ? 'Marked as top answer' : 'Top answer removed');
+					await invalidateAll();
+				} else toast('error', res.message);
 				return;
 			}
 		}
@@ -739,6 +743,7 @@
 					canDownvote={data.canDownvote}
 					topAnswerId={post.topAnswerId}
 					viewerIsOp={post.isOwn}
+					{isDiscussion}
 					community={post.community?.slug ?? null}
 					{editing}
 					onvote={commentVote}

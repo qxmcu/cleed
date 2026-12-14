@@ -254,7 +254,7 @@ async function discussionControls(
 		if (cid !== null && typeof cid !== 'string') throw errors.badRequest();
 		if (cid) {
 			const cm = await env.DB.prepare(
-				"SELECT 1 FROM comments WHERE id = ? AND post_id = ? AND status = 'live'"
+				"SELECT 1 FROM comments WHERE id = ? AND post_id = ? AND status = 'live' AND parent_id IS NULL"
 			)
 				.bind(cid, id)
 				.first();

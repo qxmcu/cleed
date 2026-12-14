@@ -7,6 +7,7 @@ import { hubTimeline } from './content/hubs.ts';
 import { postUrl } from './content/posts.ts';
 import { maskText } from './content/swears.ts';
 import { masksSwears } from './permissions.ts';
+import { visiblePostSql } from './content/visibility.ts';
 import { uploadsEnabled } from './api/media.ts';
 import type { SessionUser } from './auth/session.ts';
 
@@ -26,6 +27,7 @@ export async function loadBuildExtras(
 	}
 ) {
 	const db = new Db(env.DB);
+	const vis = visiblePostSql(me);
 	const [summary, top, mine, hub, mentions, credits] = await Promise.all([
 		feedbackSummary(db, me, b.id, b.authorId),
 		listFeedback(db, me, b.id, { sort: 'helpful', rating: null, cursor: null }),
@@ -41,8 +43,9 @@ export async function loadBuildExtras(
 		}>(
 			`SELECT p.id, p.type, p.slug, p.title, p.body, u.display_name
 			   FROM build_mentions m JOIN posts p ON p.id = m.post_id LEFT JOIN users u ON u.id = p.author_id
-			  WHERE m.build_id = ? AND p.status = 'live' AND p.is_mature = 0 ORDER BY m.created_at DESC LIMIT 10`,
-			b.id
+			  WHERE m.build_id = ? AND p.is_mature = 0 AND ${vis.sql} ORDER BY m.created_at DESC LIMIT 10`,
+			b.id,
+			...vis.params
 		),
 		me && me.id === b.authorId
 			? db.first<{ queue_credits: number }>('SELECT queue_credits FROM users WHERE id = ?', me.id)

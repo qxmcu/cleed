@@ -1,5 +1,7 @@
 // Project hubs (build-spec › Project hub): one project's builds and devlogs on a timeline.
 // The owner edits and archives; collaborators on a build in the hub can add devlogs to it.
+import { visiblePostSql } from './visibility.ts';
+import { excerptOf } from './profile.ts';
 import type { Db } from '../db.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { ApiError, errors } from '../errors.ts';
@@ -182,14 +184,16 @@ export async function hubTimeline(
 	const limit = opts.limit ?? PAGE;
 	const types = opts.types ?? ['build', 'devlog'];
 	const cur = parseCursor(opts.cursor);
+	const vis = visiblePostSql(me);
 	const rows = await db.all<TimelineRow>(
 		`SELECT p.id, p.type, p.title, p.body, p.body_masked, p.slug, p.comment_count, p.created_at, b.name, u.display_name
 		   FROM posts p INDEXED BY posts_hub_created
 		   LEFT JOIN builds b ON b.post_id = p.id LEFT JOIN users u ON u.id = p.author_id
-		  WHERE p.hub_id = ? AND p.status = 'live' AND p.is_mature = 0 AND p.type IN (${types.map(() => '?').join(',')})
+		  WHERE p.hub_id = ? AND p.is_mature = 0 AND ${vis.sql} AND p.type IN (${types.map(() => '?').join(',')})
 		    ${cur ? 'AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?))' : ''}
 		  ORDER BY p.created_at DESC, p.id DESC LIMIT ?`,
 		hubId,
+		...vis.params,
 		...types,
 		...(cur ? [cur.t, cur.t, cur.id] : []),
 		limit + 1
@@ -204,7 +208,7 @@ export async function hubTimeline(
 			url: postUrl(r),
 			type: r.type,
 			title: mask ? maskText(title) : title,
-			excerpt: body.length > 160 ? `${body.slice(0, 157)}…` : body,
+			excerpt: excerptOf(body, 160),
 			commentCount: r.comment_count,
 			createdAt: r.created_at,
 			authorName: r.display_name ?? '[deleted]'

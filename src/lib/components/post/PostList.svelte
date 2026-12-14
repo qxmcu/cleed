@@ -31,6 +31,8 @@
 	const hooks = {
 		update: (p: PostCardData) => (items = items.map((x) => (x.id === p.id ? p : x))),
 		remove: (id: string) => (items = items.filter((x) => x.id !== id)),
+		removeAuthor: (authorId: string) =>
+			(items = items.filter((x) => x.author.id !== authorId && x.repostedBy?.id !== authorId)),
 		report: (p: PostCardData) => {
 			reportTarget = p;
 			reportOpen = true;
@@ -42,7 +44,8 @@
 	};
 
 	function downvoteBlocked(p: PostCardData): string | null {
-		if (UPVOTE_ONLY.has(p.flair)) return 'Builds, Show & Tell and Devlogs can only be upvoted.';
+		if (p.kind === 'build' || UPVOTE_ONLY.has(p.flair))
+			return 'Builds, Show & Tell and Devlogs can only be upvoted.';
 		if (!canDownvote) return 'Downvoting unlocks at 50 karma.';
 		return null;
 	}

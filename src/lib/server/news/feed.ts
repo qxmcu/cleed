@@ -1,5 +1,6 @@
 // Reading news (build-spec › Screens › News, API › News): For you, Latest and Most discussed,
 // filter chips, the item page, "Less like this" and the once-per-session read sync.
+import { visiblePostSql } from '../content/visibility.ts';
 import type { SessionUser } from '../auth/session.ts';
 import type { Db } from '../db.ts';
 import { ApiError, errors } from '../errors.ts';
@@ -281,6 +282,7 @@ export async function newsItem(
 		id
 	);
 	if (!row) return null;
+	const vis = visiblePostSql(me);
 	const [discussions, bookmarks] = await Promise.all([
 		db.all<{
 			id: string;
@@ -293,9 +295,10 @@ export async function newsItem(
 			`SELECT p.id, p.slug, coalesce(p.title, substr(p.body_masked, 1, 80)) AS title,
 			        u.display_name AS author, p.comment_count AS comments, p.created_at
 			   FROM posts p INDEXED BY posts_news_live JOIN users u ON u.id = p.author_id
-			  WHERE p.news_item_id = ? AND p.status = 'live' AND p.is_mature = 0
+			  WHERE p.news_item_id = ? AND p.repost = 0 AND p.listed = 1 AND p.is_mature = 0 AND ${vis.sql}
 			  ORDER BY p.created_at DESC LIMIT 25`,
-			id
+			id,
+			...vis.params
 		),
 		bookmarksFor(db, me, [id])
 	]);

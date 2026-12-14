@@ -4,6 +4,7 @@
 // the viewer's own votes, bookmarks, hidden posts and mutes are added after the cache.
 import { blockedCommunityIds, hasMutedWord, mutedWords } from './privacy.ts';
 import type { Db } from '../db.ts';
+import { moderationWordLists } from '../moderation/review.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { canSeeMature, masksSwears } from '../permissions.ts';
 import { FLAIRS, type Flair } from '../../shared/catalog.ts';
@@ -343,9 +344,15 @@ export async function loadFeed(
 					...shared.posts.map(({ id }) => id)
 				);
 				const versions = new Map(live.map((p) => [p.id, p.moderation_version]));
-				shared.posts = shared.posts.filter(
-					(p) => versions.get(p.id) === p.moderation_version && versions.has(p.id)
-				);
+				// A live post that was edited since the page was cached would drop out for up to 30 s;
+				// rebuild the page instead (L4). Posts no longer live just leave the list.
+				if (
+					shared.posts.some(
+						(p) => versions.has(p.id) && versions.get(p.id) !== p.moderation_version
+					)
+				)
+					shared = null;
+				else shared.posts = shared.posts.filter((p) => versions.has(p.id));
 			}
 		}
 	}
@@ -432,9 +439,19 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 		hidden = new Set(h.map((r) => r.post_id));
 		muted = new Set(m.map((r) => r.id));
 	}
+	// Reposted and quoted originals from a private community show only to people who can open
+	// it; everyone else gets the "not available" stub, or no card for a plain repost (M18).
+	const closed = await hiddenCommunities(db, me, [
+		...new Set([...quoted.values()].map((q) => q.community_id).filter((c): c is string => !!c))
+	]);
 	const authors = new Map(page.authors.map((a) => [a.id, a]));
 	const builds = new Map(page.builds.map((b) => [b.post_id, b]));
-	const viewer = { id: me?.id ?? null, mask: masksSwears(me), votes, bookmarks };
+	const mask = masksSwears(me);
+	const extra =
+		mask && page.posts.length
+			? new Set((await moderationWordLists(env).catch(() => ({ masked: [] }))).masked)
+			: undefined;
+	const viewer = { id: me?.id ?? null, mask, extra, votes, bookmarks };
 	const seeMature = !!me && canSeeMature(me);
 	const reposter = (p: PostRow) => {
 		const a = authors.get(p.author_id);
@@ -451,6 +468,7 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 			const o = quoted.get(p.quote_of);
 			if (!o || o.status !== 'live' || muted.has(o.author_id)) continue;
 			if (o.community_id && blockedCommunities.has(o.community_id)) continue;
+			if (o.community_id && closed.has(o.community_id)) continue;
 			if (o.is_mature && !seeMature) continue;
 			card = {
 				...toCard(o, authors.get(o.author_id), viewer, builds.get(o.id)),
@@ -474,7 +492,11 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 			card = toCard(p, authors.get(p.author_id), viewer, builds.get(p.id));
 			if (p.quote_of) {
 				const o = quoted.get(p.quote_of);
-				const hide = !o || muted.has(o.author_id) || (o.is_mature === 1 && !seeMature);
+				const hide =
+					!o ||
+					muted.has(o.author_id) ||
+					(o.is_mature === 1 && !seeMature) ||
+					(!!o.community_id && closed.has(o.community_id));
 				card.quote = toQuote(
 					hide ? undefined : o,
 					o ? authors.get(o.author_id) : undefined,
@@ -491,8 +513,32 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 		seen.add(card.id);
 		items.push(card);
 	}
-	void env;
 	return { items, nextCursor: page.nextCursor };
+}
+
+/** Of these communities, the private ones the viewer can't open (admins open all). */
+async function hiddenCommunities(
+	db: Db,
+	me: SessionUser | null,
+	ids: string[],
+	now = Date.now()
+): Promise<Set<string>> {
+	if (!ids.length || me?.role === 'admin') return new Set();
+	const viewer = me?.id ?? '';
+	const rows = await db.all<{ id: string }>(
+		`SELECT c.id FROM communities c
+		  WHERE c.id IN (${ids.map(() => '?').join(',')}) AND c.visibility = 'private'
+		    AND NOT EXISTS (SELECT 1 FROM community_mods m WHERE m.community_id = c.id AND m.user_id = ?)
+		    AND NOT EXISTS (SELECT 1 FROM community_members mb WHERE mb.community_id = c.id AND mb.user_id = ?
+		          AND NOT EXISTS (SELECT 1 FROM community_bans b WHERE b.community_id = c.id AND b.user_id = ?
+		                            AND (b.expires_at IS NULL OR b.expires_at > ?)))`,
+		...ids,
+		viewer,
+		viewer,
+		viewer,
+		now
+	);
+	return new Set(rows.map((r) => r.id));
 }
 
 /** For the "3 new posts" pill: how many posts arrived since the page was loaded (max 26). */
@@ -503,20 +549,26 @@ export async function countNewer(
 	since: number
 ): Promise<number> {
 	if (q.tab !== 'latest' && q.tab !== 'following') return 0;
+	// The same flair and Mature filters as the feed itself (L1).
+	const flairIn = q.flairs.length ? ` AND p.flair IN (${q.flairs.map(() => '?').join(',')})` : '';
+	const mature = q.hideMature ? ' AND p.is_mature = 0' : '';
 	if (q.tab === 'following') {
 		if (!me) return 0;
 		const r = await db.first<{ c: number }>(
 			`SELECT count(*) AS c FROM (SELECT 1 FROM follows f JOIN posts p INDEXED BY posts_author_created ON p.author_id = f.followee_id
-			  WHERE f.follower_id = ? AND f.followee_type = 'user' AND p.created_at > ? AND ${MAIN_FOLLOWING} LIMIT ${PAGE_SIZE + 1})`,
+			  WHERE f.follower_id = ? AND f.followee_type = 'user' AND p.created_at > ? AND ${MAIN_FOLLOWING}${flairIn}${mature}
+			  LIMIT ${PAGE_SIZE + 1})`,
 			me.id,
-			since
+			since,
+			...q.flairs
 		);
 		return r?.c ?? 0;
 	}
 	const r = await db.first<{ c: number }>(
 		`SELECT count(*) AS c FROM (SELECT 1 FROM posts p INDEXED BY posts_status_created WHERE ${MAIN} AND p.created_at > ?
-		  ${q.hideMature ? 'AND p.is_mature = 0' : ''} LIMIT ${PAGE_SIZE + 1})`,
-		since
+		  ${flairIn}${mature} LIMIT ${PAGE_SIZE + 1})`,
+		since,
+		...q.flairs
 	);
 	return r?.c ?? 0;
 }
@@ -568,10 +620,12 @@ export async function loadCommunityFeed(
 	const mature = canSeeMature(me) ? '' : ' AND p.is_mature = 0';
 	const base = `p.community_id = ? AND p.status = 'live' AND p.community_hidden = 0${mature}`;
 	const { col, key, index, window } = COMMUNITY_SORT[sort];
+	// Pinned posts lead page 1 and never come back on later pages (L2).
+	const notPinned = c ? ' AND p.community_pinned = 0' : '';
 	const since = window ? ` AND p.created_at >= ${now - WINDOW_MS.month!}` : '';
 	const rows = await db.all<PostRow>(
 		`SELECT ${POST_COLUMNS} FROM posts p INDEXED BY ${index}
-		  WHERE ${base}${since} ${c ? `AND (${col}, p.seq) < (?, ?)` : ''}
+		  WHERE ${base}${since}${notPinned} ${c ? `AND (${col}, p.seq) < (?, ?)` : ''}
 		  ORDER BY ${col} DESC, p.seq DESC LIMIT ?`,
 		communityId,
 		...(c ? [c.k, Number(c.id)] : []),

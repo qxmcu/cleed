@@ -10,6 +10,7 @@ import { postUrl } from './posts.ts';
 import { craftLabel } from '../../shared/progression.ts';
 import { MARKS } from '../../shared/catalog.ts';
 import { Db } from '../db.ts';
+import { visiblePostSql } from './visibility.ts';
 import type { SessionUser } from '../auth/session.ts';
 import type { BuildCardData, BuildStatus } from '../../shared/view-types.ts';
 
@@ -223,7 +224,7 @@ export async function findProfile(db: Db, handle: string, now = Date.now()) {
 	return old ? { redirect: old.handle } : null;
 }
 
-type BuildRow = {
+export type BuildRow = {
 	id: string;
 	slug: string;
 	name: string;
@@ -237,7 +238,7 @@ type BuildRow = {
 	featured_order: number | null;
 };
 
-function buildCard(
+export function buildCard(
 	r: BuildRow,
 	u: { handle: string; display_name: string },
 	mask: boolean
@@ -256,7 +257,7 @@ function buildCard(
 	};
 }
 
-const BUILD_COLS = `p.id, p.slug, b.name, b.one_liner, b.build_status, b.stack, p.score, b.feedback_count,
+export const BUILD_COLS = `p.id, p.slug, b.name, b.one_liner, b.build_status, b.stack, p.score, b.feedback_count,
 	b.build_score, p.created_at, b.featured_order`;
 
 /** Everything above the tabs plus the side blocks. */
@@ -269,6 +270,8 @@ export async function loadProfile(
 	const own = !!viewer && viewer.id === u.id;
 	const mask = masksSwears(viewer);
 	const prefs = json<Record<string, unknown>>(u.prefs, {});
+	// Private-community, community-hidden and Mature builds stay off the profile (spec › Profile).
+	const vis = visiblePostSql(viewer, 'p', now);
 	const hiddenBlocks = ((prefs.profile as { hiddenBlocks?: string[] } | undefined)?.hiddenBlocks ??
 		[]) as string[];
 	const [blocked, following, featured, marks, recent, communities, header, skills] =
@@ -285,9 +288,10 @@ export async function loadProfile(
 				: null,
 			db.all<BuildRow>(
 				`SELECT ${BUILD_COLS} FROM posts p INDEXED BY posts_author_created JOIN builds b ON b.post_id = p.id
-			  WHERE p.author_id = ? AND p.type = 'build' AND p.status = 'live' AND p.is_mature = 0 AND b.featured_order IS NOT NULL
+			  WHERE p.author_id = ? AND p.type = 'build' AND p.is_mature = 0 AND ${vis.sql} AND b.featured_order IS NOT NULL
 			  ORDER BY b.featured_order LIMIT 6`,
-				u.id
+				u.id,
+				...vis.params
 			),
 			db.all<{ mark: string; earned_at: number }>(
 				'SELECT mark, earned_at FROM marks WHERE user_id = ? ORDER BY earned_at',
@@ -297,8 +301,9 @@ export async function loadProfile(
 			db.all<{ stack: string; created_at: number; build_status: string }>(
 				`SELECT b.stack, p.created_at, b.build_status FROM posts p INDEXED BY posts_author_created
 			   JOIN builds b ON b.post_id = p.id
-			  WHERE p.author_id = ? AND p.type = 'build' AND p.status = 'live' AND p.is_mature = 0 ORDER BY p.created_at DESC LIMIT 200`,
-				u.id
+			  WHERE p.author_id = ? AND p.type = 'build' AND p.is_mature = 0 AND ${vis.sql} ORDER BY p.created_at DESC LIMIT 200`,
+				u.id,
+				...vis.params
 			),
 			db.all<{ slug: string; name: string }>(
 				`SELECT c.slug, c.name FROM community_members m JOIN communities c ON c.id = m.community_id
@@ -435,13 +440,15 @@ export async function profileBuilds(
 ) {
 	const cur = dec(cursor);
 	const key = sort === 'score' ? 'b.build_score' : 'p.created_at';
+	const vis = visiblePostSql(viewer);
 	const rows = await db.all<BuildRow & { k: number }>(
 		`SELECT ${BUILD_COLS}, ${key} AS k FROM posts p INDEXED BY posts_author_created
 		   JOIN builds b ON b.post_id = p.id
-		  WHERE p.author_id = ? AND p.type = 'build' AND p.status = 'live' AND p.is_mature = 0
+		  WHERE p.author_id = ? AND p.type = 'build' AND p.is_mature = 0 AND ${vis.sql}
 		    ${cur ? `AND (${key} < ? OR (${key} = ? AND p.id < ?))` : ''}
 		  ORDER BY ${key} DESC, p.id DESC LIMIT ?`,
 		u.id,
+		...vis.params,
 		...(cur ? [cur.k, cur.k, cur.id] : []),
 		PAGE + 1
 	);
@@ -452,6 +459,12 @@ export async function profileBuilds(
 		items: page.map((r) => buildCard(r, u, mask)),
 		nextCursor: rows.length > PAGE && last ? enc({ k: last.k, id: last.id }) : null
 	};
+}
+
+/** Cuts by code points, so an emoji is never split into a broken character (L11). */
+export function excerptOf(text: string, max: number): string {
+	const chars = Array.from(text);
+	return chars.length > max ? `${chars.slice(0, max - 3).join('')}…` : text;
 }
 
 /** Posts tab: everything that isn't a build, newest first. */
@@ -473,33 +486,36 @@ export async function profilePosts(
 		score: number;
 		created_at: number;
 	};
-	const filters = `type != 'build' AND status = 'live' AND is_mature = 0 AND listed = 1
-		    AND (community_id IS NULL OR NOT EXISTS (SELECT 1 FROM communities c
-		         WHERE c.id = posts.community_id AND c.visibility = 'private'))`;
+	// Live, original posts the viewer may see: not hidden by a community's mods (L12), not in a
+	// private community they aren't in, not Mature (profiles never list Mature posts).
+	const vis = visiblePostSql(viewer);
+	const filters = `p.type != 'build' AND p.is_mature = 0 AND p.listed = 1 AND p.repost = 0 AND ${vis.sql}`;
 	// The pinned post leads the first page and is left out of the list below it.
 	const pin = await db.first<{ pinned_post_id: string | null }>(
 		'SELECT pinned_post_id FROM users WHERE id = ?',
 		userId
 	);
 	const pinnedId = pin?.pinned_post_id ?? '';
+	const cols =
+		'p.id, p.slug, p.type, p.title, p.body, p.body_masked, p.comment_count, p.score, p.created_at';
 	const [rows, pinned] = await Promise.all([
 		db.all<Row>(
-			`SELECT id, slug, type, title, body, body_masked, comment_count, score, created_at
-			   FROM posts INDEXED BY posts_author_created
-			  WHERE author_id = ? AND ${filters} AND id != ?
-			    ${cur ? 'AND (created_at < ? OR (created_at = ? AND id < ?))' : ''}
-			  ORDER BY created_at DESC, id DESC LIMIT ?`,
+			`SELECT ${cols} FROM posts p INDEXED BY posts_author_created
+			  WHERE p.author_id = ? AND ${filters} AND p.id != ?
+			    ${cur ? 'AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?))' : ''}
+			  ORDER BY p.created_at DESC, p.id DESC LIMIT ?`,
 			userId,
+			...vis.params,
 			pinnedId,
 			...(cur ? [cur.k, cur.k, cur.id] : []),
 			PAGE + 1
 		),
 		!cur && pinnedId
 			? db.first<Row>(
-					`SELECT id, slug, type, title, body, body_masked, comment_count, score, created_at
-					   FROM posts WHERE id = ? AND author_id = ? AND ${filters}`,
+					`SELECT ${cols} FROM posts p WHERE p.id = ? AND p.author_id = ? AND ${filters}`,
 					pinnedId,
-					userId
+					userId,
+					...vis.params
 				)
 			: null
 	]);
@@ -514,7 +530,7 @@ export async function profilePosts(
 				id: p.id,
 				url: postUrl(p),
 				title,
-				excerpt: body.length > 200 ? `${body.slice(0, 197)}…` : body,
+				excerpt: excerptOf(body, 200),
 				commentCount: p.comment_count,
 				score: Math.round(p.score),
 				createdAt: p.created_at,

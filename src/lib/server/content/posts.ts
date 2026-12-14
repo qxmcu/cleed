@@ -316,7 +316,7 @@ export async function checkQuotable(env: Env, me: Actor, postId: string) {
 	return t;
 }
 
-async function checkReferences(env: Env, me: Actor, input: PostInput) {
+async function checkReferences(env: Env, me: Actor, input: PostInput, editing = false) {
 	if (input.communityId) {
 		const c = await env.DB.prepare(
 			`SELECT c.archived, c.allow_mature, c.allowed_flairs, c.allowed_types, c.visibility,
@@ -335,10 +335,13 @@ async function checkReferences(env: Env, me: Actor, input: PostInput) {
 				banned: number | null;
 				member: number | null;
 			}>();
-		if (!c || c.archived) throw fail('community', 'That community is not taking posts.');
+		// An edit keeps the post where it is: an archived community or one the author has since
+		// left doesn't block fixing a typo (L6). A community ban still does.
+		if (!c || (c.archived && !editing))
+			throw fail('community', 'That community is not taking posts.');
 		if (c.banned) throw errors.forbidden('You are banned from that community.');
 		if (c.visibility === 'private') {
-			if (!c.member && me.role !== 'admin')
+			if (!c.member && me.role !== 'admin' && !editing)
 				throw fail('community', 'That community is not taking posts.');
 			// Private posts stay inside the community.
 			input.alsoMain = false;
@@ -548,7 +551,8 @@ export async function createPost(
 				input.communityId
 			)
 		);
-	if (input.newsItemId)
+	// A held discussion counts once a moderator approves it (publishApproved), not before (L16).
+	if (input.newsItemId && status === 'live')
 		statements.push(
 			env.DB.prepare(
 				'UPDATE news_items SET discussion_count = discussion_count + 1 WHERE id = ?'
@@ -634,11 +638,12 @@ export async function afterPublish(
 		}
 	}
 	const current = await env.DB.prepare(
-		`SELECT link_url, EXISTS (SELECT 1 FROM moderation_backlog WHERE target = ?) AS backlog
+		`SELECT link_url, EXISTS (SELECT 1 FROM moderation_backlog WHERE target = ?) AS backlog,
+		        (SELECT c.id FROM communities c WHERE c.id = posts.community_id AND c.visibility = 'private') AS private_community
 		   FROM posts WHERE id = ? AND status = 'live'`
 	)
 		.bind('post:' + p.id, p.id)
-		.first<{ link_url: string | null; backlog: number }>();
+		.first<{ link_url: string | null; backlog: number; private_community: string | null }>();
 	if (!current) return;
 	const tasks: Promise<unknown>[] = [];
 	if (p.input.link && current.link_url === p.input.link && !current.backlog) {
@@ -647,12 +652,19 @@ export async function afterPublish(
 	tasks.push(notifyMentions(env, me, p.input.body, `post:${p.id}`, p.url));
 	if (p.input.type === 'devlog' && p.input.hubId) {
 		const hubId = p.input.hubId;
+		const closed = current.private_community;
 		tasks.push(
 			(async () => {
+				// A devlog in a private community rings only hub followers who can open it (L17).
 				const followers = await env.DB.prepare(
-					"SELECT follower_id FROM follows INDEXED BY follows_followee WHERE followee_type = 'hub' AND followee_id = ? LIMIT 500"
+					`SELECT f.follower_id FROM follows f INDEXED BY follows_followee
+					  WHERE f.followee_type = 'hub' AND f.followee_id = ?1
+					    AND (?2 IS NULL
+					         OR EXISTS (SELECT 1 FROM community_members m WHERE m.community_id = ?2 AND m.user_id = f.follower_id)
+					         OR EXISTS (SELECT 1 FROM community_mods m WHERE m.community_id = ?2 AND m.user_id = f.follower_id))
+					  LIMIT 500`
 				)
-					.bind(hubId)
+					.bind(hubId, closed)
 					.all<{ follower_id: string }>();
 				await eachLimited(followers.results, 10, (f) =>
 					notify(env, {
@@ -731,7 +743,7 @@ export async function publishApproved(
 ) {
 	const p = await env.DB.prepare(
 		`SELECT p.id, p.author_id, p.type, p.slug, p.title, p.body, p.link_url, p.community_id, p.quote_of,
-		        p.hub_id, p.listed, b.name AS build_name
+		        p.hub_id, p.listed, p.news_item_id, p.repost, b.name AS build_name
 		   FROM posts p LEFT JOIN builds b ON b.post_id = p.id WHERE p.id = ? AND p.status = 'live'`
 	)
 		.bind(postId)
@@ -747,6 +759,8 @@ export async function publishApproved(
 			quote_of: string | null;
 			hub_id: string | null;
 			listed: number;
+			news_item_id: string | null;
+			repost: number;
 			build_name: string | null;
 		}>();
 	if (!p) return;
@@ -767,6 +781,12 @@ export async function publishApproved(
 			env.DB.prepare('UPDATE posts SET repost_count = repost_count + 1 WHERE id = ?').bind(
 				p.quote_of
 			)
+		);
+	if (p.news_item_id && !p.repost)
+		statements.push(
+			env.DB.prepare(
+				'UPDATE news_items SET discussion_count = discussion_count + 1 WHERE id = ?'
+			).bind(p.news_item_id)
 		);
 	const mentioned = buildMentionId(p.link_url, env.PUBLIC_ORIGIN);
 	if (mentioned)
@@ -878,7 +898,7 @@ export async function editPost(
 	}
 	// A post stays in the community it was posted to; its rules apply to the edit.
 	input.communityId = p.community_id;
-	await checkReferences(env, me, input);
+	await checkReferences(env, me, input, true);
 	// Turning a post into Show & Tell (or linking one's own build) counts against the 48-hour
 	// cooldown, the same as posting it new.
 	const wasPromo =
@@ -982,7 +1002,7 @@ export async function deletePost(env: Env, me: Actor, id: string) {
 			"UPDATE posts SET status = 'deleted', title = NULL, body = '', body_masked = '', body_html = '', body_html_masked = '', images = '[]', link_url = NULL, link_meta = NULL, hub_id = NULL WHERE id = ?"
 		).bind(p.id)
 	];
-	if (listed?.news_item_id && !listed.repost)
+	if (listed?.news_item_id && !listed.repost && p.status === 'live')
 		statements.push(
 			env.DB.prepare(
 				'UPDATE news_items SET discussion_count = max(0, discussion_count - 1) WHERE id = ?'
