@@ -9,6 +9,7 @@
 	import Banner from '#lib/components/Banner.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import { istDateTime } from '#lib/shared/format.ts';
+	import { syncPush } from '#lib/client/push.ts';
 	import PolicyUpdateDialog from '#lib/components/legal/PolicyUpdateDialog.svelte';
 	import { api } from '#lib/client/api.ts';
 	import type { LayoutProps } from './$types';
@@ -16,6 +17,8 @@
 	// Marks the page as interactive once Svelte has hydrated (used by the Playwright flows).
 	onMount(() => {
 		document.documentElement.dataset.hydrated = '';
+		// Pick up a push subscription the browser replaced since the last visit.
+		if (data.user) void syncPush().catch(() => undefined);
 	});
 
 	let { children, data }: LayoutProps = $props();

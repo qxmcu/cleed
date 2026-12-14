@@ -34,7 +34,23 @@ export async function dmReportSummary(db: Db, key: string) {
 		)
 	]);
 	if (!reports.length) throw errors.notFound();
-	const ids = conversation?.pair_key.split(':') ?? [];
+	// A direct chat's people come from its pair key; a group's are the people in the reported
+	// messages and the reporters (7·L9).
+	const group = conversation?.pair_key.startsWith('group:') ?? false;
+	const ids = group
+		? [
+				...new Set([
+					...(
+						await db.all<{ sender_id: string }>(
+							`SELECT DISTINCT sender_id FROM dm_report_evidence
+							  WHERE report_id IN (${reports.map(() => '?').join(',')}) AND sender_id IS NOT NULL LIMIT 20`,
+							...reports.map((r) => r.id)
+						)
+					).map((r) => r.sender_id),
+					...reports.map((r) => r.reporter_id).filter((x): x is string => !!x)
+				])
+			].slice(0, 20)
+		: (conversation?.pair_key.split(':') ?? []);
 	const people = ids.length
 		? await db.all<{
 				id: string;

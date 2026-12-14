@@ -18,7 +18,12 @@ export type NewNotification = {
 	url: string;
 };
 
-export async function notify(env: Env, n: NewNotification, now = Date.now()): Promise<void> {
+export async function notify(
+	env: Env,
+	n: NewNotification,
+	now = Date.now(),
+	opts: { flush?: boolean } = {}
+): Promise<void> {
 	if (n.actorId && n.actorId === n.userId) return;
 	const user = await env.DB.prepare('SELECT prefs, status FROM users WHERE id = ?')
 		.bind(n.userId)
@@ -83,6 +88,7 @@ export async function notify(env: Env, n: NewNotification, now = Date.now()): Pr
 			url: n.url,
 			groupKey: n.groupKey ?? null
 		},
-		now
+		now,
+		opts
 	);
 }

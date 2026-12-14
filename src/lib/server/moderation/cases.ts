@@ -1,6 +1,7 @@
 import { FLAIRS } from '../../shared/catalog.ts';
 import { guardTarget } from './founder.ts';
 import { closeTargetStatements } from './close.ts';
+import { departGroups } from '../dm/groups.ts';
 import { SELF_REVIEW_MIN } from '../../shared/policy.ts';
 import { ulid } from '../../shared/ulid.ts';
 import type { SessionUser } from '../auth/session.ts';
@@ -467,7 +468,11 @@ export async function moderate(
 	const [written] = await env.DB.batch(statements);
 	if (!written?.meta.changes)
 		throw new ApiError(409, 'moderation_conflict', 'This item changed. Reload and try again.');
-	if (ban) waitUntil(recordBanFlag(env, row.author_id, id));
+	if (ban) {
+		waitUntil(recordBanFlag(env, row.author_id, id));
+		// A banned owner can't run their group chats, so someone else takes them over (7·M8).
+		waitUntil(departGroups(env, row.author_id, { ownerOnly: true }).catch(() => 0));
+	}
 	// A held post that a moderator approves goes live the same way a new post does.
 	if (action === 'approve' && row.status === 'held' && target.type === 'post')
 		waitUntil(publishApproved(env, target.id, waitUntil, now));

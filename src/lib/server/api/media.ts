@@ -56,7 +56,10 @@ export function mediaRoutes() {
 			await c.env.MEDIA!.put(key, bytes, {
 				httpMetadata: {
 					contentType: info.mime,
-					cacheControl: 'public, max-age=31536000, immutable'
+					// Chat photos are deleted after 30 days or when the sender deletes them, so edge
+					// caches keep them for an hour, not a year (7·M5).
+					cacheControl:
+						scope === 'dm' ? 'public, max-age=3600' : 'public, max-age=31536000, immutable'
 				}
 			});
 			await c

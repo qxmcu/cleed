@@ -16,6 +16,7 @@ describe('cleed-cron schedule', () => {
 			for (const j of dueJobs(CRONS.every5, at(3, m))) counts.set(j, (counts.get(j) ?? 0) + 1);
 		expect(Object.fromEntries(counts)).toEqual({
 			'notify-flush': 6,
+			'group-notify': 6,
 			'grievance-escalate': 4,
 			'dm-compact': 4,
 			'moderation-recheck': 3,

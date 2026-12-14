@@ -44,6 +44,7 @@ const ANALYTICS_KEYS = new Set(['worker_requests', 'd1_rows_read', 'd1_rows_writ
 // How often each scheduled job runs, in minutes (workers/cron/schedule.ts, news-ingest.yml).
 const JOB_EVERY_MIN: Record<string, number> = {
 	'notify-flush': 10,
+	'group-notify': 10,
 	'grievance-escalate': 15,
 	'dm-compact': 15,
 	'moderation-recheck': 20,

@@ -8,6 +8,7 @@ import { consentStatement } from '../consent.ts';
 import { requireWriter } from '../permissions.ts';
 import { ulid } from '../../shared/ulid.ts';
 import { canSeeCommunity } from './private-communities.ts';
+import { departGroups } from '../dm/groups.ts';
 import { FLAIRS } from '../../shared/catalog.ts';
 import { POST_TYPES } from '../../shared/post-rules.ts';
 import type { CommunityCardData } from '../../shared/view-types.ts';
@@ -341,6 +342,7 @@ export async function blockCommunity(env: Env, me: SessionUser | null, slug: str
 		),
 		recount(env, c.id)
 	]);
+	await departGroups(env, me.id, { communityId: c.id });
 	return { blocked: true };
 }
 
@@ -363,6 +365,8 @@ export async function leaveCommunity(env: Env, me: SessionUser | null, slug: str
 		),
 		recount(env, c.id)
 	]);
+	// Leaving a community also leaves its group chats (7·M7).
+	await departGroups(env, me.id, { communityId: c.id });
 	return { joined: false };
 }
 

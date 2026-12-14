@@ -53,7 +53,7 @@ export async function activeTrusted(db: Db, a: Person, b: Person) {
 	return null;
 }
 
-async function mutualFollow(db: Db, a: string, b: string): Promise<boolean> {
+export async function mutualFollow(db: Db, a: string, b: string): Promise<boolean> {
 	const rows = await db.all<{ follower_id: string }>(
 		`SELECT follower_id FROM follows INDEXED BY follows_unique
 		  WHERE (follower_id = ? AND followee_type = 'user' AND followee_id = ?)

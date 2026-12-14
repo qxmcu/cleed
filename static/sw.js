@@ -39,3 +39,15 @@ self.addEventListener('notificationclick', (event) => {
 		})
 	);
 });
+
+// The browser can replace a subscription (key rotation, expiry). Subscribe again with the same
+// options; the next page load sends the new endpoint to Cleed (syncPush in client/push.ts).
+self.addEventListener('pushsubscriptionchange', (event) => {
+	const options = event.oldSubscription?.options;
+	if (!options) return;
+	event.waitUntil(
+		self.registration.pushManager
+			.subscribe({ userVisibleOnly: true, applicationServerKey: options.applicationServerKey })
+			.catch(() => undefined)
+	);
+});

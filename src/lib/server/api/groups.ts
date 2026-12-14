@@ -14,6 +14,11 @@ const id = (raw: string) => {
 	return raw;
 };
 
+const signedIn = (me: ApiEnv['Variables']['me']) => {
+	if (!me) throw errors.unauthorized();
+	return me;
+};
+
 export function groupRoutes() {
 	const r = new Hono<ApiEnv>();
 	r.use('/groups/*', async (c, next) => {
@@ -103,7 +108,8 @@ export function groupRoutes() {
 				await groups.answerInvite(
 					c.env,
 					c.get('db'),
-					requireWriter(c.get('me')),
+					// Declining needs only a sign-in, so a member in cool-off can still say no (7·L11).
+					accept ? requireWriter(c.get('me')) : signedIn(c.get('me')),
 					id(c.req.param('id')),
 					accept,
 					wait(c)
@@ -115,7 +121,8 @@ export function groupRoutes() {
 			await groups.leaveGroup(
 				c.env,
 				c.get('db'),
-				requireWriter(c.get('me')),
+				// Anyone signed in can leave, cool-off or not (7·L11).
+				signedIn(c.get('me')),
 				id(c.req.param('id')),
 				wait(c)
 			)

@@ -8,6 +8,7 @@ export const CRONS = {
 
 export type JobName =
 	| 'notify-flush'
+	| 'group-notify'
 	| 'grievance-escalate'
 	| 'dm-compact'
 	| 'moderation-recheck'
@@ -25,6 +26,7 @@ export function dueJobs(cron: string, at: number): JobName[] {
 	const m = (Math.round(new Date(at).getUTCMinutes() / 5) * 5) % 60;
 	const jobs: JobName[] = [];
 	if (m % 10 === 0) jobs.push('notify-flush'); // every 10 minutes
+	if (m % 10 === 5) jobs.push('group-notify'); // every 10 minutes, between flushes
 	if (m % 15 === 0) jobs.push('grievance-escalate'); // every 15 minutes
 	if (m % 15 === 5) jobs.push('dm-compact'); // every 15 minutes
 	if (m % 20 === 10) jobs.push('moderation-recheck'); // every 20 minutes (Track A auto-lift)
