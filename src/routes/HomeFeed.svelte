@@ -7,7 +7,7 @@
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { ArrowUp } from '@lucide/svelte';
+	import { ArrowUp, Rocket, Trophy } from '@lucide/svelte';
 	import Tabs from '#lib/components/Tabs.svelte';
 	import FlairChip from '#lib/components/FlairChip.svelte';
 	import Toggle from '#lib/components/Toggle.svelte';
@@ -206,6 +206,12 @@
 		<span>What did you ship today?</span>
 	</a>
 
+	<!-- Phones have no left nav, so Ship Friday and Discover builds get their own links here. -->
+	<nav class="phone-links" aria-label="Explore builds">
+		<a href="/ship-friday"><Rocket size={16} strokeWidth={1.5} aria-hidden="true" />Ship Friday</a>
+		<a href="/discover"><Trophy size={16} strokeWidth={1.5} aria-hidden="true" />Discover builds</a>
+	</nav>
+
 	<Tabs label="Feeds" active={props.tab} tabs={TABS.map((t) => ({ ...t, href: tabHref(t.id) }))} />
 
 	{#if props.tab === 'top'}
@@ -385,6 +391,46 @@
 	.composer:focus-visible {
 		outline: 2px solid var(--focus-ring);
 		outline-offset: 2px;
+	}
+
+	.phone-links {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: var(--space-2);
+	}
+
+	.phone-links a {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-2);
+		min-height: var(--tap);
+		padding: 0 var(--space-3);
+		border-radius: var(--radius-full);
+		background: var(--surface);
+		color: var(--paper);
+		font-size: 14px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.phone-links a:hover {
+		background: var(--hover);
+	}
+
+	.phone-links a:active {
+		background: var(--pressed);
+	}
+
+	.phone-links a:focus-visible {
+		outline: 2px solid var(--focus-ring);
+		outline-offset: 2px;
+	}
+
+	@media (width >= 768px) {
+		.phone-links {
+			display: none;
+		}
 	}
 
 	.filters {

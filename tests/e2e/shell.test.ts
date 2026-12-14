@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { people, signInAs } from './seeded.ts';
 
 // The shell per breakpoint (spec: Layout and navigation). Uses the dev-only /dev/shell page for
 // the signed-in variant; real pages render the signed-out variant until sessions exist.
@@ -139,4 +140,25 @@ test('taps show no blue highlight box; the bottom bar uses the tonal pressed fil
 	});
 	await page.mouse.up();
 	expect(pressed).toBe(token);
+});
+
+test('signed-in home links to Ship Friday and Discover builds on phones', async ({
+	context,
+	page,
+	viewport,
+	baseURL
+}) => {
+	const [me] = await people(['phl']);
+	await signInAs(context, baseURL!, me!);
+	await page.goto('/');
+	const links = page.getByRole('navigation', { name: 'Explore builds' });
+	if (viewport!.width < 768) {
+		await expect(links.getByRole('link', { name: 'Ship Friday' })).toBeVisible();
+		await expect(links.getByRole('link', { name: 'Discover builds' })).toBeVisible();
+		await links.getByRole('link', { name: 'Discover builds' }).click();
+		await expect(page).toHaveURL(/\/discover/);
+	} else {
+		// From 768 px the left nav already carries both links.
+		await expect(links).toBeHidden();
+	}
 });
