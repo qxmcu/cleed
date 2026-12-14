@@ -1,6 +1,7 @@
 // Maps post rows to the card shapes the UI renders, applying the viewer's swear masking.
 import type { PostCardData, QuoteData } from '../../shared/view-types.ts';
 import type { Flair } from '../../shared/catalog.ts';
+import type { CommunityFlair } from '../../shared/communities.ts';
 import { maskLine } from './swears.ts';
 
 const line = (text: string, viewer: Pick<Viewer, 'mask' | 'extra' | 'always'>) =>
@@ -12,7 +13,7 @@ import { aiMarkView, type AiMarkState } from '../../shared/ai-marks.ts';
 export const POST_COLUMNS = `p.seq, p.id, p.author_id, p.type, p.title, p.body, p.body_masked, p.flair, p.community_id,
 	p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.status, p.score, p.hot_score, p.last_activity_at,
 	p.comment_count, p.edited_at, p.created_at, p.newcomer, p.images, p.slug, p.link_url, p.ai_marks, p.ai_mark_state,
-	p.quote_of, p.repost, p.repost_count, p.news_item_id, p.controversy`;
+	p.quote_of, p.repost, p.repost_count, p.news_item_id, p.controversy, p.community_flair_id`;
 
 export type PostRow = {
 	seq: number;
@@ -46,6 +47,7 @@ export type PostRow = {
 	repost: number;
 	repost_count: number;
 	news_item_id: string | null;
+	community_flair_id?: string | null;
 };
 
 export type AuthorRow = {
@@ -73,6 +75,8 @@ export type Viewer = {
 	always?: ReadonlySet<string>;
 	votes: Map<string, 1 | -1>;
 	bookmarks: Set<string>;
+	/** Community post flairs of the posts on this page (flairsById). */
+	communityFlairs?: Map<string, CommunityFlair>;
 };
 
 export function toCard(
@@ -109,6 +113,9 @@ export function toCard(
 			suspended
 		},
 		community: community ?? null,
+		communityFlair: p.community_flair_id
+			? (viewer.communityFlairs?.get(p.community_flair_id) ?? null)
+			: null,
 		createdAt: p.created_at,
 		editedAt: p.edited_at,
 		score: Math.round(p.score),

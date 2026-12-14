@@ -9,6 +9,12 @@ import { requireWriter } from '../permissions.ts';
 import { ulid } from '../../shared/ulid.ts';
 import { canSeeCommunity } from './private-communities.ts';
 import { departGroups } from '../dm/groups.ts';
+import {
+	checkUserFlair,
+	communityFlairs,
+	defaultFlairStatements,
+	joinStatement
+} from './community-flairs.ts';
 import { FLAIRS } from '../../shared/catalog.ts';
 import { POST_TYPES } from '../../shared/post-rules.ts';
 import type { CommunityCardData } from '../../shared/view-types.ts';
@@ -188,6 +194,7 @@ export async function communityPage(
 			is_official: number;
 			owner_id: string | null;
 			visibility: string;
+			user_flair_required: number;
 		}
 	>(
 		`SELECT c.*, (SELECT count(*) FROM posts p INDEXED BY posts_community_created
@@ -198,7 +205,7 @@ export async function communityPage(
 	);
 	if (!c) return null;
 	if (!(await canSeeCommunity(db, me, c.id, c.visibility))) return null;
-	const [rules, mods, membership, ban, isMod, blocked] = await Promise.all([
+	const [rules, mods, membership, ban, isMod, blocked, flairs] = await Promise.all([
 		db.all<{ id: string; position: number; title: string; text: string }>(
 			'SELECT id, position, title, text FROM community_rules WHERE community_id = ? ORDER BY position LIMIT 10',
 			c.id
@@ -209,8 +216,13 @@ export async function communityPage(
 			c.id
 		),
 		me
-			? db.first<{ notify_level: string; muted: number }>(
-					'SELECT notify_level, muted FROM community_members WHERE community_id = ? AND user_id = ?',
+			? db.first<{
+					notify_level: string;
+					muted: number;
+					user_flair_id: string | null;
+					rules_accepted_at: number | null;
+				}>(
+					'SELECT notify_level, muted, user_flair_id, rules_accepted_at FROM community_members WHERE community_id = ? AND user_id = ?',
 					c.id,
 					me.id
 				)
@@ -232,7 +244,8 @@ export async function communityPage(
 					me.id,
 					c.id
 				)
-			: null
+			: null,
+		communityFlairs(db, c.id)
 	]);
 	const json = (s: string) => {
 		try {
@@ -259,12 +272,24 @@ export async function communityPage(
 			archived: c.archived === 1,
 			archivedAt: c.archived_at,
 			createdAt: c.created_at,
-			private: c.visibility === 'private'
+			private: c.visibility === 'private',
+			userFlairRequired: c.user_flair_required === 1
 		},
+		postFlairs: flairs.post,
+		userFlairs: flairs.user,
 		rules,
 		mods: mods.map((m) => ({ handle: m.handle, name: m.name, owner: m.is_owner === 1 })),
 		membership: membership
-			? { notifyLevel: membership.notify_level, muted: membership.muted === 1 }
+			? {
+					notifyLevel: membership.notify_level,
+					muted: membership.muted === 1,
+					userFlairId: membership.user_flair_id,
+					// Joined before the rules or a mandatory flair existed (or through onboarding):
+					// the page asks them to finish joining before they post.
+					needsTerms:
+						(rules.length > 0 && !membership.rules_accepted_at) ||
+						(c.user_flair_required === 1 && !membership.user_flair_id)
+				}
 			: null,
 		banned: ban ? { reason: ban.reason, until: ban.expires_at } : null,
 		blocked: !!blocked,
@@ -287,21 +312,36 @@ const recount = (env: Env, id: string) =>
 		'UPDATE communities SET member_count = (SELECT count(*) FROM community_members WHERE community_id = ?1) WHERE id = ?1'
 	).bind(id);
 
-export async function joinCommunity(env: Env, me: SessionUser | null, slug: string) {
+export async function joinCommunity(
+	env: Env,
+	me: SessionUser | null,
+	slug: string,
+	input: Record<string, unknown> = {},
+	now = Date.now()
+) {
 	const user = requireWriter(me);
 	const db = new Db(env.DB);
 	const c = await communityBySlug(db, slug);
 	if (c.archived) throw new ApiError(409, 'archived', 'This community is read-only.');
-	if (c.visibility === 'private')
+	// Private communities take new members by invite only; members can still finish the terms.
+	if (
+		c.visibility === 'private' &&
+		!(await db.first(
+			'SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ?',
+			c.id,
+			user.id
+		))
+	)
 		throw new ApiError(
 			403,
 			'invite_only',
 			'This community is invite-only. Ask a moderator for an invite link.'
 		);
+	// Rules to accept and a user flair to pick, when the community asks for them.
+	const join = await joinStatement(env, db, c.id, user.id, input, now);
+	if (!join) return { joined: true };
 	await env.DB.batch([
-		env.DB.prepare(
-			'INSERT OR IGNORE INTO community_members (community_id, user_id, created_at) VALUES (?, ?, ?)'
-		).bind(c.id, user.id, Date.now()),
+		join,
 		// Joining a community the member had blocked lifts the block.
 		env.DB.prepare('DELETE FROM community_blocks WHERE user_id = ? AND community_id = ?').bind(
 			user.id,
@@ -377,19 +417,31 @@ export async function updateMembership(
 	input: Record<string, unknown>
 ) {
 	if (!me) throw errors.unauthorized();
-	const c = await communityBySlug(new Db(env.DB), slug);
+	const db = new Db(env.DB);
+	const c = await communityBySlug(db, slug);
 	const level = input.notifyLevel;
 	const muted = input.muted;
 	if (level !== undefined && !NOTIFY_LEVELS.some((l) => l.id === level)) throw errors.badRequest();
 	if (muted !== undefined && typeof muted !== 'boolean') throw errors.badRequest();
+	// The member's own user flair: changed or cleared here (cleared only when it's optional).
+	const setFlair = input.userFlairId !== undefined;
+	const flair = setFlair ? await checkUserFlair(db, c.id, input.userFlairId) : null;
 	const res = await env.DB.prepare(
-		`UPDATE community_members SET notify_level = coalesce(?, notify_level), muted = coalesce(?, muted)
+		`UPDATE community_members SET notify_level = coalesce(?, notify_level), muted = coalesce(?, muted),
+		        user_flair_id = CASE WHEN ? THEN ? ELSE user_flair_id END
 		  WHERE community_id = ? AND user_id = ?`
 	)
-		.bind(level ?? null, muted === undefined ? null : muted ? 1 : 0, c.id, me.id)
+		.bind(
+			level ?? null,
+			muted === undefined ? null : muted ? 1 : 0,
+			setFlair ? 1 : 0,
+			flair,
+			c.id,
+			me.id
+		)
 		.run();
 	if (!res.meta.changes) throw new ApiError(409, 'not_member', 'Join the community first.');
-	return { notifyLevel: level, muted };
+	return { notifyLevel: level, muted, ...(setFlair ? { userFlairId: flair } : {}) };
 }
 
 export type CreateInput = {
@@ -506,8 +558,9 @@ export async function createCommunity(
 			'INSERT INTO community_mods (community_id, user_id, is_owner, created_at) VALUES (?, ?, 1, ?)'
 		).bind(id, user.id, now),
 		env.DB.prepare(
-			'INSERT INTO community_members (community_id, user_id, notify_level, created_at) VALUES (?, ?, ?, ?)'
-		).bind(id, user.id, 'all', now),
+			'INSERT INTO community_members (community_id, user_id, notify_level, created_at, rules_accepted_at) VALUES (?, ?, ?, ?, ?)'
+		).bind(id, user.id, 'all', now, now),
+		...defaultFlairStatements(env, id, now),
 		...input.rules.map((r, i) =>
 			env.DB.prepare(
 				'INSERT INTO community_rules (id, community_id, position, title, text, created_at) VALUES (?, ?, ?, ?, ?, ?)'

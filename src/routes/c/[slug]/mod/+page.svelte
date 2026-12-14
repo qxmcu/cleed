@@ -3,7 +3,14 @@
 	import { enhance } from '$app/forms';
 	import Button from '#lib/components/Button.svelte';
 	import { FLAIRS } from '#lib/shared/catalog.ts';
-	import { BANNER_COLORS, BANNER_MOTIFS, parseBanner } from '#lib/shared/communities.ts';
+	import {
+		BANNER_COLORS,
+		BANNER_MOTIFS,
+		FLAIR_COLORS,
+		POST_FLAIRS_MIN,
+		parseBanner
+	} from '#lib/shared/communities.ts';
+	import CommunityFlairChip from '#lib/components/community/CommunityFlairChip.svelte';
 	import { istDate } from '#lib/shared/format.ts';
 	import { api } from '#lib/client/api.ts';
 	import { toast } from '#lib/components/toast.svelte.ts';
@@ -11,7 +18,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	const tabs = ['Queue', 'Rules', 'Mods', 'Bans', 'Settings', 'Modlog'];
+	const tabs = ['Queue', 'Rules', 'Flairs', 'Mods', 'Bans', 'Settings', 'Modlog'];
 	const current = $derived(
 		tabs.find((tab) => tab.toLowerCase() === page.url.searchParams.get('tab')) ?? 'Queue'
 	);
@@ -63,6 +70,44 @@
 		content="noindex"
 	/>
 </svelte:head>
+
+{#snippet flairForms(kind: 'post' | 'user', list: { id: string; name: string; color: string }[])}
+	{#each [...list, { id: '', name: '', color: 'neutral' }] as flair, i (flair.id || 'new-' + kind)}
+		<form method="POST" use:enhance>
+			<input type="hidden" name="id" value={flair.id} />
+			<input type="hidden" name="kind" value={kind} />
+			{#if flair.id}<CommunityFlairChip
+					flair={{
+						id: flair.id,
+						name: flair.name,
+						color: flair.color as (typeof FLAIR_COLORS)[number]
+					}}
+				/>{/if}
+			<label>
+				{flair.id ? 'Name' : kind === 'post' ? 'New post flair' : 'New user flair'}
+				<input name="name" required maxlength="32" value={flair.name} />
+			</label>
+			<label>
+				Colour
+				<select name="color" value={flair.color}>
+					{#each FLAIR_COLORS as color (color)}<option value={color}>{color}</option>{/each}
+				</select>
+			</label>
+			<input type="hidden" name="position" value={flair.id ? i + 1 : list.length + 1} />
+			{@render reason()}
+			<Button type="submit" variant="primary" name="action" value="save_flair">
+				{flair.id ? 'Save flair' : 'Add flair'}
+			</Button>
+			{#if flair.id && (kind === 'user' || list.length > POST_FLAIRS_MIN)}<Button
+					type="submit"
+					name="action"
+					value="delete_flair"
+				>
+					Delete flair
+				</Button>{/if}
+		</form>
+	{/each}
+{/snippet}
 
 {#snippet reason()}
 	<input type="hidden" name="_csrf" value={page.data.csrfToken} />
@@ -148,6 +193,26 @@
 					</Button>{/if}
 			</form>
 		{/each}
+	{:else if current === 'Flairs'}
+		<h2>Post flairs</h2>
+		<p>
+			Every post in this community picks one. Keep at least {POST_FLAIRS_MIN}; delete or rename the
+			defaults freely.
+		</p>
+		{@render flairForms('post', data.postFlairs)}
+		<h2>User flairs</h2>
+		<p>Members can wear one of these in this community.</p>
+		{@render flairForms('user', data.userFlairs)}
+		<form method="POST" use:enhance>
+			<label class="check">
+				<input type="checkbox" name="required" checked={data.userFlairRequired} />
+				Members must pick a user flair to join
+			</label>
+			{@render reason()}
+			<Button type="submit" variant="primary" name="action" value="user_flair_required">
+				Save
+			</Button>
+		</form>
 	{:else if current === 'Mods'}
 		<ul>
 			{#each data.mods as mod (mod.id)}<li>

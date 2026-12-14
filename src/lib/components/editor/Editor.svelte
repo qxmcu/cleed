@@ -14,6 +14,7 @@
 	import Checkbox from '../Checkbox.svelte';
 	import TagInput from '../TagInput.svelte';
 	import FlairChip from '../FlairChip.svelte';
+	import CommunityFlairPicker from '../community/CommunityFlairPicker.svelte';
 	import Button from '../Button.svelte';
 	import QuoteEmbed from '../QuoteEmbed.svelte';
 	import Markdown from '../Markdown.svelte';
@@ -201,6 +202,7 @@
 			body: d.body,
 			flair: d.flair,
 			communityId: d.communityId || null,
+			communityFlairId: (d.communityId && d.communityFlairId) || null,
 			alsoMain: d.alsoMain,
 			isMature: data.adult && d.isMature,
 			aiAssisted: d.aiAssisted,
@@ -265,9 +267,23 @@
 		return () => clearTimeout(linkTimer);
 	});
 
+	// The community's own post flairs: from the picked community, or the post's (edit).
+	const communityFlairs = $derived(
+		data.editId
+			? data.editFlairs
+			: (data.communities.find((c) => c.id === d.communityId)?.flairs ?? [])
+	);
+	// A flair from another community doesn't carry over when the community changes.
+	$effect(() => {
+		if (d.communityFlairId && !communityFlairs.some((f) => f.id === d.communityFlairId))
+			d.communityFlairId = '';
+	});
+
 	function check(): boolean {
 		const e: Record<string, string> = {};
 		if (!d.flair) e.flair = 'Pick a flair.';
+		if (d.communityId && !d.communityFlairId && communityFlairs.length)
+			e.communityFlair = 'Pick a flair for this community.';
 		if (needsTitle && !d.title.trim()) e.title = 'Add a title.';
 		if (d.type === 'build') {
 			if (!d.build.name.trim()) e.name = 'Give your build a name.';
@@ -544,11 +560,33 @@
 		{#if d.communityId}
 			{@const here = data.communities.find((c) => c.id === d.communityId)}
 			<p class="muted">Posted in {here ? here.name : 'a community'}.</p>
+			{#if communityFlairs.length}
+				<CommunityFlairPicker
+					label="Community flair"
+					flairs={communityFlairs}
+					bind:value={d.communityFlairId}
+					error={fieldErrors.communityFlair}
+				/>
+			{/if}
 		{/if}
 	{:else if data.communities.length}
 		<Select label="Where" options={communityOptions} bind:value={d.communityId} />
 		{#if d.communityId}
 			{@const picked = data.communities.find((c) => c.id === d.communityId)}
+			{#if picked && !picked.ready}
+				<p class="error" role="alert">
+					Accept the rules of {picked.name} before posting there.
+					<a href="/c/{picked.slug}">Finish joining</a>
+				</p>
+			{/if}
+			{#if communityFlairs.length}
+				<CommunityFlairPicker
+					label="Community flair (required)"
+					flairs={communityFlairs}
+					bind:value={d.communityFlairId}
+					error={fieldErrors.communityFlair}
+				/>
+			{/if}
 			{#if picked?.rules.length}
 				<details class="community-rules">
 					<summary>{picked.name} rules ({picked.rules.length})</summary>

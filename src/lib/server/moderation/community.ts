@@ -1,6 +1,16 @@
 import { ulid } from '../../shared/ulid.ts';
 import { FLAIRS } from '../../shared/catalog.ts';
-import { BANNER_COLORS, BANNER_MOTIFS, parseBanner } from '../../shared/communities.ts';
+import {
+	BANNER_COLORS,
+	BANNER_MOTIFS,
+	FLAIR_COLORS,
+	FLAIR_KINDS,
+	FLAIR_NAME_MAX,
+	FLAIRS_MAX,
+	POST_FLAIRS_MIN,
+	parseBanner
+} from '../../shared/communities.ts';
+import { communityFlairs } from '../content/community-flairs.ts';
 import type { SessionUser } from '../auth/session.ts';
 import { Db } from '../db.ts';
 import { errors } from '../errors.ts';
@@ -78,7 +88,7 @@ export async function communityQueue(db: Db, scope: Scope, after: string) {
 }
 
 export async function communityTools(db: Db, scope: Scope) {
-	const [rules, mods, bans] = await Promise.all([
+	const [rules, mods, bans, flairs, settings] = await Promise.all([
 		db.all<{ id: string; title: string; text: string; position: number }>(
 			'SELECT id, title, text, position FROM community_rules WHERE community_id = ? ORDER BY position LIMIT 10',
 			scope.id
@@ -92,9 +102,21 @@ export async function communityTools(db: Db, scope: Scope) {
 			`SELECT b.user_id, u.handle, b.reason, b.expires_at FROM community_bans b JOIN users u ON u.id = b.user_id
 			 WHERE community_id = ? ORDER BY b.created_at, b.user_id LIMIT 25`,
 			scope.id
+		),
+		communityFlairs(db, scope.id),
+		db.first<{ required: number }>(
+			'SELECT user_flair_required AS required FROM communities WHERE id = ?',
+			scope.id
 		)
 	]);
-	return { rules, mods, bans };
+	return {
+		rules,
+		mods,
+		bans,
+		postFlairs: flairs.post,
+		userFlairs: flairs.user,
+		userFlairRequired: settings?.required === 1
+	};
 }
 
 function text(raw: unknown, max: number) {
@@ -379,6 +401,31 @@ export async function communityAction(
 			actor,
 			id
 		);
+	} else if (action === 'save_flair' || action === 'delete_flair') {
+		operation = await flairOperation(db, q, scope, { id, actor }, action, input, now);
+		target = 'community:' + id;
+	} else if (action === 'user_flair_required') {
+		// Making a user flair mandatory needs at least one user flair to pick from.
+		// The mod page's form sends a checkbox ('on'); the API sends a boolean.
+		const on = input.required === true || input.required === 'on' ? 1 : 0;
+		operation = q(
+			`UPDATE communities SET user_flair_required = ? WHERE id = ? AND ${scope}
+			   AND (? = 0 OR EXISTS (SELECT 1 FROM community_flairs WHERE community_id = ? AND kind = 'user'))`,
+			on,
+			id,
+			actor,
+			id,
+			on,
+			id
+		);
+		if (
+			on &&
+			!(await db.first(
+				`SELECT 1 FROM community_flairs WHERE community_id = ? AND kind = 'user'`,
+				id
+			))
+		)
+			throw errors.badRequest('Add a user flair before making one mandatory.');
 	} else {
 		throw errors.badRequest();
 	}
@@ -434,3 +481,86 @@ const COMMUNITY_NOTICE: Partial<Record<string, string>> = {
 	ban: 'Moderators of {community} banned you from the community.',
 	unban: 'Moderators of {community} lifted your ban from the community.'
 };
+
+/**
+ * Adds, renames or deletes a community flair. Post flairs never drop below POST_FLAIRS_MIN, and a
+ * mandatory user flair keeps at least one to pick from. Each kind holds up to FLAIRS_MAX.
+ */
+async function flairOperation(
+	db: Db,
+	q: (sql: string, ...args: unknown[]) => D1PreparedStatement,
+	scope: string,
+	{ id, actor }: { id: string; actor: string },
+	action: 'save_flair' | 'delete_flair',
+	input: Record<string, unknown>,
+	now: number
+) {
+	const flairId = typeof input.id === 'string' && input.id ? text(input.id, 40) : null;
+	if (action === 'delete_flair') {
+		if (!flairId) throw errors.badRequest();
+		const row = await db.first<{ kind: string; left: number; required: number }>(
+			`SELECT f.kind, (SELECT count(*) FROM community_flairs g WHERE g.community_id = f.community_id AND g.kind = f.kind) AS left,
+			        c.user_flair_required AS required
+			   FROM community_flairs f JOIN communities c ON c.id = f.community_id
+			  WHERE f.id = ? AND f.community_id = ?`,
+			flairId,
+			id
+		);
+		if (!row) throw errors.notFound();
+		if (row.kind === 'post' && row.left <= POST_FLAIRS_MIN)
+			throw errors.badRequest(`A community keeps at least ${POST_FLAIRS_MIN} post flairs.`);
+		if (row.kind === 'user' && row.required && row.left <= 1)
+			throw errors.badRequest('Turn off the mandatory user flair before deleting the last one.');
+		// The count is checked again inside the statement, so two deletes at once can't go below it.
+		return q(
+			`DELETE FROM community_flairs WHERE id = ? AND community_id = ? AND ${scope}
+			   AND (SELECT count(*) FROM community_flairs g WHERE g.community_id = ? AND g.kind = ?) > ?`,
+			flairId,
+			id,
+			actor,
+			id,
+			id,
+			row.kind,
+			row.kind === 'post' ? POST_FLAIRS_MIN : row.required ? 1 : 0
+		);
+	}
+	const kind = input.kind;
+	if (!(FLAIR_KINDS as readonly unknown[]).includes(kind)) throw errors.badRequest();
+	const name = text(input.name, FLAIR_NAME_MAX).replace(/\s+/g, ' ');
+	const color = (FLAIR_COLORS as readonly unknown[]).includes(input.color)
+		? (input.color as string)
+		: 'neutral';
+	const position =
+		input.position === undefined || input.position === '' ? 0 : Number(input.position);
+	if (!Number.isInteger(position) || position < 0 || position > 100) throw errors.badRequest();
+	if (flairId)
+		return q(
+			`UPDATE community_flairs SET name = ?, color = ?, position = ?
+			  WHERE id = ? AND community_id = ? AND kind = ? AND ${scope}`,
+			name,
+			color,
+			position,
+			flairId,
+			id,
+			kind,
+			actor,
+			id
+		);
+	return q(
+		`INSERT INTO community_flairs (id, community_id, kind, name, color, position, created_at)
+		 SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${scope}
+		   AND (SELECT count(*) FROM community_flairs WHERE community_id = ? AND kind = ?) < ?`,
+		ulid(now),
+		id,
+		kind,
+		name,
+		color,
+		position,
+		now,
+		actor,
+		id,
+		id,
+		kind,
+		FLAIRS_MAX
+	);
+}

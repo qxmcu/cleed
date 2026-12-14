@@ -1,5 +1,7 @@
 // Data for the editor at /new and /edit/:id (build-spec › Editor). Permission checks repeat
 // on the server when the post is saved; this only decides what the editor offers.
+import { communityFlairs } from './content/community-flairs.ts';
+import type { CommunityFlair } from '../shared/communities.ts';
 import { env } from 'cloudflare:workers';
 import { error, redirect } from '@sveltejs/kit';
 import { Db } from './db.ts';
@@ -28,6 +30,8 @@ export type EditorDraft = {
 	body: string;
 	flair: Flair | '';
 	communityId: string;
+	/** The community's own post flair ('' until picked). */
+	communityFlairId: string;
 	alsoMain: boolean;
 	isMature: boolean;
 	aiAssisted: boolean;
@@ -64,6 +68,7 @@ export const emptyDraft = (type: PostType = 'post'): EditorDraft => ({
 					? 'devlog'
 					: '',
 	communityId: '',
+	communityFlairId: '',
 	alsoMain: true,
 	isMature: false,
 	aiAssisted: false,
@@ -84,10 +89,22 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 		asActor(env, me),
 		latestConsent(env, me.id, 'content_ack'),
 		editId ? [] : myHubs(db, me),
-		db.all<{ id: string; name: string; rules: string }>(
-			`SELECT c.id, c.name,
+		db.all<{
+			id: string;
+			slug: string;
+			name: string;
+			rules: string;
+			flairs: string;
+			ready: number;
+		}>(
+			`SELECT c.id, c.slug, c.name,
 			        (SELECT json_group_array(json_object('title', r.title, 'text', r.text))
-			           FROM (SELECT title, text FROM community_rules WHERE community_id = c.id ORDER BY position LIMIT 10) r) AS rules
+			           FROM (SELECT title, text FROM community_rules WHERE community_id = c.id ORDER BY position LIMIT 10) r) AS rules,
+			        (SELECT json_group_array(json_object('id', f.id, 'name', f.name, 'color', f.color))
+			           FROM (SELECT id, name, color FROM community_flairs INDEXED BY community_flairs_list
+			                  WHERE community_id = c.id AND kind = 'post' ORDER BY position, id LIMIT 20) f) AS flairs,
+			        ((m.rules_accepted_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM community_rules r WHERE r.community_id = c.id))
+			          AND (c.user_flair_required = 0 OR m.user_flair_id IS NOT NULL)) AS ready
 			   FROM community_members m JOIN communities c ON c.id = m.community_id
 			  WHERE m.user_id = ? AND c.archived = 0 LIMIT 50`,
 			me.id
@@ -95,6 +112,7 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 	]);
 
 	let draft: EditorDraft;
+	let editFlairs: CommunityFlair[] = [];
 	let news: NewsCardData | null = null;
 	let quote: QuoteData | null = null;
 	if (editId) {
@@ -105,6 +123,7 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 			body: string;
 			flair: Flair;
 			community_id: string | null;
+			community_flair_id: string | null;
 			also_main: number;
 			is_mature: number;
 			ai_assisted: number;
@@ -119,7 +138,7 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 			links: string | null;
 			stack: string | null;
 		}>(
-			`SELECT p.author_id, p.type, p.title, p.body, p.flair, p.community_id, p.also_main, p.is_mature,
+			`SELECT p.author_id, p.type, p.title, p.body, p.flair, p.community_id, p.community_flair_id, p.also_main, p.is_mature,
 			        p.ai_assisted, p.feedback_mode, p.link_url, p.status, p.images, b.cover_key,
 			        b.name, b.one_liner, b.build_status, b.links, b.stack
 			   FROM posts p LEFT JOIN builds b ON b.post_id = p.id WHERE p.id = ?`,
@@ -129,6 +148,8 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 			error(404, { code: 'not_found', message: 'This page wandered off.' });
 		if (p.author_id !== me.id)
 			error(403, { code: 'forbidden', message: 'Only the author can edit this post.' });
+		// The post's community flairs, so an edit can switch to another (or pick one on an older post).
+		if (p.community_id) editFlairs = (await communityFlairs(db, p.community_id)).post;
 		const json = <T>(s: string | null, d: T): T => {
 			try {
 				return s ? (JSON.parse(s) as T) : d;
@@ -142,6 +163,7 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 			body: p.body,
 			flair: p.flair,
 			communityId: p.community_id ?? '',
+			communityFlairId: p.community_flair_id ?? '',
 			alsoMain: p.also_main === 1,
 			isMature: p.is_mature === 1,
 			aiAssisted: p.ai_assisted === 1,
@@ -206,8 +228,16 @@ export async function loadEditor(me: SessionUser | null, url: URL, editId?: stri
 			} catch {
 				rules = [];
 			}
-			return { id: c.id, name: c.name, rules };
+			let flairs: CommunityFlair[];
+			try {
+				flairs = (JSON.parse(c.flairs) as CommunityFlair[]).filter((f) => !!f?.id);
+			} catch {
+				flairs = [];
+			}
+			// ready: joined on the community's terms (rules accepted, required flair picked).
+			return { id: c.id, slug: c.slug, name: c.name, rules, flairs, ready: c.ready === 1 };
 		}),
+		editFlairs,
 		hubs,
 		buildMode: buildPosting(actor),
 		adult: me.ageBand === '18+',

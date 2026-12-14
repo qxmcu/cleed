@@ -76,3 +76,28 @@ export function parseBanner(s: string | null): { color: BannerColor; motif: stri
 		return { color: 'olive', motif: 'leaf' };
 	}
 }
+
+// Community flairs (migrations/0020_community_flairs.sql). Post flairs: every new post in a
+// community picks one, and a community keeps at least FLAIRS_MIN. User flairs: optional labels
+// members wear in the community; mods can make picking one part of joining.
+export const FLAIR_KINDS = ['post', 'user'] as const;
+export type FlairKind = (typeof FLAIR_KINDS)[number];
+export const FLAIR_COLORS = [
+	'neutral',
+	'terracotta',
+	'ochre',
+	'olive',
+	'dusty-blue',
+	'clay'
+] as const;
+export type FlairColor = (typeof FLAIR_COLORS)[number];
+export const FLAIR_NAME_MAX = 32;
+export const POST_FLAIRS_MIN = 2;
+export const FLAIRS_MAX = 20;
+export const DEFAULT_POST_FLAIRS: readonly { name: string; color: FlairColor }[] = [
+	{ name: 'Discussion', color: 'ochre' },
+	{ name: 'Question', color: 'olive' },
+	{ name: 'Showcase', color: 'terracotta' },
+	{ name: 'Resource', color: 'dusty-blue' }
+];
+export type CommunityFlair = { id: string; name: string; color: FlairColor };

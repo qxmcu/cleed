@@ -17,6 +17,7 @@ import { moderationWordLists, reviewContent } from '../moderation/review.ts';
 import { unfurl } from './unfurl.ts';
 import { closeTargetStatements } from '../moderation/close.ts';
 import { canPostInHub } from './hubs.ts';
+import { checkPostFlair } from './community-flairs.ts';
 import {
 	autoQueue,
 	buildCountStatement,
@@ -74,6 +75,8 @@ export type PostInput = {
 	body: string;
 	flair: Flair;
 	communityId: string | null;
+	/** The community's own post flair (required on new community posts). */
+	communityFlairId: string | null;
 	alsoMain: boolean;
 	hubId: string | null;
 	isMature: boolean;
@@ -201,6 +204,8 @@ export function parsePostInput(raw: Record<string, unknown>, uploadsEnabled: boo
 		body,
 		flair: flair as Flair,
 		communityId: isStr(raw.communityId) && raw.communityId ? raw.communityId : null,
+		communityFlairId:
+			isStr(raw.communityFlairId) && raw.communityFlairId ? raw.communityFlairId : null,
 		alsoMain: raw.alsoMain !== false,
 		hubId: isStr(raw.hubId) && raw.hubId ? raw.hubId : null,
 		isMature: raw.isMature === true,
@@ -321,9 +326,15 @@ async function checkReferences(env: Env, me: Actor, input: PostInput, editing = 
 	if (input.communityId) {
 		const c = await env.DB.prepare(
 			`SELECT c.archived, c.allow_mature, c.allowed_flairs, c.allowed_types, c.visibility,
+			        c.user_flair_required,
 			        (SELECT 1 FROM community_bans b WHERE b.community_id = c.id AND b.user_id = ?1
 			         AND (b.expires_at IS NULL OR b.expires_at > ?2)) AS banned,
-			        (SELECT 1 FROM community_members m WHERE m.community_id = c.id AND m.user_id = ?1) AS member
+			        (SELECT 1 FROM community_members m WHERE m.community_id = c.id AND m.user_id = ?1) AS member,
+			        (SELECT m.rules_accepted_at IS NOT NULL FROM community_members m
+			          WHERE m.community_id = c.id AND m.user_id = ?1) AS accepted,
+			        (SELECT m.user_flair_id IS NOT NULL FROM community_members m
+			          WHERE m.community_id = c.id AND m.user_id = ?1) AS has_flair,
+			        EXISTS (SELECT 1 FROM community_rules r WHERE r.community_id = c.id) AS has_rules
 			   FROM communities c WHERE c.id = ?3`
 		)
 			.bind(me.id, Date.now(), input.communityId)
@@ -335,12 +346,31 @@ async function checkReferences(env: Env, me: Actor, input: PostInput, editing = 
 				visibility: string;
 				banned: number | null;
 				member: number | null;
+				user_flair_required: number;
+				accepted: number | null;
+				has_flair: number | null;
+				has_rules: number;
 			}>();
 		// An edit keeps the post where it is: an archived community or one the author has since
 		// left doesn't block fixing a typo (L6). A community ban still does.
 		if (!c || (c.archived && !editing))
 			throw fail('community', 'That community is not taking posts.');
 		if (c.banned) throw errors.forbidden('You are banned from that community.');
+		// A community with rules (or a mandatory user flair) takes posts from members who joined
+		// on those terms: ticked the rules and picked the flair. Admins post anywhere.
+		if (
+			!editing &&
+			me.role !== 'admin' &&
+			((c.has_rules && !c.accepted) || (c.user_flair_required && !c.has_flair))
+		)
+			throw fail(
+				'community_terms',
+				'Join the community and accept its rules before posting there.',
+				403
+			);
+		// Every new post in a community picks one of its post flairs; an edit may keep an older
+		// post's missing one.
+		await checkPostFlair(new Db(env.DB), input.communityId, input.communityFlairId, !editing);
 		if (c.visibility === 'private') {
 			if (!c.member && me.role !== 'admin' && !editing)
 				throw fail('community', 'That community is not taking posts.');
@@ -482,8 +512,8 @@ export async function createPost(
 			`INSERT INTO posts (id, author_id, type, title, body, body_masked, body_html, body_html_masked, flair,
 			                    community_id, also_main, hub_id, link_url, is_mature, ai_assisted, feedback_mode,
 			                    status, held_reason, last_activity_at, created_at, listed, newcomer, images,
-			                    body_hash, slug, news_item_id, quote_of)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`
+			                    body_hash, slug, news_item_id, quote_of, community_flair_id)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)`
 		).bind(
 			id,
 			me.id,
@@ -510,7 +540,8 @@ export async function createPost(
 			hash,
 			slug,
 			input.newsItemId,
-			input.quoteOf
+			input.quoteOf,
+			input.communityId ? input.communityFlairId : null
 		),
 		env.DB.prepare(
 			`INSERT INTO counters (key, value)
@@ -869,11 +900,12 @@ type OwnPost = {
 	body_hash: string | null;
 	link_url: string | null;
 	community_id: string | null;
+	community_flair_id: string | null;
 };
 
 export async function loadOwnPost(env: Env, me: { id: string }, id: string): Promise<OwnPost> {
 	const p = await env.DB.prepare(
-		'SELECT id, author_id, type, title, body, created_at, status, slug, flair, body_hash, link_url, community_id FROM posts WHERE id = ?'
+		'SELECT id, author_id, type, title, body, created_at, status, slug, flair, body_hash, link_url, community_id, community_flair_id FROM posts WHERE id = ?'
 	)
 		.bind(id)
 		.first<OwnPost>();
@@ -899,6 +931,9 @@ export async function editPost(
 	}
 	// A post stays in the community it was posted to; its rules apply to the edit.
 	input.communityId = p.community_id;
+	// The community flair can change to another of the community's flairs; left out, it stays.
+	if (!p.community_id) input.communityFlairId = null;
+	else input.communityFlairId ??= p.community_flair_id;
 	await checkReferences(env, me, input, true);
 	// Turning a post into Show & Tell (or linking one's own build) counts against the 48-hour
 	// cooldown, the same as posting it new.
@@ -930,7 +965,8 @@ export async function editPost(
 			        link_url = ?, link_meta = CASE WHEN ? THEN NULL ELSE link_meta END,
 			        is_mature = ?, ai_assisted = ?, feedback_mode = ?,
 			        images = CASE WHEN ? THEN ? ELSE images END, body_hash = ?,
-			        edited_at = COALESCE(?, edited_at), moderation_version = moderation_version + 1
+			        edited_at = COALESCE(?, edited_at), moderation_version = moderation_version + 1,
+			        community_flair_id = ?
 			  WHERE id = ? AND author_id = ?`
 		).bind(
 			input.title,
@@ -948,6 +984,7 @@ export async function editPost(
 			JSON.stringify(input.images),
 			await contentHash(input, input.type === 'build' || input.flair === 'show_and_tell'),
 			edited,
+			input.communityFlairId,
 			p.id,
 			me.id
 		)

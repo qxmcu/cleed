@@ -235,6 +235,7 @@ export function onboardingRoutes() {
 							body: text,
 							flair: 'discussion',
 							communityId: null,
+							communityFlairId: null,
 							alsoMain: true,
 							hubId: null,
 							isMature: false,

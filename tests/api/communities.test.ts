@@ -5,7 +5,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiClient, type Call } from '../helpers/api.ts';
 import { createTestEnv, settle, type TestEnv } from '../helpers/env.ts';
-import { count, createUser, type Fixture } from '../helpers/fixtures.ts';
+import {
+	count,
+	createUser,
+	joinWithRules,
+	postFlairOf,
+	type Fixture
+} from '../helpers/fixtures.ts';
 
 let env: TestEnv;
 let dispose: () => Promise<void>;
@@ -80,18 +86,25 @@ describe('official communities', () => {
 
 	it('join, notification level, mute and leave update membership and the count', async () => {
 		expect((await call('POST', '/communities/design/join')).status).toBe(401);
+		// Design has rules, so joining needs the tick (see community-flairs.test.ts).
 		expect((await call('POST', '/communities/design/join', { cookie: member.cookie })).status).toBe(
-			200
+			428
 		);
+		await joinWithRules(env, call, member.cookie, 'design');
 		let page = await (await call('GET', '/communities/design', { cookie: member.cookie })).data();
-		expect(page.membership).toEqual({ notifyLevel: 'highlights', muted: false });
+		expect(page.membership).toEqual({
+			notifyLevel: 'highlights',
+			muted: false,
+			userFlairId: null,
+			needsTerms: false
+		});
 		expect(page.community.memberCount).toBe(1);
 		await call('PATCH', '/communities/design/membership', {
 			cookie: member.cookie,
 			body: { notifyLevel: 'all', muted: true }
 		});
 		page = await (await call('GET', '/communities/design', { cookie: member.cookie })).data();
-		expect(page.membership).toEqual({ notifyLevel: 'all', muted: true });
+		expect(page.membership).toMatchObject({ notifyLevel: 'all', muted: true });
 		expect(
 			(
 				await call('PATCH', '/communities/design/membership', {
@@ -110,6 +123,8 @@ describe('official communities', () => {
 describe('posting in a community', () => {
 	it('lists community posts Hot/New, keeps community-only posts out of the main feed, and shares when asked', async () => {
 		const id = await idOf('programming');
+		await joinWithRules(env, call, member.cookie, 'programming');
+		const communityFlairId = await postFlairOf(env, id);
 		const post = async (title: string, alsoMain: boolean) => {
 			const res = await call('POST', '/posts', {
 				cookie: member.cookie,
@@ -119,6 +134,7 @@ describe('posting in a community', () => {
 					body: 'Body for ' + title,
 					flair: 'engineering',
 					communityId: id,
+					communityFlairId,
 					alsoMain,
 					contentAck: true
 				}
@@ -143,6 +159,8 @@ describe('posting in a community', () => {
 
 	it('enforces allowed flairs, Mature, archive and community bans', async () => {
 		const id = await idOf('memes');
+		await joinWithRules(env, call, member.cookie, 'memes');
+		const communityFlairId = await postFlairOf(env, id);
 		await env.DB.prepare(`UPDATE communities SET allowed_flairs = '["discussion"]' WHERE id = ?`)
 			.bind(id)
 			.run();
@@ -153,6 +171,7 @@ describe('posting in a community', () => {
 				body: 'A meme ' + Math.random(),
 				flair: 'ask',
 				communityId: id,
+				communityFlairId,
 				contentAck: true,
 				...over
 			}
@@ -261,6 +280,7 @@ describe('creating a community (flow 9)', () => {
 					body: 'Hello Rust folks',
 					flair: 'discussion',
 					communityId: cid,
+					communityFlairId: await postFlairOf(open, cid),
 					contentAck: true
 				}
 			});

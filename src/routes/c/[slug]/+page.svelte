@@ -18,6 +18,10 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import LoadMore from '#lib/components/LoadMore.svelte';
 	import PostList from '#lib/components/post/PostList.svelte';
+	import Dialog from '#lib/components/Dialog.svelte';
+	import JoinDialog from '#lib/components/community/JoinDialog.svelte';
+	import CommunityFlairChip from '#lib/components/community/CommunityFlairChip.svelte';
+	import CommunityFlairPicker from '#lib/components/community/CommunityFlairPicker.svelte';
 	import { toast } from '#lib/components/toast.svelte.ts';
 	import { api } from '#lib/client/api.ts';
 	import { formatCount } from '#lib/shared/format.ts';
@@ -42,6 +46,13 @@
 	let shareOpen = $state(false);
 	let rulesOpen = $state(false);
 	let matureOk = $state(true);
+	let joinOpen = $state(false);
+	let needsTerms = $state(false);
+	let myFlair = $state<string | null>(null);
+	let flairOpen = $state(false);
+	let flairPick = $state<string | null>(null);
+	let flairSaving = $state(false);
+	let flairProblem = $state<string | null>(null);
 	let savedLevel = '';
 	$effect.pre(() => {
 		items = data.feed?.items ?? [];
@@ -52,6 +63,8 @@
 		blocked = data.blocked;
 		level = data.membership?.notifyLevel ?? 'highlights';
 		savedLevel = level;
+		needsTerms = data.membership?.needsTerms ?? false;
+		myFlair = data.membership?.userFlairId ?? null;
 		members = data.community.memberCount;
 	});
 	const MATURE_KEY = 'cleed.mature-community-ok';
@@ -86,7 +99,31 @@
 	);
 	const canPost = $derived(!c.archived && !data.banned && !blocked);
 
+	// Rules to accept or a flair to pick: the join dialog asks first.
+	const hasTerms = $derived(data.rules.length > 0 || data.userFlairs.length > 0);
+	const myFlairData = $derived(data.userFlairs.find((f) => f.id === myFlair) ?? null);
+	function joined_(flair: string | null) {
+		if (!joined) members += 1;
+		joined = true;
+		needsTerms = false;
+		if (flair) myFlair = flair;
+		toast('success', `Joined ${c.name}`);
+	}
+	async function saveFlair() {
+		flairSaving = true;
+		flairProblem = null;
+		const res = await api(`/communities/${c.slug}/membership`, {
+			method: 'PATCH',
+			body: { userFlairId: flairPick }
+		});
+		flairSaving = false;
+		if (!res.ok) return void (flairProblem = res.message);
+		myFlair = flairPick;
+		flairOpen = false;
+		toast('success', 'Flair saved');
+	}
 	async function join() {
+		if (hasTerms) return void (joinOpen = true);
 		busy = true;
 		const res = await api(`/communities/${c.slug}/join`, { method: 'POST' });
 		busy = false;
@@ -118,7 +155,11 @@
 		if (!on) await invalidateAll();
 	}
 	async function menu(id: string) {
-		if (id === 'block') {
+		if (id === 'flair') {
+			flairPick = myFlair;
+			flairProblem = null;
+			flairOpen = true;
+		} else if (id === 'block') {
 			await setBlocked(true);
 		} else if (id === 'leave') {
 			const res = await api(`/communities/${c.slug}/leave`, { method: 'POST' });
@@ -207,6 +248,7 @@
 				<Menu
 					label="Joined"
 					items={[
+						...(data.userFlairs.length ? [{ id: 'flair', label: 'Your flair' }] : []),
 						{ id: muted ? 'unmute' : 'mute', label: muted ? 'Unmute' : 'Mute' },
 						{ id: 'leave', label: 'Leave', danger: true },
 						...(data.canModerate ? [] : [{ id: 'block', label: 'Block community', danger: true }])
@@ -227,6 +269,9 @@
 			</Button>
 			{#if data.canModerate}<Button variant="ghost" href="{base}/mod">Mod tools</Button>{/if}
 		</div>
+		{#if joined && myFlairData}
+			<p class="my-flair muted">Your flair: <CommunityFlairChip flair={myFlairData} /></p>
+		{/if}
 		{#if joined}
 			<div class="level">
 				<Select
@@ -250,6 +295,42 @@
 		<p class="notice" role="status">
 			You can read but not post. <a href="{base}?tab=about">Appeal to the mods</a>.
 		</p>
+	{:else if joined && needsTerms}
+		<div class="notice terms" role="status">
+			<p>
+				{data.rules.length ? 'Accept the community rules' : 'Pick your flair'} to post here.
+			</p>
+			<Button size="sm" onclick={() => (joinOpen = true)}>Finish joining</Button>
+		</div>
+	{/if}
+
+	{#if data.signedIn}
+		<JoinDialog
+			bind:open={joinOpen}
+			slug={c.slug}
+			name={c.name}
+			rules={data.rules}
+			userFlairs={data.userFlairs}
+			userFlairRequired={c.userFlairRequired}
+			finishing={joined}
+			onjoined={joined_}
+		/>
+		<Dialog
+			bind:open={flairOpen}
+			title="Your flair in c/{c.slug}"
+			variant="confirm"
+			confirmLabel="Save"
+			submitting={flairSaving}
+			error={flairProblem}
+			onconfirm={saveFlair}
+		>
+			<CommunityFlairPicker
+				label="Pick a flair"
+				flairs={data.userFlairs}
+				bind:value={flairPick}
+				allowNone={!c.userFlairRequired}
+			/>
+		</Dialog>
 	{/if}
 
 	{#if joined && (data.groups.length || data.canModerate)}
@@ -294,6 +375,16 @@
 				</ol>
 			{:else}
 				<p class="muted">Cleed’s Community Guidelines apply.</p>
+			{/if}
+			<h2>Post flairs</h2>
+			<p class="flair-list">
+				{#each data.postFlairs as f (f.id)}<CommunityFlairChip flair={f} />{/each}
+			</p>
+			{#if data.userFlairs.length}
+				<h2>User flairs{c.userFlairRequired ? ' (required to join)' : ''}</h2>
+				<p class="flair-list">
+					{#each data.userFlairs as f (f.id)}<CommunityFlairChip flair={f} />{/each}
+				</p>
 			{/if}
 			<h2>Mods</h2>
 			{#if data.mods.length}
@@ -562,6 +653,32 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
+	}
+
+	.flair-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin: 0;
+	}
+
+	.my-flair {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: 0;
+	}
+
+	.terms {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+
+	.terms p {
+		margin: 0;
 	}
 
 	.rules-toggle {

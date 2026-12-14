@@ -2,6 +2,7 @@
 // Every query walks an index with a keyset cursor, 25 per page (never OFFSET).
 // Shared pages (Latest, Top, Discussions) are cached for 30 s with the Workers Cache API;
 // the viewer's own votes, bookmarks, hidden posts and mutes are added after the cache.
+import { flairsById } from './community-flairs.ts';
 import { blockedCommunityIds, hasMutedWord, mutedWords } from './privacy.ts';
 import type { Db } from '../db.ts';
 import { moderationWordLists } from '../moderation/review.ts';
@@ -452,7 +453,11 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 		: null;
 	const extra = lists && mask ? new Set(lists.masked) : undefined;
 	const always = lists ? new Set(lists.always) : undefined;
-	const viewer = { id: me?.id ?? null, mask, extra, always, votes, bookmarks };
+	const communityFlairs = await flairsById(db, [
+		...page.posts.map((p) => p.community_flair_id),
+		...[...quoted.values()].map((q) => q.community_flair_id)
+	]);
+	const viewer = { id: me?.id ?? null, mask, extra, always, votes, bookmarks, communityFlairs };
 	const seeMature = !!me && canSeeMature(me);
 	const reposter = (p: PostRow) => {
 		const a = authors.get(p.author_id);

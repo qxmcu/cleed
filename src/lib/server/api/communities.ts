@@ -78,9 +78,10 @@ export function communityRoutes() {
 	r.delete('/communities/:slug/block', async (c) =>
 		c.json(await unblockCommunity(c.env, c.get('me'), c.req.param('slug')))
 	);
-	r.post('/communities/:slug/join', async (c) =>
-		c.json(await joinCommunity(c.env, c.get('me'), c.req.param('slug')))
-	);
+	r.post('/communities/:slug/join', async (c) => {
+		const body = c.req.header('content-type')?.includes('json') ? await jsonBody(c.req.raw) : {};
+		return c.json(await joinCommunity(c.env, c.get('me'), c.req.param('slug'), body));
+	});
 	r.post('/communities/:slug/leave', async (c) =>
 		c.json(await leaveCommunity(c.env, c.get('me'), c.req.param('slug')))
 	);
@@ -108,8 +109,9 @@ export function communityRoutes() {
 		if (!preview) throw errors.notFound();
 		return c.json(preview);
 	});
-	r.post('/community-invites/:token/accept', async (c) =>
-		c.json(await acceptInvite(c.env, c.get('me'), c.req.param('token')))
-	);
+	r.post('/community-invites/:token/accept', async (c) => {
+		const body = c.req.header('content-type')?.includes('json') ? await jsonBody(c.req.raw) : {};
+		return c.json(await acceptInvite(c.env, c.get('me'), c.req.param('token'), body));
+	});
 	return r;
 }

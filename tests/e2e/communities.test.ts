@@ -31,9 +31,17 @@ test('browse, join, post in a community, and create one (flow 9)', async ({
 	await p.goto('/c/asktech');
 	await p.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 	await p.getByRole('button', { name: 'Join', exact: true }).click();
+	// AskTech has rules: the join dialog asks for the tick first (unticked by default).
+	const dialog = p.getByRole('dialog', { name: 'Join AskTech' });
+	const tick = dialog.getByRole('checkbox', { name: 'I accept the rules of c/asktech' });
+	await expect(tick).not.toBeChecked();
+	await dialog.getByRole('button', { name: 'Join', exact: true }).click();
+	await expect(dialog.getByText('Tick the box to accept the rules.')).toBeVisible();
+	await tick.check();
+	await dialog.getByRole('button', { name: 'Join', exact: true }).click();
 	await expect(p.getByRole('button', { name: /Joined/ })).toBeVisible();
 	await p.getByRole('button', { name: 'Rules (3)' }).click();
-	await expect(p.getByText('No question is too basic')).toBeVisible();
+	await expect(p.locator('#rules-box').getByText('No question is too basic')).toBeVisible();
 	await p.getByRole('link', { name: 'Post in AskTech' }).click();
 	await expect(p).toHaveURL(/\/new\?community=/);
 	await p.locator('html[data-hydrated]').waitFor({ state: 'attached' });
@@ -41,10 +49,20 @@ test('browse, join, post in a community, and create one (flow 9)', async ({
 	const text = `How do I learn Rust fast ${info.project.name.replace(/\W/g, '')} ${Date.now()}`;
 	await p.getByLabel('Body').fill(text);
 	await p.getByRole('button', { name: 'Ask', exact: true }).click();
+	// Every community post picks one of the community's own flairs too.
+	await p.getByRole('button', { name: 'Post', exact: true }).last().click();
+	await expect(p.getByText('Pick a flair for this community.')).toBeVisible();
+	await p
+		.getByRole('group', { name: 'Community flair (required)' })
+		.getByRole('button', { name: 'Question' })
+		.click();
 	await p.getByRole('button', { name: 'Post', exact: true }).last().click();
 	await expect(p).toHaveURL(/\/p\/[0-9A-Z]{26}\//);
 	await p.goto('/c/asktech?sort=new');
 	await expect(p.getByText(text)).toBeVisible();
+	await expect(
+		p.getByRole('article').filter({ hasText: text }).getByText('Question', { exact: true })
+	).toBeVisible();
 	await p
 		.getByRole('tab', { name: 'About' })
 		.or(p.getByRole('link', { name: 'About' }))
@@ -79,4 +97,25 @@ test('browse, join, post in a community, and create one (flow 9)', async ({
 	await expect(a.getByRole('heading', { name, level: 1 })).toBeVisible();
 	await expect(a.getByRole('link', { name: 'Mod tools' })).toBeVisible();
 	await actx.close();
+});
+
+test('mods manage flairs on the Flairs tab', async ({ browser, baseURL }, info) => {
+	const origin = new URL(baseURL!).origin;
+	const [admin] = await people(['cfa'], { roles: { cfa: 'admin' } });
+	const ctx = await browser.newContext();
+	await signInAs(ctx, origin, admin!);
+	const p = await ctx.newPage();
+	await p.goto('/c/memes/mod?tab=flairs');
+	await p.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+	await expect(p.getByRole('heading', { name: 'Post flairs' })).toBeVisible();
+	const name = `Fan ${info.project.name.slice(0, 5)}${Date.now().toString(36).slice(-3)}`;
+	const add = p.locator('form').filter({ has: p.getByLabel('New user flair') });
+	await add.getByLabel('New user flair').fill(name);
+	await add.getByLabel('Reason').fill('Adding a flair');
+	await add.getByRole('button', { name: 'Add flair' }).click();
+	await expect(p.getByRole('status').getByText('Saved.')).toBeVisible();
+	await p.goto('/c/memes?tab=about');
+	await expect(p.getByRole('heading', { name: /User flairs/ })).toBeVisible();
+	await expect(p.locator('.flair-list').getByText(name, { exact: true })).toBeVisible();
+	await ctx.close();
 });
