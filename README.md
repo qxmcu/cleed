@@ -21,7 +21,7 @@ Live at **[cleed.fyi](https://cleed.fyi)**.
 
 ## Stack
 
-SvelteKit and Hono on Cloudflare Workers, D1 (SQLite) for data, R2 for images, Durable Objects for live chat, Cron Triggers for scheduled jobs. Everything is designed to run on Cloudflare's free plan.
+SvelteKit and Hono on Cloudflare Workers, D1 (SQLite) for data, Backblaze B2 for images, Durable Objects for live chat, Cron Triggers for scheduled jobs. Everything is designed to run on Cloudflare's free plan.
 
 ## Running it locally
 

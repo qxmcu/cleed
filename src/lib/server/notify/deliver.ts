@@ -53,8 +53,10 @@ export async function deliver(
 		channelEnabled(d.prefs, d.type, c)
 	);
 	if (!channels.length) return;
-	// Legal deadlines (2–3 hours) can't wait for quiet hours to end (emergency runbook step 1).
-	const sendAfter = d.type === 'legal_alert' ? now : releaseTime(d.prefs, now);
+	// Legal deadlines (2–3 hours) can't wait for quiet hours to end (emergency runbook step 1), and
+	// nor can an admin sign-in alert.
+	const urgent = d.type === 'legal_alert' || d.type === 'admin_signin';
+	const sendAfter = urgent ? now : releaseTime(d.prefs, now);
 	const payload = JSON.stringify({ type: d.type, text: d.text, url: d.url, group: d.groupKey });
 	await env.DB.batch(
 		channels.map((channel) =>

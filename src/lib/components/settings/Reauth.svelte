@@ -1,11 +1,25 @@
-<!-- Legal checkpoint 16: export and delete ask for a fresh sign-in with a linked provider. -->
+<!--
+  Legal checkpoint 16: export and delete ask for a fresh sign-in with a linked provider. Admin
+  tools use it too (back="admin" with the admin page to return to).
+-->
 <script lang="ts">
 	import ProviderLogo from '#lib/components/ProviderLogo.svelte';
 	import { PROVIDER_LABELS } from '#lib/shared/providers.ts';
 	import type { Provider } from '#lib/shared/providers.ts';
 
-	type Props = { providers: Provider[]; back: 'data' | 'delete'; mismatch?: boolean };
-	let { providers, back, mismatch = false }: Props = $props();
+	type Props = {
+		providers: Provider[];
+		back: 'data' | 'delete' | 'admin';
+		/** For back="admin": the admin page to come back to. */
+		next?: string;
+		mismatch?: boolean;
+	};
+	let { providers, back, next, mismatch = false }: Props = $props();
+	const query = $derived(
+		back === 'admin'
+			? `reauth=admin&next=${encodeURIComponent(next ?? '/admin')}`
+			: `reauth=${back}`
+	);
 </script>
 
 <div class="reauth">
@@ -15,7 +29,7 @@
 	{/if}
 	<div class="list">
 		{#each providers as p (p)}
-			<a class="provider" href="/auth/{p}/start?reauth={back}">
+			<a class="provider" href="/auth/{p}/start?{query}">
 				<ProviderLogo provider={p} />
 				<span>Continue with {PROVIDER_LABELS[p]}</span>
 			</a>

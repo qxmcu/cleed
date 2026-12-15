@@ -67,7 +67,7 @@ These are all of Cleed's routes. Visibility: **Public** = anyone, including sign
 | `/verify-builder` | Builder verification options | Member |
 | `/appeal/:caseId` | Appeal a moderation action | The affected member |
 | `/modlog` | Site-wide modlog | Public |
-| `/admin/*` | Admin console (8 pages, see Moderation) | Admin, behind Zero Trust |
+| `/admin/*` | Admin console (8 pages, see Moderation) | Admin, with an OAuth sign-in in the last 24 hours |
 | `/promises`, `/about`, `/status`, `/changelog` | Trust pages | Public |
 | `/legal/terms`, `/legal/privacy`, `/legal/guidelines`, `/legal/moderation`, `/legal/teens`, `/legal/copyright`, `/legal/grievance`, `/legal/moderators`, `/legal/brand`, `/legal/cookies`, /legal/ai-content, /legal/requests, /legal/retention, /legal/security, /legal/disclaimer, /legal/accessibility, /transparency | Legal pages | Public |
 | `/export/:token` | Data export download | The account owner |
@@ -437,7 +437,7 @@ Settings has 9 pages. Phones show them as a list that opens each page; desktop s
 
 ## Screens: moderation, admin, community mod tools
 
-The server requires an active admin session for every admin page and API. Cloudflare Zero Trust adds access controls at the edge and is configured independently. Every action asks for a reason, writes to `moderation_actions`, and appears in the public modlog with usernames hidden.
+The server requires an active admin session for every admin page and API, and that session must have signed in (or re-confirmed a linked provider at `/reauth/admin`) within the last 24 hours; otherwise pages redirect to the re-sign-in page and come back, and `/api/admin/*` answers 401 `reauth_required`. Every admin session start sends the founder a Telegram and push alert with the time and device (no IP). Every action asks for a reason, writes to `moderation_actions`, and appears in the public modlog with usernames hidden.
 
 ### Admin console (`/admin/*`, 8 pages)
 
@@ -632,7 +632,7 @@ Trigger (first post or Settings) → Cleed's own explainer sheet → browser pro
 
 **11. Export data**
 
-Settings › Your data → Request → Actions builds a ZIP in R2 (profile, posts, builds, feedback given and received, comments, settings, images) → bell + email with a link valid 7 days.
+Settings › Your data → Request → Actions builds a ZIP in media storage (profile, posts, builds, feedback given and received, comments, settings, images) → bell + email with a link valid 7 days.
 
 **12. Delete account**
 
@@ -662,7 +662,7 @@ The server checks every row of this table on every request; the UI only hides wh
 | See AI labels on a post | — | Own posts | Own posts | Own posts | Their community | ✓ |
 | Site-wide actions (remove, warn, cool-off, ban) | — | — | — | — | — | ✓ |
 | Grant Builder, change roles, edit controls | — | — | — | — | — | ✓ |
-| Access `/admin` | — | — | — | — | — | ✓ + Zero Trust |
+| Access `/admin` | — | — | — | — | — | ✓ + sign-in within 24 h |
 
 **Downvote rules (from the Blueprint's newcomer lessons):** a member's first 3 posts can't be downvoted by anyone and show a "New here" badge. Downvoting an Ask post requires picking a reason: "Unclear question", "Already answered", "Not enough detail", "Off-topic"; it's stored in `votes.reason`. The server enforces both.
 
@@ -897,6 +897,6 @@ Each is a versioned Markdown file in the repo (`/legal/*.md`) with a version, ef
 
 1. Grievance and legal-order categories ping your phone instantly via Telegram and push, with an escalating repeat every 15 minutes until acknowledged.
 2. A one-tap **Emergency hide** button in the mobile admin queue hides content site-wide immediately; the full review happens after.
-3. A second trusted admin with Zero Trust access covers when you can't (exams, travel, sleep). Keep an on-call calendar.
+3. A second trusted admin covers when you can't (exams, travel, sleep). Keep an on-call calendar.
 4. Log every step with timestamps in `grievances` so you can prove you met the deadline.
 5. If Cleed ever becomes a significant social media intermediary (very large user counts), stricter rules apply; get a lawyer well before that.

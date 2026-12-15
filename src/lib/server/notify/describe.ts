@@ -33,6 +33,8 @@ export function describeNotification(type: string, actor: string | null, count: 
 			return count > 1 ? `${count} new reports to review` : 'New report to review';
 		case 'legal_alert':
 			return 'A grievance or legal request needs you';
+		case 'admin_signin':
+			return 'An admin session started';
 		case 'digest':
 			return 'This week’s Best of Cleed is ready';
 		case 'provider_linked':

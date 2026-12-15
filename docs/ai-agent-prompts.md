@@ -52,11 +52,11 @@ Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-
 
 ## Stack (don't change without asking)
 - SvelteKit (SSR) + Hono API, TypeScript strict, on Cloudflare Workers (adapter-cloudflare).
-- D1 (SQLite + FTS5) with numbered SQL migrations in /migrations. R2 for images (cookie-less media subdomain). KV only for the ban list. Workers Cache API for feeds. Workers Rate Limiting binding.
+- D1 (SQLite + FTS5) with numbered SQL migrations in /migrations. Images in a private Backblaze B2 bucket (S3-compatible API, behind the storage interface in src/lib/server/media/store.ts so R2 can replace it later), served by the Worker from the cookie-less media subdomain media.cleed.fyi. KV only for the ban list. Workers Cache API for feeds and images. Workers Rate Limiting binding.
 - Workers AI: Llama Guard 3 8B + a small Llama rubric model; Groq as optional fallback.
 - Hosting: Worker named `cleed`, served at https://cleed.fyi (custom domain). The old https://cleed.qxmcu.workers.dev address 301-redirects to it in Worker code, except /api/health. OAuth providers: GitHub, Google, Discord, GitLab (no Microsoft); callbacks at /auth/<provider>/callback.
 - GitHub Actions (public repo) for news ingest, AI news briefs, digests, sitemap, data exports.
-- Turnstile; Cloudflare Zero Trust on /admin.
+- Turnstile. /admin and /api/admin/* need the admin role (checked on the server) and an OAuth sign-in within the last 24 hours; every admin session start alerts the founder by Telegram and push. No Cloudflare Zero Trust (it needs a card).
 - Notifications: in-site bell, Web Push (VAPID, minimal service worker with NO offline caching), Telegram bot, Discord webhook. Email ONLY for account/security/legal messages, all through one sendEmail(). It sends through Resend from noreply@cleed.fyi and falls back to the dev outbox (email_outbox table + Worker log) if the key is missing or Resend fails.
 - Tests: Vitest (unit + API) and Playwright (flows, 360/768/1440 px). Package manager: pnpm.
 
@@ -202,7 +202,7 @@ Build in this order:
 3. Fixed action rules from the Blueprint table: labels visible only to the author and mods, flair suggestions, the tone nudge before posting (never blocks), held queue for spam, instant hide only for malware/CSAM/doxxing. Credible threats go to human review.
 4. Speech policy: opinions never moderated; person-targeted attacks go to humans only; "Hide this user's comments on my posts", mute, block.
 5. Mature labels (blur for adults, hidden for teens and signed-out visitors) and the AI suggestion when missing.
-6. Admin console (8 pages) behind Zero Trust + role check: dashboard with free-tier usage bars, queue + item view with the full action bar and required reasons, users, controls (viral mode, pause sign-ups, thresholds, rubric versions with rollback, word lists), Emergency hide that works on phones.
+6. Admin console (8 pages) behind the role check and a fresh (24-hour) OAuth sign-in: dashboard with free-tier usage bars, queue + item view with the full action bar and required reasons, users, controls (viral mode, pause sign-ups, thresholds, rubric versions with rollback, word lists), Emergency hide that works on phones.
 7. Track A confirmation within 24 hours, Track B strike ladder with expiry after 90 days without a new strike, cool-offs, bans (sessions deleted, KV ban flag, HMAC fingerprints), restricted 30-minute appeal sessions, appeals page and flow, public /modlog with usernames hidden and the monthly summary.
 
 Done when: flow 8 passes end to end, every action writes to moderation_actions, AI never takes an action outside the rules table (tests prove it), and the admin dashboard numbers match real usage in a test run.

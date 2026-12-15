@@ -34,6 +34,7 @@ import {
 import { loadSession, prepareSession, SESSION_COOKIE, sessionTokenFrom } from './session.ts';
 import { APPEAL_COOKIE, startAppealSession } from './appeal-session.ts';
 import { expireTrackA } from '../moderation/cases.ts';
+import { adminNext, adminReauthUrl, alertAdminSession } from './admin-fresh.ts';
 import { control } from '../moderation/review.ts';
 
 export const OAUTH_COOKIE = '__Host-cleed_oauth';
@@ -48,6 +49,7 @@ type OAuthState = {
 	n: string; // next
 	m: 'signin' | 'link' | 'repos' | 'appeal' | 'reauth';
 	u?: string; // user id when linking or checking repos
+	a?: 1; // re-confirming for admin access (/reauth/admin)
 };
 
 /** The verified identity waiting for onboarding step 1, plus the token for the repo import. */
@@ -90,7 +92,9 @@ export async function startOAuth(
 				? linkResult({ error: 'rate_limited' })
 				: url.searchParams.get('reauth') === 'data' || url.searchParams.get('reauth') === 'delete'
 					? `${REAUTH_RETURN[url.searchParams.get('reauth') as 'data' | 'delete']}?error=rate_limited`
-					: signinError('rate_limited');
+					: url.searchParams.get('reauth') === 'admin'
+						? `${adminReauthUrl(url.searchParams.get('next') ?? '/admin')}&error=rate_limited`
+						: signinError('rate_limited');
 		return redirect(back);
 	}
 	const next = safeNext(url.searchParams.get('next'));
@@ -108,7 +112,14 @@ export async function startOAuth(
 			? REPOS_RETURN[repos]
 			: null;
 	const reauth = url.searchParams.get('reauth');
-	const reauthBack = reauth === 'data' || reauth === 'delete' ? REAUTH_RETURN[reauth] : null;
+	// ?reauth=admin&next=/admin/...: a fresh sign-in for admin tools (needed every 24 hours).
+	const adminReauth = reauth === 'admin';
+	const reauthBack =
+		reauth === 'data' || reauth === 'delete'
+			? REAUTH_RETURN[reauth]
+			: adminReauth
+				? adminNext(url.searchParams.get('next'))
+				: null;
 	let userId: string | undefined;
 
 	if (linking || reposBack || reauthBack) {
@@ -132,7 +143,8 @@ export async function startOAuth(
 					: linking
 						? 'link'
 						: 'signin',
-		u: userId
+		u: userId,
+		...(adminReauth ? { a: 1 as const } : {})
 	};
 	const cookie = await seal(env.DATA_KEY, OAUTH_COOKIE, state, OAUTH_TTL_MS);
 	const location = authorizeUrl(env, provider, {
@@ -170,9 +182,11 @@ export async function oauthCallback(
 		redirect(
 			state.m === 'link'
 				? linkResult({ error: code, ...extra })
-				: state.m === 'repos' || state.m === 'reauth'
-					? `${state.n}?${new URLSearchParams({ error: code, ...extra })}`
-					: signinError(code, extra),
+				: state.m === 'reauth' && state.a
+					? `${adminReauthUrl(state.n)}&${new URLSearchParams({ error: code, ...extra })}`
+					: state.m === 'repos' || state.m === 'reauth'
+						? `${state.n}?${new URLSearchParams({ error: code, ...extra })}`
+						: signinError(code, extra),
 			clear
 		);
 
@@ -239,12 +253,32 @@ export async function oauthCallback(
 		// Only an identity already linked to the signed-in account counts, on this same session.
 		const current = await loadSession(env, new Db(env.DB), sessionTokenFrom(request));
 		const back = (params: Record<string, string>) =>
-			redirect(`${state.n}?${new URLSearchParams(params)}`, clear);
+			redirect(
+				state.a
+					? `${adminReauthUrl(state.n)}&${new URLSearchParams(params)}`
+					: `${state.n}?${new URLSearchParams(params)}`,
+				clear
+			);
 		if (!current || current.id !== state.u || existing?.user_id !== current.id)
 			return back({ reauth: 'mismatch' });
+		const now = Date.now();
 		await env.DB.prepare('UPDATE sessions SET reauth_at = ? WHERE id = ?')
-			.bind(Date.now(), current.sessionId)
+			.bind(now, current.sessionId)
 			.run();
+		if (state.a) {
+			// A new 24 hours of admin access counts as an admin session start.
+			if (current.role === 'admin')
+				waitUntil(
+					alertAdminSession(
+						env,
+						current,
+						deviceLabel(request.headers.get('user-agent')),
+						're-confirm',
+						now
+					).catch(() => undefined)
+				);
+			return redirect(adminNext(state.n), clear);
+		}
 		return back({ reauth: 'ok' });
 	}
 	if (state.m === 'link') {
@@ -338,6 +372,20 @@ async function signInExisting(
 		);
 	}
 	await env.DB.batch(statements);
+	// An admin account signing in starts an admin session: the founder hears about it.
+	const role = await env.DB.prepare('SELECT handle, role FROM users WHERE id = ?')
+		.bind(userId)
+		.first<{ handle: string; role: string }>();
+	if (role?.role === 'admin')
+		waitUntil(
+			alertAdminSession(
+				env,
+				{ id: userId, handle: role.handle },
+				deviceLabel(device),
+				'sign-in',
+				now
+			).catch(() => undefined)
+		);
 	if (!known) {
 		const cf = (request as Request & { cf?: { city?: string } }).cf;
 		waitUntil(

@@ -3,6 +3,10 @@
 Updated by the AI coding agent at the end of every task.
 
 ## Done
+- **Admin protection without Zero Trust (15 Dec 2026):** Cloudflare Zero Trust needs a card, so it is dropped from `CLAUDE.md`, the blueprint and the spec (with R2 as the current image storage).
+  - The server-side admin role check is unchanged. On top of it, `/admin` pages and `/api/admin/*` need an OAuth sign-in within the last 24 hours: the later of the session's sign-in time and its last provider re-confirm (`src/lib/server/auth/admin-fresh.ts`). Older admin sessions are redirected to `/reauth/admin?next=…` (pick a linked provider, come straight back); the API answers 401 `reauth_required`.
+  - Every admin session start (an admin account signing in, or re-confirming for admin tools) sends the founder a push and Telegram alert: who, device (for example "Chrome on Android") and time in IST with UTC in brackets, never the IP address. New event `admin_signin`: always on, ignores quiet hours, never sent to Discord.
+  - Tests: `tests/api/admin-protection.test.ts`, `tests/e2e/admin-reauth.test.ts`.
 - **Images on Backblaze B2 (15 Dec 2026):** R2 needs a card on the account, so uploads go to a private Backblaze B2 bucket through its S3-compatible API.
   - `src/lib/server/media/store.ts`: one storage interface (`put`, `get`, `delete`) with a B2 backend (SigV4 signing in `sigv4.ts`, WebCrypto only, checked against the AWS worked example) and an R2 backend for a later move. B2 is used when the `B2_KEY_ID`, `B2_APP_KEY`, `B2_BUCKET`, `B2_ENDPOINT` and `B2_REGION` secrets are set.
   - `/api/upload` keeps every rule (auth, ≤ 200 KB, magic bytes, WebP/PNG/JPEG, GIF with `?kind=gif`). Dedupe stays on `media_uploads (sha256, user_id)` (migration 0014): the same bytes are stored once and linked to each uploader.
@@ -199,8 +203,8 @@ Source: `docs/reviews/bug-hunt-2026-12-14.md`. Batch 1 covers the Top 20, every 
 
 ## Beta checklist (things only the owner can set up, in order)
 1. **GitHub secret scanning and push protection:** repo Settings › Code security › enable both. The build session can't change repo settings.
-2. **Cloudflare Zero Trust on `/admin`:** Zero Trust › Access › Applications › add a self-hosted app for `cleed.fyi/admin` and `cleed.fyi/admin/*`, allow only the owner's email.
-3. **R2 uploads:** create the R2 bucket, connect a media subdomain (for example `media.cleed.fyi`), set `MEDIA_ORIGIN`, then `UPLOADS_ENABLED` to `"true"` and add the media origin to the CSP `img-src`.
+2. **Admin alerts:** link Telegram and turn on push for the founder account, so admin sign-in alerts arrive (Zero Trust was dropped, 15 Dec 2026).
+3. **Media host:** attach `media.cleed.fyi` as a custom domain on the `cleed` Worker (Workers & Pages › cleed › Settings › Domains & Routes › Add › Custom domain). Images are stored on Backblaze B2 (the `B2_*` Worker secrets); R2 is not used.
 4. **GIPHY:** create a GIPHY API key and add it as the `GIPHY_API_KEY` Worker secret.
 5. **Parental verification (Rule 10):** pick a verification provider before 14 May 2027 and wire it into `ParentVerifier`.
 6. **Resend:** check the Resend dashboard shows the test email as delivered, and that SPF and DKIM for `cleed.fyi` are verified.
@@ -323,7 +327,7 @@ All eleven items in `docs/last-minute-add-ons.md`, in one PR (migration `0011_ad
 ## Done in Phase 4 (13 Dec 2026)
 - **AI review**: a `ModerationProvider` interface with Workers AI adapters for Llama Guard 3 8B and the rubric model (`@cf/meta/llama-3.1-8b-instruct-fast`), deterministic local fixtures, schema validation (invalid output goes to human review), a daily Neuron budget reserved in D1 before each call, and a retry backlog. Groq fallback exists but is off (`GROQ_MODERATION_ENABLED=false`). Hostname blocklist; Google Safe Browsing when `SAFE_BROWSING_KEY` is set.
 - **Labels and suggestions**: private labels for authors and moderators, a flair suggestion the author decides on, the comment tone nudge and the editor's Mature suggestion. Spam can be held. Automatic hiding is limited to malware, CSAM and doxxing; account sanctions are human only.
-- **Admin console** (`/admin/...`) and community moderation (`/c/:slug/mod`), with the admin role checked on every page load, form action and `/api/admin/*` route on the server. Cloudflare Access on `/admin` is an extra layer, not the check.
+- **Admin console** (`/admin/...`) and community moderation (`/c/:slug/mod`), with the admin role checked on every page load, form action and `/api/admin/*` route on the server. (15 Dec 2026: Cloudflare Access dropped; admin tools now also need a sign-in within 24 hours.)
 - **Track A** (immediate human removal and ban, 24-hour confirmation, unconfirmed bans lift automatically) and **Track B** (warning, 24-hour mute, 7-day suspension, ban; strikes expire after 90 days without a new one). Independent appeal review; a successful Track B appeal removes the strike and restores content.
 - **Appeal-only sign-in**: a banned member re-verifies an already linked provider and gets a 30-minute credential for one decision. It can open `/appeal/:id` (and the page data SvelteKit reloads after the form), read `/api/appeals/:id` and submit one appeal; every other route answers 403.
 - **Public modlog** (`/modlog`, `/c/:slug/modlog`): action, public rule, date, AI-flagged and appeal outcome only. No usernames, content, evidence or notes.
@@ -379,7 +383,6 @@ All eleven items in `docs/last-minute-add-ons.md`, in one PR (migration `0011_ad
 - Push on Android Chrome: not solved yet. `VAPID_PRIVATE_KEY` is set in production; the UI now shows a short error code to narrow it down. Real delivery on a phone still needs a check, and `wrangler tail` needs a Cloudflare API token, which the build session does not have.
 - Teen sign-up is on in production (john, 13 Dec 2026). The Rule 10 parental verification step is still the stub in `ParentVerifier`; a provider has to be chosen before 14 May 2027, when the DPDP rule applies.
 - Phase 4 production checks still open:
-  - Cloudflare Access (Zero Trust) application on `/admin` and `/admin/*`.
   - Optional secrets: `SAFE_BROWSING_KEY`, `MODERATION_DISCORD_WEBHOOK` (then check one queue alert arrives), `CF_ANALYTICS_TOKEN` (Account Analytics Read), `CF_ACCOUNT_ID`, `CF_D1_DATABASE_ID`; a Cloudflare usage alert.
   - Compare the admin Neuron estimate with the Workers AI dashboard after a day of real traffic; confirm the budget resets at 00:00 UTC and the backlog drains.
   - A confirmed Safe Browsing malware match, cached-feed removal after a hide, and actual Worker and D1 usage on the dashboard cards.
@@ -395,7 +398,7 @@ All eleven items in `docs/last-minute-add-ons.md`, in one PR (migration `0011_ad
 ## Open questions
 - **Counts format**: Indian grouping (1,00,000) everywhere, as the microcopy rules allow.
 - **FTS**: 4 external-content FTS5 tables (posts, builds, users, news) instead of one, so each search tab uses its own index. A `post_revisions` table holds build version history.
-- **To test on the first deploy**: the Cache API on workers.dev, and a Zero Trust Access app on the `/admin` path only.
+- **To test on the first deploy**: the Cache API on workers.dev.
 - **Avatar menu button**: accessible name "Account menu" while the visible text is the initials; Lighthouse flags this in a non-scoring audit.
 - Copy written without a spec source, pending review: the Terms 5-line summary and consent notice text (onboarding step 1, needs legal review), bell texts, the push explainer and iPhone steps, sign-in and link error messages, editor and empty-state lines ("Nothing here yet.", "Couldn’t load the feed"), landing section headings ("Your portfolio", "Our promises"), delete-dialog lines and the Telegram/Discord confirmations.
 - The Grievance Officer's name, email and postal address are needed for `/legal/grievance` (the page says they are published before launch).
