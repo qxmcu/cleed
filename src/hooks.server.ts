@@ -21,7 +21,7 @@ import { APPEAL_COOKIE, loadAppealSession } from '#lib/server/auth/appeal-sessio
 import { appealRouteAllowed } from '#lib/server/moderation/policy.ts';
 import { loadShellUser } from '#lib/server/shell.ts';
 import { legacyRedirect } from '#lib/server/legacy-host.ts';
-import { mediaHost, serveMedia } from '#lib/server/media/serve.ts';
+import { mediaPath, serveMedia } from '#lib/server/media/serve.ts';
 import { adminFresh, adminReauthUrl, reauthRequired } from '#lib/server/auth/admin-fresh.ts';
 
 // Paths a member who hasn't finished onboarding may still open.
@@ -42,8 +42,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.requestId = ulid();
 	const { request, url, cookies } = event;
 
-	// The cookie-less media host: images only, before anything that could set a cookie.
-	if (url.host === mediaHost(env)) return serveMedia(env, request, waitUntil);
+	// Uploaded images (MEDIA_ORIGIN, /media/...): served before anything that could set a cookie.
+	if (mediaPath(env, url) !== null) return serveMedia(env, request, waitUntil);
 
 	const moved = legacyRedirect(url, request.method, env.PUBLIC_ORIGIN);
 	if (moved) return moved;

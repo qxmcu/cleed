@@ -1,6 +1,9 @@
-// The cookie-less media host (MEDIA_ORIGIN, https://media.cleed.fyi). The bucket stays private:
-// this Worker answers /<key> by looking in the Cache API first, and only on a miss reads the
-// object from storage with a signed request and caches it.
+// Uploaded images, served by the main Worker under MEDIA_ORIGIN (https://cleed.fyi/media). The
+// bucket stays private: this Worker answers <origin>/<key> by looking in the Cache API first, and
+// only on a miss reads the object from storage with a signed request and caches it. The hook calls
+// serveMedia before anything that could set a cookie, so media responses never carry Set-Cookie,
+// and the cache key is a synthetic URL, so the cookies a browser sends never split or leak it.
+// MEDIA_ORIGIN may also be a bare host (a separate media domain); then every path on it is media.
 //
 // - Public images: /<sha256>[.<ext>]. Immutable keys (the name is the content hash), so browsers
 //   keep them for a year. The edge copy lives 7 days, so a deleted image leaves every data
@@ -18,18 +21,36 @@ const PUBLIC_CACHE = 'public, max-age=31536000, immutable';
 const PUBLIC_EDGE_TTL = 7 * 86_400;
 const DM_CACHE = 'private, max-age=3600';
 const DM_LINK_MS = 3_600_000;
+const IMAGE_TYPES = new Set(['image/webp', 'image/png', 'image/jpeg', 'image/gif']);
 const PATH = /^\/(dm\/)?([a-f0-9]{64})(?:\.(webp|png|jpg|gif))?$/;
 
 type Waiter = (p: Promise<unknown>) => void;
 
-/** The media host name (from MEDIA_ORIGIN), or null when none is set. */
-export function mediaHost(env: Pick<Env, 'MEDIA_ORIGIN'>): string | null {
+function parseOrigin(env: Pick<Env, 'MEDIA_ORIGIN'>): { host: string; base: string } | null {
 	if (!env.MEDIA_ORIGIN) return null;
 	try {
-		return new URL(env.MEDIA_ORIGIN).host;
+		const u = new URL(env.MEDIA_ORIGIN);
+		return { host: u.host, base: u.pathname.replace(/\/+$/, '') };
 	} catch {
 		return null;
 	}
+}
+
+/** The media host name (from MEDIA_ORIGIN), or null when none is set. */
+export function mediaHost(env: Pick<Env, 'MEDIA_ORIGIN'>): string | null {
+	return parseOrigin(env)?.host ?? null;
+}
+
+/**
+ * The image path inside MEDIA_ORIGIN for a request URL (for example "/<sha>.webp" or
+ * "/dm/<sha>"), or null when the URL is not a media URL. With a path origin
+ * (https://cleed.fyi/media) only /media/... matches; with a bare host every path on it does.
+ */
+export function mediaPath(env: Pick<Env, 'MEDIA_ORIGIN'>, url: URL): string | null {
+	const o = parseOrigin(env);
+	if (!o || url.host !== o.host) return null;
+	if (!o.base) return url.pathname;
+	return url.pathname.startsWith(`${o.base}/`) ? url.pathname.slice(o.base.length) : null;
 }
 
 export const mediaOrigin = (env: Pick<Env, 'MEDIA_ORIGIN'>) =>
@@ -97,6 +118,7 @@ const BASE_HEADERS: Record<string, string> = {
 	'X-Content-Type-Options': 'nosniff',
 	'Cross-Origin-Resource-Policy': 'same-site',
 	'Content-Security-Policy': "default-src 'none'; sandbox",
+	'Content-Disposition': 'inline',
 	'Referrer-Policy': 'no-referrer',
 	'Strict-Transport-Security': 'max-age=31536000; includeSubDomains'
 };
@@ -132,11 +154,12 @@ export async function serveMedia(
 		return new Response(null, { status: 405, headers: { ...BASE_HEADERS, Allow: 'GET, HEAD' } });
 	const head = request.method === 'HEAD';
 	const url = new URL(request.url);
-	if (url.pathname === '/robots.txt')
+	const path = mediaPath(env, url) ?? url.pathname;
+	if (path === '/robots.txt' && !parseOrigin(env)?.base)
 		return new Response('User-agent: *\nDisallow: /dm/\n', {
 			headers: { ...BASE_HEADERS, 'Content-Type': 'text/plain', 'Cache-Control': 'max-age=86400' }
 		});
-	const m = PATH.exec(url.pathname);
+	const m = PATH.exec(path);
 	if (!m) return placeholder(404);
 	const dm = !!m[1];
 	const sha = m[2]!;
@@ -158,8 +181,9 @@ export async function serveMedia(
 	const row = await env.DB.prepare('SELECT r2_key, mime, scope FROM media WHERE sha256 = ?')
 		.bind(sha)
 		.first<{ r2_key: string; mime: string; scope: 'public' | 'dm' }>();
-	// Chat-only images are never served on the public path.
+	// Chat-only images are never served on the public path, and only image types are served.
 	if (!row || (!dm && row.scope !== 'public')) return placeholder(404);
+	if (!IMAGE_TYPES.has(row.mime)) return placeholder(404);
 	const meter = new UsageMeter();
 	const store = mediaStore(env, meter.count);
 	if (!store) return placeholder(503);

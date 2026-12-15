@@ -9,5 +9,6 @@ Disallow: /appeal
 Disallow: /consent/
 Disallow: /trusted/
 Disallow: /dev/
+Disallow: /media/dm/
 
 Sitemap: https://cleed.fyi/sitemap.xml

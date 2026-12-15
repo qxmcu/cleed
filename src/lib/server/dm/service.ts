@@ -1156,6 +1156,45 @@ export async function listMessages(
 	};
 }
 
+/** At most this many chat images per fresh-link request (one screen of photos). */
+export const DM_MEDIA_REFRESH_MAX = 25;
+
+/**
+ * Fresh signed links for chat photos whose links expired (an old chat left open, or scrolling
+ * back). Only for a member of the conversation, and only for photos in messages that member can
+ * still see there; anything else is left out, so the app keeps its "photo" text instead.
+ */
+export async function freshMediaLinks(
+	env: Env,
+	db: Db,
+	me: SessionUser,
+	conversationId: string,
+	shas: string[],
+	now = Date.now()
+): Promise<Record<string, string>> {
+	const c = await loadMembership(db, me, conversationId);
+	const want = [...new Set(shas.filter((s) => /^[a-f0-9]{64}$/.test(s)))].slice(
+		0,
+		DM_MEDIA_REFRESH_MAX
+	);
+	if (!want.length || !uploadsEnabled(env)) return {};
+	const rows = await db.all<{ sha256: string; r2_key: string }>(
+		`SELECT DISTINCT m.sha256, m.r2_key
+		   FROM dm_messages d INDEXED BY dm_messages_media_sha JOIN media m ON m.sha256 = d.media_sha
+		  WHERE d.media_sha IN (${want.map(() => '?').join(',')}) AND d.conversation_id = ?
+		    AND d.deleted_at IS NULL AND d.seq > ? ${visibleLimit(c, me)}`,
+		...want,
+		c.id,
+		c.cleared_seq
+	);
+	const out: Record<string, string> = {};
+	for (const r of rows) {
+		const url = await signedDmMediaUrl(env, r.r2_key, now);
+		if (url) out[r.sha256] = url;
+	}
+	return out;
+}
+
 /** Everything that changed after `version`: new, edited, deleted or reacted-to messages. */
 export async function changes(
 	env: Env,

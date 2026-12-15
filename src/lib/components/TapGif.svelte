@@ -11,8 +11,16 @@
 		alt,
 		width,
 		height,
-		class: cls = ''
-	}: { src: string; alt: string; width: number; height: number; class?: string } = $props();
+		class: cls = '',
+		onerror
+	}: {
+		src: string;
+		alt: string;
+		width: number;
+		height: number;
+		class?: string;
+		onerror?: () => void;
+	} = $props();
 
 	let shown = $state(false);
 	const onTap = $derived(page.data.gifsOnTap === true);
@@ -25,7 +33,7 @@
 		{#if alt}<span class="alt">{alt}</span>{/if}
 	</button>
 {:else}
-	<img class={cls} {src} {alt} {width} {height} loading="lazy" />
+	<img class={cls} {src} {alt} {width} {height} loading="lazy" {onerror} />
 {/if}
 
 <style>

@@ -31,6 +31,7 @@
 	import RelativeTime from '../RelativeTime.svelte';
 	import GifPicker, { type PickedGif } from '../GifPicker.svelte';
 	import GroupInfo from './GroupInfo.svelte';
+	import DmPhoto from './DmPhoto.svelte';
 	import { api } from '#lib/client/api.ts';
 	import { compressImage } from '#lib/client/compress.ts';
 	import { toast } from '../toast.svelte.ts';
@@ -403,7 +404,15 @@
 									<p class="text"><em>Message deleted</em></p>
 								{:else}
 									{#if m.image}
-										{#if m.image.url && m.image.gif}
+										{#if m.image.url && /^[a-f0-9]{64}$/.test(m.image.sha)}
+											{@const sha = m.image.sha}
+											<DmPhoto
+												src={m.image.url}
+												alt={m.image.alt}
+												gif={m.image.gif}
+												refresh={() => chat.freshMediaUrl(sha)}
+											/>
+										{:else if m.image.url && m.image.gif}
 											<TapGif
 												class="dm-photo"
 												src={m.image.url}

@@ -1,7 +1,7 @@
 ---
 title: Privacy Notice
-version: 1.4
-effective: 2026-12-13
+version: 1.5
+effective: 2026-12-15
 summary: What Cleed collects, why, who processes it, how long it's kept, and your rights.
 ---
 
@@ -26,7 +26,8 @@ We don't use analytics trackers or third-party scripts. The one exception is Clo
 
 ## Who processes it
 
-- **Cloudflare** hosts Cleed (Workers, D1 database, R2 images) and runs Turnstile.
+- **Cloudflare** hosts Cleed (Workers, D1 database) and runs Turnstile.
+- **Backblaze** stores uploaded images in a private B2 bucket. Only Cleed's server can read it; images reach you through cleed.fyi.
 - **Resend** sends account, security and legal emails from noreply@cleed.fyi. It receives your email address, the subject and the message, and nothing else about you.
 - **Telegram** and **Discord**, only if you connect them.
 - **GitHub, Google, Discord, GitLab** when you sign in with them.
@@ -34,6 +35,8 @@ We don't use analytics trackers or third-party scripts. The one exception is Clo
 ## How long we keep it
 
 See [Data Retention](/legal/retention). In short: your content stays until you delete it; deleted accounts are wiped after 14 days; security logs and removed-content records are kept for 180 days.
+
+Deleted images are permanently removed from storage within 7 days.
 
 ## Your rights
 
@@ -77,6 +80,7 @@ We'll tell you before material changes and show what changed.
 
 ## Changelog
 
+- **1.5 (15 Dec 2026):** Uploaded images are stored with Backblaze (B2) and served from cleed.fyi. Deleted images are permanently removed from storage within 7 days.
 - **1.4 (13 Dec 2026):** GIF images load from GIPHY's servers, which see viewers' IP addresses; added the Show GIFs only after a tap setting. AI slop labels wait for a moderator before they are public.
 - **1.3 (13 Dec 2026):** Cleed moved to cleed.fyi. Named Resend as the email provider and said what it receives.
 - **1.2 (13 Dec 2026):** Added GIF search through GIPHY, chat photo expiry, compressed old messages, group chats, reposts, AI marks, Build discovery and private communities.

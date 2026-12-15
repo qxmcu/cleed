@@ -135,3 +135,43 @@ describe('old chat compaction', () => {
 		expect(again.messages.at(-2).text).toBe('message 30');
 	});
 });
+
+// Last, so its extra conversations don't change which chats the compaction test packs first.
+describe('fresh chat photo links', () => {
+	it('members get fresh signed links for photos in their chat; others get nothing', async () => {
+		const a = await member();
+		const b = await member();
+		const id = await chat(a, b);
+		const { key } = await upload(a, png(41));
+		await call('POST', `/dm/${id}/messages`, {
+			cookie: a.cookie,
+			body: { text: '', image: { sha: key, alt: 'A desk' } }
+		});
+		const fresh = await call('GET', `/dm/${id}/media?sha=${key}&sha=${'f'.repeat(64)}&sha=nope`, {
+			cookie: b.cookie
+		});
+		expect(fresh.status).toBe(200);
+		const { urls } = await fresh.data();
+		expect(Object.keys(urls)).toEqual([key]);
+		expect(urls[key]).toMatch(
+			new RegExp(`^https://media\\.example\\.test/dm/${key}\\.png\\?e=\\d+&s=[\\w-]+$`)
+		);
+		// Someone outside the conversation can't get a link, even knowing the image's hash.
+		const outsider = await member();
+		expect(
+			(await call('GET', `/dm/${id}/media?sha=${key}`, { cookie: outsider.cookie })).status
+		).toBe(404);
+		// A photo from another conversation isn't signed through this one.
+		const c = await member();
+		const other = await chat(a, c);
+		const { key: elsewhere } = await upload(a, png(42));
+		await call('POST', `/dm/${other}/messages`, {
+			cookie: a.cookie,
+			body: { text: '', image: { sha: elsewhere, alt: 'Elsewhere' } }
+		});
+		const cross = await (
+			await call('GET', `/dm/${id}/media?sha=${elsewhere}`, { cookie: b.cookie })
+		).data();
+		expect(cross.urls).toEqual({});
+	});
+});

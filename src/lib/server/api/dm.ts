@@ -67,6 +67,18 @@ export function dmRoutes() {
 			)
 		);
 	});
+	// Fresh links for chat photos whose signed links ran out (?sha=<sha>&sha=<sha>...).
+	r.get('/dm/:id/media', async (c) =>
+		c.json({
+			urls: await dm.freshMediaLinks(
+				c.env,
+				c.get('db'),
+				me(c),
+				id(c.req.param('id')),
+				c.req.queries('sha') ?? []
+			)
+		})
+	);
 	r.get('/dm/:id/changes', async (c) => {
 		const v = Number(c.req.query('v'));
 		if (!Number.isSafeInteger(v) || v < 0) throw errors.badRequest();

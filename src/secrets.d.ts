@@ -30,7 +30,7 @@ interface __BaseEnv_Env {
 	DM_SOCKET_ORIGIN?: string;
 	/** R2 bucket for images. Not bound in production (R2 needs a card); B2 is used instead. */
 	MEDIA?: R2Bucket;
-	/** Cookie-less origin the Worker serves images from (https://media.cleed.fyi). Unset: no uploads. */
+	/** Where the Worker serves uploaded images (https://cleed.fyi/media). Unset: no uploads. */
 	MEDIA_ORIGIN?: string;
 	/** Backblaze B2 (S3-compatible API): an application key scoped to the one private bucket. */
 	B2_KEY_ID?: string;
