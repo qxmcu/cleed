@@ -153,7 +153,12 @@ test('list a build on Discover and upvote it', async ({ browser, baseURL }, info
 		await b.goto('/discover?period=new');
 		await ready(b);
 		const vote = b.getByRole('button', { name: new RegExp(`^Upvote ${name}`) });
+		// The count updates optimistically; wait for the server to store the vote before reloading.
+		const saved = b.waitForResponse(
+			(r) => r.url().includes('/upvote') && r.request().method() === 'PUT' && r.ok()
+		);
 		await vote.click();
+		await saved;
 		await expect(vote).toHaveAttribute('aria-pressed', 'true');
 		await expect(vote).toContainText('1');
 		await b.reload();
