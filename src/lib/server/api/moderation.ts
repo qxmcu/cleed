@@ -25,6 +25,7 @@ import {
 	submitAppeal
 } from '../moderation/cases.ts';
 import { publicModlog, queue, queueItem, userDetail } from '../moderation/queries.ts';
+import { setFeatured } from '../content/landing.ts';
 import { communityAction, communityQueue, communityScope } from '../moderation/community.ts';
 import { suggest } from '../moderation/review.ts';
 import {
@@ -228,6 +229,17 @@ export function moderationRoutes() {
 			)
 		)
 	);
+	// Feature a build or devlog in the landing page's "Built on Cleed" section, or stop.
+	r.put('/admin/posts/:id/featured', async (c) => {
+		requireAdmin(c.get('me'));
+		const body = (await jsonBody(c.req.raw)) as { on?: unknown };
+		if (typeof body.on !== 'boolean') throw errors.badRequest();
+		const out = await setFeatured(c.get('db'), c.req.param('id'), body.on);
+		if (!out) throw errors.notFound();
+		if (out === 'wrong_type')
+			throw errors.badRequest('Only builds and devlogs can be featured.', 'feature_type');
+		return c.json({ featured: body.on });
+	});
 	r.get('/admin/controls', async (c) => c.json(await controls(c.get('db'))));
 	r.patch('/admin/controls', async (c) =>
 		c.json(await saveControl(c.env, requireAdmin(c.get('me')), await jsonBody(c.req.raw)))

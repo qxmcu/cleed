@@ -8,16 +8,13 @@
 
 <svelte:head>
 	{#if data.view === 'landing'}
-		<title>cleed. Launch what you build. Get real feedback.</title>
-		<meta
-			name="description"
-			content="A portfolio and community for builders. Kind by design, every decision explained."
-		/>
+		<title>cleed. Show what you've built.</title>
+		<meta name="description" content="Real feedback from builders. No ads, no clout games." />
 	{/if}
 </svelte:head>
 
 {#if data.view === 'landing'}
-	<Landing latest={data.latest} latestError={data.latestError} shipFriday={data.shipFriday} />
+	<Landing shipFriday={data.shipFriday} showcase={data.showcase} />
 {:else}
 	<HomeFeed {...data} me={{ name: data.user?.name ?? '', avatarUrl: data.user?.avatarUrl }} />
 {/if}

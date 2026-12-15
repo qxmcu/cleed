@@ -69,6 +69,7 @@ These are all of Cleed's routes. Visibility: **Public** = anyone, including sign
 | `/modlog` | Site-wide modlog | Public |
 | `/admin/*` | Admin console (8 pages, see Moderation) | Admin, with an OAuth sign-in in the last 24 hours |
 | `/promises`, `/about`, `/status`, `/changelog` | Trust pages | Public |
+| `/features` | Every feature, one line each, in five groups | Public |
 | `/legal/terms`, `/legal/privacy`, `/legal/guidelines`, `/legal/moderation`, `/legal/teens`, `/legal/copyright`, `/legal/grievance`, `/legal/moderators`, `/legal/brand`, `/legal/cookies`, /legal/ai-content, /legal/requests, /legal/retention, /legal/security, /legal/disclaimer, /legal/accessibility, /transparency | Legal pages | Public |
 | `/export/:token` | Data export download | The account owner |
 | `/rss/*.xml`, `/sitemap.xml`, `/robots.txt`, `/manifest.webmanifest`, `/sw.js` | Machine files | Public |
@@ -201,18 +202,20 @@ Accents get darker shades in Paper to keep AA contrast; check each with a contra
 
 Signed-out pages (the landing page, sign-in and public pages) show no left nav, bottom bar or right rail: top bar and footer only. The app navigation appears once the visitor signs in.
 
-1. **Hero:** headline "Launch what you build. Get real feedback.", one line underneath ("A portfolio and community for builders. Kind by design, every decision explained."), a **Sign in to start** button, and a large paper-cut spot illustration.
-2. **Live proof:** this week's Ship Friday top 3 as build cards, with a "See all launches" link.
-3. **How it works:** 3 steps with small illustrations: "Import your GitHub" → "Post your build" → "Get structured feedback".
-4. **Portfolio preview:** a sample profile screenshot (from a real seeded member who agreed).
-5. **Moderation you can see, and safety:** the 3 open-moderation points (people decide, reasons you can read, public modlog) first; the landing page leads with people, not AI (john, 13 Dec 2026), while the Terms and Moderation Policy still disclose AI moderation, then appeals, teen accounts, Trusted colleagues, AI slop marks, teen-safe group chats, expiring chat media, report and block, personal filters (swear masking, Mature, mute) and spam checks, linking to `/modlog`.
-6. **Promises:** never sell your data, never train AI on your work, export anytime, open source, no ads or trackers.
-7. **Latest from the community:** 5 recent posts.
-8. Footer.
+Redesigned 15 Dec 2026 (john): short, focused, real data only. No example, seeded or made-up names, builds, reviews or numbers anywhere; visuals are real data or paper-cut illustrations. In this order, nothing else:
 
-Between How it works and the portfolio preview sits a **feature story**: one chapter per feature (portfolio and career profile, structured feedback, devlogs and project hubs, Build discovery, Ship Friday and Marks, communities including private ones, group chats, messages, reposts and quote posts, News and interests, notifications). On tablet and desktop the chapters scroll beside a sticky cut-paper scene that swaps and redraws for each chapter; on phones each chapter shows its own scene. A "small things" grid (search, themes, phones, keyboard, bookmarks, collaborators) and a closing sign-in prompt follow the promises. Motion: the hero collage drifts, a feature marquee scrolls, and sections fade up on scroll. Without JavaScript all content is visible; with reduced motion nothing moves.
+1. **Hero:** headline "Show what you've built.", subline "Real feedback from builders. No ads, no clout games.", primary **Join free** (to sign in) and secondary **See what's being built** (to `/discover`), with the large paper-cut collage (slow drift, static with reduced motion).
+2. **Portfolio:** one heading and one sentence beside an illustration.
+3. **Structured feedback:** one heading and one sentence beside an illustration suggesting the 4 ratings (abstract shapes, no numbers or names).
+4. **Ship Friday:** with 3 or more real entries this week, one sentence and a leaderboard of those entries; with fewer, only the heading, "Every Friday, share what you shipped." and an illustration.
+5. **Fair by design:** one short block (public log, appeals, people make the final call) linking to `/modlog`.
+6. **Promise strip:** one line: No ads. No trackers. Open source. Free.
+7. **Built on Cleed:** up to 3 builds or devlogs with at least 1 piece of feedback (a review on a build, a comment on a devlog) or 3 upvotes, or featured by an admin (post menu › Feature on the landing page). Never untitled, Mature, private-community or under-18 posts. Hidden when fewer than 3 qualify.
+8. **Final call to action:** the wordmark, "Show what you've built.", **Join free** and a small "See all features" link to `/features`.
 
-States: if Ship Friday has no entries yet, show "First Ship Friday is coming. Be on it." with a sign-in button.
+Sections alternate text and picture sides on tablet and desktop and stack on phones; no section is a plain grid of identical cards. The landing does not mention AI. Motion: hero words rise, the collage drifts, sections fade up and their scenes assemble on reveal, background shapes drift with scroll. Without JavaScript all content is visible; with reduced motion nothing moves. About 5 screens tall at most at 1440 px.
+
+**`/features`:** every feature once, one line each, under Build and share, People and careers, Talk, Stay in the loop, and Safety and control. Linked from the footer and the landing's final section.
 
 ### Sign in (`/signin`)
 

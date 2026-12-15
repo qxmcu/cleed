@@ -1,43 +1,34 @@
 // Home: the feed for signed-in members, the landing page for visitors (build-spec › Screens).
 import { env, waitUntil } from 'cloudflare:workers';
 import { Db } from '#lib/server/db.ts';
-import { loadFeed, parseFeedQuery, type FeedQuery } from '#lib/server/content/feed.ts';
+import { loadFeed, parseFeedQuery } from '#lib/server/content/feed.ts';
 import { canSeeMature, DOWNVOTE_KARMA } from '#lib/server/permissions.ts';
 import { suggestions } from '#lib/server/onboarding.ts';
 import type { PostCardData } from '#lib/shared/view-types.ts';
-import {
-	latestScoredWeek,
-	loadWeek,
-	type ShipFridayResult
-} from '#lib/server/content/ship-friday.ts';
+import { landingShipFriday, landingShowcase } from '#lib/server/content/landing.ts';
 import type { PageServerLoad } from './$types';
 
 /** Following becomes the default tab once a member follows this many people. */
 const FOLLOWING_DEFAULT_AT = 5;
-const LANDING_POSTS = 5;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const me = locals.me;
 	const db = new Db(env.DB);
 
 	if (!me) {
-		const q: FeedQuery = { ...parseFeedQuery(new URL('/', url), null), tab: 'latest' };
-		let latest: PostCardData[] = [];
-		let latestError = false;
-		try {
-			latest = (await loadFeed(env, db, null, q, waitUntil)).items.slice(0, LANDING_POSTS);
-		} catch {
-			latestError = true;
-		}
-		// Live proof: the latest Ship Friday top 3.
-		let shipFriday: { week: string; top: ShipFridayResult[] } | null = null;
-		try {
-			const week = await latestScoredWeek(db);
-			if (week) shipFriday = { week, top: await loadWeek(db, null, week, 3) };
-		} catch (e) {
-			console.error('landing ship friday failed', e);
-		}
-		return { view: 'landing' as const, latest, latestError, shipFriday };
+		// Only real content: each block is null when there isn't enough of it, and the landing
+		// then shows its illustration or hides the section.
+		const [shipFriday, showcase] = await Promise.all([
+			landingShipFriday(db).catch((e) => {
+				console.error('landing ship friday failed', e);
+				return null;
+			}),
+			landingShowcase(db).catch((e) => {
+				console.error('landing showcase failed', e);
+				return null;
+			})
+		]);
+		return { view: 'landing' as const, shipFriday, showcase };
 	}
 
 	const follows = await db.first<{ c: number }>(

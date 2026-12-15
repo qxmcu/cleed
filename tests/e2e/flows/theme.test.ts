@@ -11,7 +11,9 @@ test('signed out: System theme, no theme switch, landing without the app navigat
 	await expect(page.getByRole('radiogroup', { name: 'Theme' })).toHaveCount(0);
 	await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: 'News', exact: true })).toHaveCount(0);
-	await expect(page.getByRole('heading', { name: /Launch what you build/ })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: /Show what you.ve built/, level: 1 })
+	).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Terms' })).toBeVisible();
 	// No app navigation on any signed-out page, the sign-in page included.
 	await page.goto('/signin');

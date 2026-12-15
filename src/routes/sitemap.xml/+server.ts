@@ -47,6 +47,7 @@ export const GET: RequestHandler = async () => {
 		{ loc: '/c', mod: null },
 		{ loc: '/discover', mod: null },
 		{ loc: '/about', mod: null },
+		{ loc: '/features', mod: null },
 		{ loc: '/support', mod: null },
 		{ loc: '/promises', mod: null }
 	];

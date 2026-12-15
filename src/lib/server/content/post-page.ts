@@ -115,6 +115,7 @@ export type PostPage = {
 	matureMode: 'blurred' | 'hidden' | 'shown';
 	canComment: boolean;
 	canDownvote: boolean;
+	landingFeature: { on: boolean } | null;
 	comments: Awaited<ReturnType<typeof loadComments>>;
 	/** Photo and GIF uploads are switched on (R2 bound and UPLOADS_ENABLED). */
 	uploads: boolean;
@@ -140,6 +141,7 @@ type Row = {
 	ai_assisted: number;
 	ai_marks: number;
 	ai_mark_state: AiMarkState;
+	featured_at: number | null;
 	age_band: string | null;
 	feedback_mode: string | null;
 	score: number;
@@ -175,7 +177,7 @@ export async function loadPostPage(
 		`SELECT p.id, p.author_id, p.type, p.title, p.body_masked, p.body_html, p.body_html_masked, p.flair, p.status, p.is_locked,
 		        p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.score, p.comment_count, p.created_at, p.edited_at,
 		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id, p.community_flair_id, p.community_hidden, p.also_main, p.hub_id,
-		        p.ai_marks, p.ai_mark_state, u.age_band, u.handle, u.display_name, u.status AS author_status, u.is_builder, u.avatar_key,
+		        p.ai_marks, p.ai_mark_state, p.featured_at, u.age_band, u.handle, u.display_name, u.status AS author_status, u.is_builder, u.avatar_key,
 		        (SELECT json_object('id', n.id, 'slug', n.slug, 'title', n.title, 'source', s.name)
 		           FROM news_items n JOIN news_sources s ON s.id = n.source_id WHERE n.id = p.news_item_id) AS news_json
 		   FROM posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.id = ?`,
@@ -437,6 +439,11 @@ export async function loadPostPage(
 		matureMode,
 		canComment: !!me && me.status === 'active' && p.status === 'live' && !p.is_locked,
 		canDownvote: !!me && (isAdmin(me) || me.karma >= 50),
+		/** Admins can feature builds and devlogs on the landing page ("Built on Cleed"). */
+		landingFeature:
+			!!me && isAdmin(me) && (p.type === 'build' || p.type === 'devlog')
+				? { on: p.featured_at !== null }
+				: null,
 		/** Photo and GIF buttons in the comment box. */
 		uploads: uploadsEnabled(env),
 		giphy: !!env.GIPHY_API_KEY,

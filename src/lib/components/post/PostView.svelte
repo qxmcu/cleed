@@ -128,6 +128,8 @@
 		if (data.offerPush) pushOpen = true;
 	});
 
+	let featuredOverride = $state<boolean | null>(null);
+	const featuredOn = $derived(featuredOverride ?? data.landingFeature?.on ?? false);
 	const menu = $derived<MenuItem[]>([
 		{ id: 'copy', label: 'Copy link' },
 		...(post.isOwn
@@ -157,6 +159,14 @@
 				: []),
 		...(data.signedIn && canModerate(post.community?.slug)
 			? [{ id: 'moderate', label: 'Moderate', separatorBefore: true }]
+			: []),
+		...(data.landingFeature
+			? [
+					{
+						id: 'feature',
+						label: featuredOn ? 'Remove from the landing page' : 'Feature on the landing page'
+					}
+				]
 			: [])
 	]);
 
@@ -214,6 +224,17 @@
 			case 'edit':
 				await goto(`/edit/${post.id}`);
 				return;
+			case 'feature': {
+				const on = !featuredOn;
+				const res = await api(`/admin/posts/${post.id}/featured`, {
+					method: 'PUT',
+					body: { on }
+				});
+				if (!res.ok) return void toast('error', res.message);
+				featuredOverride = on;
+				toast('success', on ? 'Featured on the landing page' : 'Removed from the landing page');
+				return;
+			}
 			case 'delete':
 				deleteComment = null;
 				deleteOpen = true;
