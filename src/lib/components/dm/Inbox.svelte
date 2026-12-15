@@ -182,7 +182,7 @@
 		min-height: 64px;
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius-card);
-		color: var(--ink);
+		color: var(--paper);
 		text-decoration: none;
 	}
 
@@ -241,7 +241,7 @@
 	}
 
 	.preview.unread {
-		color: var(--ink);
+		color: var(--paper);
 		font-weight: 600;
 	}
 

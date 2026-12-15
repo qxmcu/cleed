@@ -738,7 +738,7 @@
 
 	.name {
 		font-weight: 600;
-		color: var(--ink);
+		color: var(--paper);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -931,7 +931,7 @@
 		padding: var(--space-2);
 		border-radius: var(--radius-input);
 		background: var(--fill);
-		color: var(--ink);
+		color: var(--paper);
 		text-decoration: none;
 	}
 
@@ -1083,7 +1083,7 @@
 		border: 0;
 		border-radius: var(--radius-input);
 		background: var(--fill-input);
-		color: var(--ink);
+		color: var(--paper);
 		font: inherit;
 		font-size: 16px;
 		line-height: 24px;
@@ -1106,7 +1106,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: transparent;
-		color: var(--ink);
+		color: var(--paper);
 		cursor: pointer;
 	}
 

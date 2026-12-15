@@ -53,6 +53,7 @@
 		height: 200px;
 		border-radius: var(--radius-card);
 		background: var(--paper);
+		/* stylelint-disable-next-line declaration-property-value-disallowed-list -- the QR chip is deliberately inverted */
 		color: var(--ink);
 	}
 

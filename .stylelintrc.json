@@ -34,7 +34,8 @@
 		],
 		"declaration-property-value-disallowed-list": [
 			{
-				"/.*/": ["/#(fff|ffffff|000|000000)\\b/i", "/\\b(white|black)\\b/i"]
+				"/.*/": ["/#(fff|ffffff|000|000000)\\b/i", "/\\b(white|black)\\b/i"],
+				"/^(color|fill)$/": ["/var\\(--ink\\)/"]
 			},
 			{
 				"message": "Never #FFFFFF or #000000: use --paper and --ink."
