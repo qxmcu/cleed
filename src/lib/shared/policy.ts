@@ -4,7 +4,7 @@
 // blocking "Terms updated" dialog appear on the next visit; reading keeps working.
 export const POLICY = {
 	terms: { current: '1.4', required: '1.0', page: 'terms' },
-	privacy_core: { current: '1.4', required: '1.0', page: 'privacy' }
+	privacy_core: { current: '1.5', required: '1.0', page: 'privacy' }
 } as const;
 
 /** Compares dotted versions numerically: -1, 0 or 1. */

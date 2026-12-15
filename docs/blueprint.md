@@ -47,7 +47,7 @@ The whole stack fits in free tiers if you follow one rule: request handlers only
 | Feed cache | Workers Cache API | No write quota | Latest, Top and News pages cached 60–300 s |
 | KV | Workers KV | 100k reads/day, 1,000 writes/day | Ban/revocation list only, written by admin actions |
 | Rate limits | Workers Rate Limiting binding (GA) | No D1 or KV cost | Per-user and per-IP limits on writes, logins and uploads |
-| Images | Private Backblaze B2 bucket (S3-compatible API) served by the Worker from a cookie-less media subdomain, Cache API first | 10 GB storage free, no card on file; uploads pause at 8 GB or on a cap | WebP ≤ 200 KB via the upload proxy; R2 can replace B2 behind the same storage interface |
+| Images | Private Backblaze B2 bucket (S3-compatible API) served by the Worker at cleed.fyi/media/ (no cookies set, cookie-free cache key), Cache API first | 10 GB storage free, no card on file; uploads pause at 8 GB or on a cap | WebP ≤ 200 KB via the upload proxy; R2 can replace B2 behind the same storage interface |
 | AI moderation | Workers AI: Llama Guard 3 8B + a small Llama | 10,000 Neurons/day | \~2–3 Neurons per short post check, so roughly 3,000+ checks/day. Measure in the dashboard. |
 | AI fallback | Groq free tier | Per model; Llama 3.1 8B currently 14,400 requests/day | Fallback only. A third-party guide says free caps drop to 100/model/day from 14 Dec 2026, so check the console before relying on it. |
 | Background jobs | GitHub Actions, public repo | Standard runners free and unlimited for public repos | News ingest every 30 min, AI news briefs, sitemap, digest |
@@ -503,7 +503,7 @@ AI-written code needs these checked by hand. Pair-programming tools often get ex
 - [ ] OAuth state + PKCE in short-lived HttpOnly cookies; redirects only to relative internal paths
 - [ ] Accounts keyed to `(provider, provider_user_id)`; sessions in `HttpOnly; Secure; SameSite=Lax` cookies, deleted on ban
 - [ ] Markdown rendered with raw HTML off and sanitised; CSP with SvelteKit nonces (`kit.csp`), no `unsafe-inline`
-- [ ] Upload proxy: auth required, ≤ 200 KB, magic-byte check (WebP/PNG/JPEG only), `nosniff`, served from the cookie-less media subdomain
+- [ ] Upload proxy: auth required, ≤ 200 KB, magic-byte check (WebP/PNG/JPEG only), `nosniff`, served from /media/ on the main site with no Set-Cookie
 - [ ] Link unfurler: https on port 443 only, private and loopback IPs blocked, 3 s timeout, 100 KB read cap, max 2 redirects re-checked
 - [ ] `/api/ingest`: HMAC signature + 5-minute timestamp window; secret stored only in GitHub Actions secrets and Worker secrets
 - [ ] /admin behind a server-side role check **and** an OAuth sign-in within the last 24 hours (admin sign-ins alert the founder); every mod action written to an append-only `moderation_actions` table

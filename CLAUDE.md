@@ -11,7 +11,7 @@ Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-
 
 ## Stack (don't change without asking)
 - SvelteKit (SSR) + Hono API, TypeScript strict, on Cloudflare Workers (adapter-cloudflare).
-- D1 (SQLite + FTS5) with numbered SQL migrations in /migrations. Images in a private Backblaze B2 bucket (S3-compatible API, behind the storage interface in src/lib/server/media/store.ts so R2 can replace it later), served by the Worker from the cookie-less media subdomain media.cleed.fyi. KV only for the ban list. Workers Cache API for feeds and images. Workers Rate Limiting binding.
+- D1 (SQLite + FTS5) with numbered SQL migrations in /migrations. Images in a private Backblaze B2 bucket (S3-compatible API, behind the storage interface in src/lib/server/media/store.ts so R2 can replace it later), served by the main Worker at https://cleed.fyi/media/<key> (image types only, nosniff, inline, strict CSP, never Set-Cookie, cookie-free cache key; chat photos use signed, expiring links after a conversation check). KV only for the ban list. Workers Cache API for feeds and images. Workers Rate Limiting binding.
 - Workers AI: Llama Guard 3 8B + a small Llama rubric model; Groq as optional fallback.
 - Hosting: Worker named `cleed`, served at https://cleed.fyi (custom domain). The old https://cleed.qxmcu.workers.dev address 301-redirects to it in Worker code, except /api/health. OAuth providers: GitHub, Google, Discord, GitLab (no Microsoft); callbacks at /auth/<provider>/callback.
 - GitHub Actions (public repo) for news ingest, AI news briefs, digests, sitemap, data exports.
@@ -29,7 +29,7 @@ Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-
 - OAuth with state + PKCE; accounts keyed to (provider, provider_user_id), never email or username; never auto-merge accounts by email.
 - Sessions in HttpOnly; Secure; SameSite=Lax cookies; CSRF token on every write.
 - Markdown rendered with raw HTML off and sanitised; CSP with SvelteKit nonces (kit.csp), no unsafe-inline.
-- Uploads only through /api/upload: auth, ≤ 200 KB, magic-byte check, WebP/PNG/JPEG only, nosniff, served from the media subdomain.
+- Uploads only through /api/upload: auth, ≤ 200 KB, magic-byte check, WebP/PNG/JPEG only, nosniff, served from /media/ on the main site with no cookies set.
 - Link unfurling: https:443 only, block private/loopback IPs, 3 s timeout, 100 KB cap, max 2 redirects re-checked.
 - /api/ingest: HMAC signature + 5-minute timestamp window.
 - Every permission enforced on the SERVER per the permissions matrix; the UI only hides what the server refuses.

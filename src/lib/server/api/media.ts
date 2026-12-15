@@ -81,7 +81,7 @@ export function mediaRoutes() {
 				throw new ApiError(
 					429,
 					'upload_limit_total',
-					'You have reached the photo limit for your account. Delete old posts with photos to make room.'
+					'You have reached the photo limit for your Craft rank. Ship builds and give helpful feedback to raise it, or delete old posts with photos to make room.'
 				);
 		}
 		if (existing && existing.scope === 'dm' && scope === 'public')

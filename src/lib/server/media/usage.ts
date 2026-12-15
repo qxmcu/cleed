@@ -5,9 +5,22 @@ import type { Db } from '../db.ts';
 
 /** Uploads pause above this much stored (the free tier is 10 GB). */
 export const STORAGE_PAUSE_BYTES = 8 * 1024 ** 3;
-/** Per member: images a day, and images in total (admins are exempt; the GIF set needs more). */
+/** Per member: images a day (admins are exempt; the GIF set needs more). */
 export const DAILY_UPLOADS = 30;
-export const TOTAL_UPLOADS = 300;
+/**
+ * Per member: images in total, growing with Craft rank (builds shipped and helpful reviews), so
+ * active builders don't run into it. Unknown ranks get the Apprentice figure.
+ */
+export const TOTAL_UPLOADS_BY_RANK: Record<string, number> = {
+	apprentice: 300,
+	maker: 600,
+	craftsperson: 1000,
+	master: 1500
+};
+export const TOTAL_UPLOADS = TOTAL_UPLOADS_BY_RANK.apprentice!;
+const TOTAL_UPLOADS_MAX = Math.max(...Object.values(TOTAL_UPLOADS_BY_RANK));
+export const totalUploadLimit = (rank: string | null | undefined) =>
+	TOTAL_UPLOADS_BY_RANK[rank ?? ''] ?? TOTAL_UPLOADS;
 /** Backblaze refusals (other than caps) in one day before uploads pause until 00:00 UTC. */
 export const ERROR_PAUSE_AFTER = 5;
 /** Daily soft budget shown on the admin card (Backblaze's free daily allowance per class). */
@@ -87,15 +100,17 @@ export async function memberLimit(
 	userId: string,
 	now = Date.now()
 ): Promise<'daily' | 'total' | null> {
-	const row = await db.first<{ today: number | null; total: number }>(
+	const row = await db.first<{ today: number | null; total: number; rank: string | null }>(
 		`SELECT (SELECT value FROM counters WHERE key = ?) AS today,
-		        (SELECT count(*) FROM (SELECT 1 FROM media_uploads WHERE user_id = ? LIMIT ?)) AS total`,
+		        (SELECT count(*) FROM (SELECT 1 FROM media_uploads WHERE user_id = ? LIMIT ?)) AS total,
+		        (SELECT craft_rank FROM users WHERE id = ?) AS rank`,
 		KEYS.uploads(userId, utcDay(now)),
 		userId,
-		TOTAL_UPLOADS
+		TOTAL_UPLOADS_MAX,
+		userId
 	);
 	if ((row?.today ?? 0) >= DAILY_UPLOADS) return 'daily';
-	if ((row?.total ?? 0) >= TOTAL_UPLOADS) return 'total';
+	if ((row?.total ?? 0) >= totalUploadLimit(row?.rank)) return 'total';
 	return null;
 }
 

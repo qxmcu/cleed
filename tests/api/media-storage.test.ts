@@ -5,9 +5,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiClient, type Call } from '../helpers/api.ts';
 import { createTestEnv, settle, STUB_ORIGIN, type TestEnv } from '../helpers/env.ts';
 import { count, createUser, type Fixture } from '../helpers/fixtures.ts';
-import { serveMedia, signedDmMediaUrl } from '#lib/server/media/serve.ts';
+import { mediaPath, serveMedia, signedDmMediaUrl } from '#lib/server/media/serve.ts';
 import { drainMediaTrash } from '#lib/server/media/release.ts';
-import { DAILY_UPLOADS, KEYS, STORAGE_PAUSE_BYTES, utcDay } from '#lib/server/media/usage.ts';
+import {
+	DAILY_UPLOADS,
+	KEYS,
+	STORAGE_PAUSE_BYTES,
+	TOTAL_UPLOADS_BY_RANK,
+	utcDay
+} from '#lib/server/media/usage.ts';
 import { wipeStatements } from '#lib/server/account.ts';
 
 const B2 = {
@@ -122,6 +128,29 @@ describe('uploads to B2', () => {
 		expect((await upload(admin)).res.status).toBe(201);
 	});
 
+	it('the total limit grows with Craft rank', async () => {
+		expect(TOTAL_UPLOADS_BY_RANK).toEqual({
+			apprentice: 300,
+			maker: 600,
+			craftsperson: 1000,
+			master: 1500
+		});
+		const u = await createUser(env);
+		// 300 linked uploads (rows only; the limit counts links, not files).
+		await env.DB.prepare(
+			`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300)
+			 INSERT INTO media_uploads (sha256, user_id, created_at)
+			 SELECT printf('%064x', i + 7000000), ?, 0 FROM n`
+		)
+			.bind(u.id)
+			.run();
+		const { res, body } = await upload(u);
+		expect(res.status).toBe(429);
+		expect(body.error.code).toBe('upload_limit_total');
+		await env.DB.prepare("UPDATE users SET craft_rank = 'maker' WHERE id = ?").bind(u.id).run();
+		expect((await upload(u)).res.status).toBe(201);
+	});
+
 	it('pauses uploads with a friendly message above 8 GB stored', async () => {
 		const u = await createUser(env);
 		const before = await counter(KEYS.bytes);
@@ -198,6 +227,34 @@ describe('media host', () => {
 		expect((await serveMedia(env, media('/admin'), () => {}, { cache: null })).status).toBe(404);
 		const post = new Request(`https://media.example.test/${'0'.repeat(64)}`, { method: 'POST' });
 		expect((await serveMedia(env, post, () => {}, { cache: null })).status).toBe(405);
+	});
+
+	it('serves under a path on the main site (https://site.test/media/...)', async () => {
+		const site = { ...env, MEDIA_ORIGIN: 'https://site.test/media' } as TestEnv;
+		const u = await createUser(env);
+		const { body } = await upload(u);
+		const at = (p: string) => new URL(`https://site.test${p}`);
+		expect(mediaPath(site, at(`/media/${body.key}.png`))).toBe(`/${body.key}.png`);
+		expect(mediaPath(site, at('/media'))).toBeNull();
+		expect(mediaPath(site, at('/mediaX/abc'))).toBeNull();
+		expect(mediaPath(site, at('/about'))).toBeNull();
+		expect(mediaPath(site, new URL(`https://other.test/media/${body.key}`))).toBeNull();
+		const res = await serveMedia(site, new Request(at(`/media/${body.key}.png`)), () => {}, {
+			cache: null
+		});
+		expect(res.status).toBe(200);
+		expect(res.headers.get('content-type')).toBe('image/png');
+		expect(res.headers.get('content-disposition')).toBe('inline');
+		expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+		expect(res.headers.get('content-security-policy')).toMatch(/^default-src 'none'/);
+		expect(res.headers.get('set-cookie')).toBeNull();
+		// Chat links are signed for the path origin too.
+		const dmKey = (await upload(u, png(), env, '?purpose=dm')).body.key;
+		const link = (await signedDmMediaUrl(site, `${dmKey}.png`))!;
+		expect(link).toMatch(new RegExp(`^https://site\\.test/media/dm/${dmKey}\\.png\\?e=`));
+		expect((await serveMedia(site, new Request(link), () => {}, { cache: null })).status).toBe(200);
+		// The main site's robots.txt is not answered by the media handler.
+		expect(mediaPath(site, at('/robots.txt'))).toBeNull();
 	});
 
 	it('chat images need a signed link and are cached privately', async () => {

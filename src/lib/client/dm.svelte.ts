@@ -19,6 +19,8 @@ const POLL_FALLBACK_MS = 20_000;
 const TYPING_SEND_GAP_MS = 2_500;
 const TYPING_SHOW_MS = 4_000;
 const MAX_BACKOFF_MS = 30_000;
+// Matches DM_MEDIA_REFRESH_MAX on the server.
+const MEDIA_REFRESH_MAX = 25;
 
 export class Chat {
 	conversation = $state<ConversationView>(null as unknown as ConversationView);
@@ -48,6 +50,12 @@ export class Chat {
 
 	// Highest seq already sent to /read, so polling doesn't repeat the write.
 	#readSent = 0;
+
+	// Chat photos whose signed links ran out, waiting for one batched /media request.
+	// Plain bookkeeping, not rendered, so not a SvelteMap.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	#staleMedia = new Map<string, ((url: string | null) => void)[]>();
+	#mediaTimer: ReturnType<typeof setTimeout> | null = null;
 
 	constructor(initial: {
 		conversation: ConversationView;
@@ -367,5 +375,33 @@ export class Chat {
 			this.#backoff = Math.min(this.#backoff * 2, MAX_BACKOFF_MS);
 			setTimeout(() => void this.#connect(), wait);
 		};
+	}
+
+	/**
+	 * A fresh signed link for a chat photo (its old one expired or failed to load). Requests in the
+	 * same moment go out together; the new link is written into the message, so every copy on
+	 * screen picks it up. Resolves null when the photo can't be shown any more.
+	 */
+	freshMediaUrl(sha: string): Promise<string | null> {
+		return new Promise((resolve) => {
+			const waiting = this.#staleMedia.get(sha);
+			if (waiting) waiting.push(resolve);
+			else this.#staleMedia.set(sha, [resolve]);
+			if (!this.#mediaTimer) this.#mediaTimer = setTimeout(() => void this.#flushStaleMedia(), 50);
+		});
+	}
+
+	async #flushStaleMedia() {
+		this.#mediaTimer = null;
+		const batch = [...this.#staleMedia].slice(0, MEDIA_REFRESH_MAX);
+		for (const [sha] of batch) this.#staleMedia.delete(sha);
+		if (this.#staleMedia.size)
+			this.#mediaTimer = setTimeout(() => void this.#flushStaleMedia(), 50);
+		const query = batch.map(([sha]) => `sha=${sha}`).join('&');
+		const res = await api<{ urls: Record<string, string> }>(`/dm/${this.#id}/media?${query}`);
+		const urls = res.ok ? res.data.urls : {};
+		for (const m of this.messages)
+			if (m.image && urls[m.image.sha]) m.image.url = urls[m.image.sha]!;
+		for (const [sha, waiting] of batch) for (const done of waiting) done(urls[sha] ?? null);
 	}
 }

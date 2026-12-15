@@ -16,9 +16,9 @@
 		"APP_ENV": "production",
 		"GROQ_MODERATION_ENABLED": "false",
 		// Images live in a private Backblaze B2 bucket (B2_* secrets) and are served by this Worker
-		// at MEDIA_ORIGIN (custom domain media.cleed.fyi on the same Worker).
+		// at MEDIA_ORIGIN (the /media path on the main domain; no separate media host).
 		"UPLOADS_ENABLED": "true",
-		"MEDIA_ORIGIN": "https://media.cleed.fyi",
+		"MEDIA_ORIGIN": "https://cleed.fyi/media",
 		"TEEN_SIGNUP_ENABLED": "false",
 		"COMMUNITY_CREATE_OPEN": "false",
 		"DM_SOCKET_ORIGIN": "wss://cleed-dm.qxmcu.workers.dev",
