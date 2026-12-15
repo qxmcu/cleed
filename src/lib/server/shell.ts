@@ -2,6 +2,7 @@
 import type { Db } from './db.ts';
 import type { SessionUser } from './auth/session.ts';
 import type { ShellUser } from '../shared/view-types.ts';
+import { avatarUrl } from './media/serve.ts';
 
 const COLORS = ['terracotta', 'ochre', 'olive', 'dusty-blue', 'clay'] as const;
 
@@ -30,7 +31,7 @@ export async function loadShellUser(env: Env, db: Db, me: SessionUser): Promise<
 	return {
 		handle: me.handle,
 		name: me.displayName,
-		avatarUrl: null,
+		avatarUrl: avatarUrl(env, me.avatarKey),
 		isAdmin: me.role === 'admin',
 		modOf: mods,
 		joined: joined.map((c) => {

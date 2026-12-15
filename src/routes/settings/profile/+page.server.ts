@@ -3,6 +3,8 @@
 import { env } from 'cloudflare:workers';
 import { Db } from '#lib/server/db.ts';
 import { loadCareer, verificationAvailable } from '#lib/server/content/career.ts';
+import { avatarUrl } from '#lib/server/media/serve.ts';
+import { uploadsEnabled } from '#lib/server/media/store.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -18,8 +20,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 			links: string;
 			open_to: string;
 			handle_changed_at: number | null;
+			avatar_key: string | null;
 		}>(
-			'SELECT display_name, handle, one_liner, bio, city, links, open_to, handle_changed_at FROM users WHERE id = ?',
+			'SELECT display_name, handle, one_liner, bio, city, links, open_to, handle_changed_at, avatar_key FROM users WHERE id = ?',
 			me.id
 		),
 		loadCareer(db, me, { id: me.id, prefs: me.prefs as Record<string, unknown> }),
@@ -45,8 +48,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 			city: u?.city ?? '',
 			links: json<{ kind: string; url: string }[]>(u?.links, []),
 			openTo: json<string[]>(u?.open_to, []),
-			handleChangedAt: u?.handle_changed_at ?? null
+			handleChangedAt: u?.handle_changed_at ?? null,
+			avatarUrl: avatarUrl(env, u?.avatar_key)
 		},
+		uploads: uploadsEnabled(env),
 		career,
 		builds,
 		teen: me.ageBand === '14-17',

@@ -5,6 +5,7 @@
 import { pruneDms } from '../dm/retention.ts';
 import { GROUP_NOTIFY_JOB, notifyGroups } from '../dm/service.ts';
 import { compactDms, pruneDmMedia } from '../dm/storage.ts';
+import { drainMediaTrash } from '../media/release.ts';
 import { clearBacklog } from '../moderation/review.ts';
 import { dailyCount } from '../moderation/metrics.ts';
 import { expireTrackA } from '../moderation/cases.ts';
@@ -127,7 +128,7 @@ export function jobRoutes() {
 		const now = Date.now();
 		const res = await c.env.DB.batch([
 			c.env.DB.prepare(
-				"DELETE FROM counters WHERE (key LIKE 'karma_up:%' OR key LIKE 'push_last:%' OR key LIKE 'ai_neurons:%' OR key LIKE 'ai_suggest_neurons:%' OR key LIKE 'signup_queue:%' OR key LIKE 'first_post:%' OR key LIKE 'push_failures:%' OR key LIKE 'kv_writes:%' OR key LIKE 'work_email:%') AND created_at < ?"
+				"DELETE FROM counters WHERE (key LIKE 'karma_up:%' OR key LIKE 'push_last:%' OR key LIKE 'ai_neurons:%' OR key LIKE 'ai_suggest_neurons:%' OR key LIKE 'signup_queue:%' OR key LIKE 'first_post:%' OR key LIKE 'push_failures:%' OR key LIKE 'kv_writes:%' OR key LIKE 'work_email:%' OR key LIKE 'b2_calls:%' OR key LIKE 'b2_get:%' OR key LIKE 'b2_errors:%' OR key LIKE 'media_paused:%' OR key LIKE 'uploads:%') AND created_at < ?"
 			).bind(now - 2 * 86_400_000),
 			c.env.DB.prepare('DELETE FROM notifications WHERE created_at < ?').bind(
 				now - 30 * 86_400_000
@@ -178,8 +179,11 @@ export function jobRoutes() {
 		return c.json(body, failed.length ? 500 : 200);
 	});
 
-	// Every 15 minutes: pack one block of 90-day-old chat messages (docs/last-minute-add-ons.md).
-	r.post('/jobs/dm-compact', async (c) => c.json(await compactDms(c.env)));
+	// Every 15 minutes: pack one block of 90-day-old chat messages (docs/last-minute-add-ons.md),
+	// and delete up to 20 queued image files from storage (media/release.ts).
+	r.post('/jobs/dm-compact', async (c) =>
+		c.json({ ...(await compactDms(c.env)), ...(await drainMediaTrash(c.env)) })
+	);
 
 	// Every 15 minutes: repeat legal alerts nobody has acknowledged (emergency runbook step 1).
 	r.post('/jobs/grievance-escalate', async (c) => {

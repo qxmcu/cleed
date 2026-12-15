@@ -6,6 +6,8 @@ import { defineConfig } from 'vitest/config';
 const TURNSTILE = 'https://challenges.cloudflare.com';
 // The direct-messages relay (workers/dm). Chats fall back to polling when it can't be reached.
 const DM_SOCKET = 'wss://cleed-dm.qxmcu.workers.dev';
+// Uploaded images, served by the Worker from the cookie-less media host.
+const MEDIA = 'https://media.cleed.fyi';
 
 export default defineConfig({
 	plugins: [
@@ -29,8 +31,8 @@ export default defineConfig({
 						'unsafe-hashes',
 						'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='
 					],
-					// GIPHY GIF images only (picked in comments and chats; search runs on the server).
-					'img-src': ['self', 'data:', 'blob:', 'https://media.giphy.com'],
+					// Uploaded images (media host) and GIPHY GIFs (picked in comments and chats; search runs on the server).
+					'img-src': ['self', 'data:', 'blob:', MEDIA, 'https://media.giphy.com'],
 					'font-src': ['self'],
 					'connect-src': ['self', DM_SOCKET],
 					'frame-src': [TURNSTILE],

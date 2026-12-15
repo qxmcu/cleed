@@ -13,7 +13,8 @@ import { notify } from '../notify/notify.ts';
 import { notifyModerators } from '../moderation/alerts.ts';
 import { unfurl, type LinkMeta } from '../content/unfurl.ts';
 import { latestConsent } from '../consent.ts';
-import { uploadsEnabled } from '../api/media.ts';
+import { uploadsEnabled } from '../media/store.ts';
+import { signedDmMediaUrl } from '../media/serve.ts';
 import { REPORT_REASONS } from '../../shared/reports.ts';
 import { URGENT_REASONS } from '../api/reports.ts';
 import {
@@ -967,11 +968,17 @@ async function view(
 				)
 			: []
 	]);
+	// Chat images get short-lived signed links: callers load messages only for members of the
+	// conversation, and the media host checks the signature (media/serve.ts).
+	const signed = new Map(
+		await Promise.all(
+			media.map(async (m) => [m.sha256, await signedDmMediaUrl(env, m.r2_key, now)] as const)
+		)
+	);
 	const mediaUrl = (sha: string) => {
 		const giphy = GIPHY_KEY.exec(sha)?.[1];
 		if (giphy) return giphyUrl(giphy);
-		const key = media.find((m) => m.sha256 === sha)?.r2_key;
-		return key && env.MEDIA_ORIGIN ? `${env.MEDIA_ORIGIN.replace(/\/$/, '')}/${key}` : null;
+		return signed.get(sha) ?? null;
 	};
 	const isGif = (sha: string) =>
 		GIPHY_KEY.test(sha) || !!media.find((m) => m.sha256 === sha)?.r2_key.endsWith('.gif');

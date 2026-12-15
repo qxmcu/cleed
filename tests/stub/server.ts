@@ -269,6 +269,48 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
 		return json(res, 200, { success: form.get('response') !== 'fail' });
 	}
 
+	// Backblaze B2 (S3-compatible API): an in-memory bucket. Requests must be SigV4-signed.
+	// A bucket named "capped" answers like a free account over its daily cap; "broken" with 500.
+	if (path.startsWith('/s3.stub-1.backblazeb2.com/')) {
+		const [bucket, ...rest] = path.slice('/s3.stub-1.backblazeb2.com/'.length).split('/');
+		const key = `${bucket}/${rest.join('/')}`;
+		if (!(req.headers.authorization ?? '').startsWith('AWS4-HMAC-SHA256 Credential=')) {
+			res.writeHead(403, { 'content-type': 'application/xml' });
+			return res.end('<Error><Code>AccessDenied</Code></Error>');
+		}
+		if (bucket === 'capped') {
+			res.writeHead(403, { 'content-type': 'application/xml' });
+			return res.end(
+				'<Error><Code>AccessDenied</Code><Message>transaction_cap_exceeded</Message></Error>'
+			);
+		}
+		if (bucket === 'broken') {
+			res.writeHead(500);
+			return res.end();
+		}
+		if (req.method === 'PUT') {
+			b2Objects.set(key, { body, type: String(req.headers['content-type'] ?? '') });
+			res.writeHead(200);
+			return res.end();
+		}
+		if (req.method === 'DELETE') {
+			b2Objects.delete(key);
+			res.writeHead(204);
+			return res.end();
+		}
+		const obj = b2Objects.get(key);
+		if (!obj) {
+			res.writeHead(404, { 'content-type': 'application/xml' });
+			return res.end('<Error><Code>NoSuchKey</Code></Error>');
+		}
+		res.writeHead(200, { 'content-type': obj.type });
+		return res.end(obj.body);
+	}
+	if (path === '/__b2') {
+		const key = url.searchParams.get('key') ?? '';
+		return json(res, 200, { exists: b2Objects.has(key), keys: [...b2Objects.keys()] });
+	}
+
 	// GIPHY: a fixed set. Ids ending in "pg13" are rated pg-13, the rest g.
 	if (path.startsWith('/api.giphy.com/v1/gifs')) {
 		const gif = (id: string) => ({
@@ -360,6 +402,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
 }
 
 const sitePages = new Map<string, string>();
+const b2Objects = new Map<string, { body: Buffer; type: string }>();
 
 export function startStub(port: number) {
 	const server = createServer((req, res) => {

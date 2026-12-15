@@ -36,6 +36,8 @@ export type SessionUser = {
 	rulesRemindedAt: number | null;
 	/** The theme saved on the account, used on a device with no theme cookie yet. */
 	theme?: 'dark' | 'paper' | 'system';
+	/** Media key of the member's avatar picture, or null (initials). */
+	avatarKey?: string | null;
 	sessionId: string;
 	/** True when this request moved the session's expiry forward; the cookie is re-sent then. */
 	sessionRenewed?: boolean;
@@ -94,6 +96,7 @@ type Row = {
 	reauth_at: number | null;
 	rules_reminded_at: number | null;
 	theme: 'dark' | 'paper' | 'system';
+	avatar_key: string | null;
 };
 
 export function sessionTokenFrom(request: Request): string | undefined {
@@ -122,7 +125,7 @@ export async function loadSession(
 		`SELECT s.id AS sid, s.last_seen, s.expires_at, u.id, u.handle, u.display_name, u.status, u.role,
 		        u.is_builder, u.karma, u.age_band, u.prefs, u.created_at, u.post_count, u.onboarding_step,
 		        u.cooloff_until, u.human_check, u.terms_version, u.privacy_version, s.reauth_at,
-		        u.rules_reminded_at, u.theme
+		        u.rules_reminded_at, u.theme, u.avatar_key
 		   FROM sessions s JOIN users u ON u.id = s.user_id
 		  WHERE s.id = ? AND s.expires_at > ?`,
 		sid,
@@ -174,6 +177,7 @@ function toSessionUser(row: Row, sid: string, renew: boolean): SessionUser {
 		reauthAt: row.reauth_at,
 		rulesRemindedAt: row.rules_reminded_at,
 		theme: row.theme,
+		avatarKey: row.avatar_key,
 		sessionId: sid,
 		sessionRenewed: renew
 	};
@@ -186,7 +190,7 @@ export async function userById(db: Db, id: string): Promise<SessionUser | null> 
 		`SELECT '' AS sid, 0 AS last_seen, 0 AS expires_at, NULL AS reauth_at, u.id, u.handle, u.display_name, u.status,
 		        u.role, u.is_builder, u.karma, u.age_band, u.prefs, u.created_at, u.post_count,
 		        u.onboarding_step, u.cooloff_until, u.human_check, u.terms_version, u.privacy_version,
-		        u.rules_reminded_at, u.theme
+		        u.rules_reminded_at, u.theme, u.avatar_key
 		   FROM users u WHERE u.id = ?`,
 		id
 	);

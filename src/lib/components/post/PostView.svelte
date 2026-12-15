@@ -24,6 +24,7 @@
 	import FlairChip from '../FlairChip.svelte';
 	import CommunityFlairChip from '../community/CommunityFlairChip.svelte';
 	import Markdown from '../Markdown.svelte';
+	import Image from '../Image.svelte';
 	import MatureOverlay from '../MatureOverlay.svelte';
 	import Menu, { type MenuItem } from '../Menu.svelte';
 	import { AI_MARK_ACTION, AI_MARK_THRESHOLD } from '#lib/shared/ai-marks.ts';
@@ -424,7 +425,7 @@
 
 		<header class="author">
 			{#if post.author}
-				<Avatar name={post.author.name} size={48} decorative />
+				<Avatar name={post.author.name} src={post.author.avatarUrl} size={48} decorative />
 				<div class="who">
 					<p class="name">
 						{#if post.author.suspended}
@@ -520,6 +521,20 @@
 				</section>
 			{/if}
 			<Markdown html={post.html} />
+			{#if post.images.length}
+				<div class="gallery" class:single={post.images.length === 1}>
+					{#each post.images as img (img.key)}
+						<Image
+							src={img.url}
+							alt={img.alt}
+							width={img.width}
+							height={img.height}
+							variant={post.images.length === 1 ? 'inline' : 'gallery'}
+							aiGenerated={img.ai}
+						/>
+					{/each}
+				</div>
+			{/if}
 			{#if post.news}
 				<a class="link-card" href={post.news.url}>
 					<span class="muted">News · {post.news.source}</span>
@@ -1031,6 +1046,17 @@
 		margin: 0;
 		color: var(--muted);
 		font-size: var(--text-secondary);
+	}
+
+	.gallery {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-2);
+		margin-block: var(--space-3);
+	}
+
+	.gallery.single {
+		grid-template-columns: minmax(0, 1fr);
 	}
 
 	.link-card {

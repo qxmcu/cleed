@@ -14,6 +14,7 @@ import {
 } from '#lib/server/content/profile.ts';
 import { loadCareer } from '#lib/server/content/career.ts';
 import { messageTarget } from '#lib/server/dm/service.ts';
+import { avatarUrl } from '#lib/server/media/serve.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url, locals }) => {
@@ -54,6 +55,7 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 	if (env.APP_ENV === 'development') console.log(`[rows_read] profile ${db.rowsRead}`);
 	return {
 		...page,
+		avatarUrl: page.profile.suspended ? null : avatarUrl(env, page.profile.avatarKey),
 		tab,
 		sort,
 		builds,

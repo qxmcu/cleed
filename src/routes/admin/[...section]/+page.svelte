@@ -17,6 +17,13 @@
 	import type { PageProps } from './$types';
 	import { fullTime } from '#lib/shared/format.ts';
 
+	const formatBytes = (n: number) =>
+		n >= 1024 ** 3
+			? `${(n / 1024 ** 3).toFixed(2)} GB`
+			: n >= 1024 ** 2
+				? `${(n / 1024 ** 2).toFixed(1)} MB`
+				: `${Math.round(n / 1024)} KB`;
+
 	let { data, form }: PageProps = $props();
 	const sections: Record<string, string> = {
 		dashboard: 'Dashboard',
@@ -114,6 +121,58 @@
 						></meter>{/if}
 				</li>
 			{/each}
+		</ul>
+		<h2>Image storage</h2>
+		{@const st = data.data.storage}
+		<ul class="cards">
+			<li>
+				<strong>Uploads</strong>
+				<span>
+					{!st.uploads
+						? 'Off'
+						: st.paused === 'full'
+							? 'Paused: storage is near the free tier'
+							: st.paused === 'provider'
+								? 'Paused until 00:00 UTC: Backblaze refused requests today'
+								: 'On'} · {st.kind === 'b2'
+						? 'Backblaze B2'
+						: st.kind === 'r2'
+							? 'R2'
+							: 'No storage set'}
+				</span>
+			</li>
+			<li>
+				<strong>Bucket size</strong>
+				<span>
+					{formatBytes(st.bytes)} in {st.objects.toLocaleString()} files · uploads pause at {formatBytes(
+						st.pauseAt
+					)}
+				</span>
+				<meter
+					class:high={st.bytes / st.pauseAt >= 0.7}
+					aria-label="Bucket size"
+					min="0"
+					max={st.pauseAt}
+					high={st.pauseAt * 0.7}
+					value={st.bytes}
+				></meter>
+			</li>
+			<li>
+				<strong>Backblaze calls today (UTC)</strong>
+				<span>
+					{st.callsToday.toLocaleString()} calls, {st.readsToday.toLocaleString()} downloads / {st.budget.toLocaleString()}{st.errorsToday
+						? ` · ${st.errorsToday} errors`
+						: ''}
+				</span>
+				<meter
+					class:high={st.readsToday / st.budget >= 0.7}
+					aria-label="Backblaze downloads today"
+					min="0"
+					max={st.budget}
+					high={st.budget * 0.7}
+					value={st.readsToday}
+				></meter>
+			</li>
 		</ul>
 		<h2>Scheduled jobs</h2>
 		<ul class="cards">

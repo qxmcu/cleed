@@ -3,6 +3,14 @@
 Updated by the AI coding agent at the end of every task.
 
 ## Done
+- **Images on Backblaze B2 (15 Dec 2026):** R2 needs a card on the account, so uploads go to a private Backblaze B2 bucket through its S3-compatible API.
+  - `src/lib/server/media/store.ts`: one storage interface (`put`, `get`, `delete`) with a B2 backend (SigV4 signing in `sigv4.ts`, WebCrypto only, checked against the AWS worked example) and an R2 backend for a later move. B2 is used when the `B2_KEY_ID`, `B2_APP_KEY`, `B2_BUCKET`, `B2_ENDPOINT` and `B2_REGION` secrets are set.
+  - `/api/upload` keeps every rule (auth, ≤ 200 KB, magic bytes, WebP/PNG/JPEG, GIF with `?kind=gif`). Dedupe stays on `media_uploads (sha256, user_id)` (migration 0014): the same bytes are stored once and linked to each uploader.
+  - Free-tier guards (`media/usage.ts`, all D1 counters): 30 new images a day and 300 in total per member (admins exempt), uploads pause with a friendly message above 8 GB stored, and a Backblaze cap refusal pauses uploads until 00:00 UTC (5 other refusals in a day do the same). Admin › Dashboard has an "Image storage" section: uploads state, bucket size, and today's Backblaze calls and downloads.
+  - Serving (`media/serve.ts`): the Worker answers `https://media.cleed.fyi/<key>` (custom domain on the same Worker). Cache API first; on a miss a signed GET from B2, then cached (7 days at the edge). Public images: `Cache-Control: public, max-age=31536000, immutable`. Chat images: `/dm/<key>?e=&s=` links signed for 1–2 hours after the conversation check, `private, max-age=3600`. Always nosniff, the stored type, no cookies. A failure serves a calm "image unavailable" placeholder (not cached).
+  - Deleting (`media/release.ts`, migration 0022 `media_trash`): deleting a post or comment, removing images in an edit, replacing an avatar, deleting an account and chat photo expiry queue files nothing else uses; the 15-minute `dm-compact` job deletes up to 20 a run from B2 and purges the cache entry.
+  - Avatar upload on Settings › Profile (centre crop to a 400 px square in the browser; the server only accepts square images). Avatars show in the top bar, profile header, feed cards and the post page. Post images now show on the post page.
+  - `UPLOADS_ENABLED` is `"true"` and `MEDIA_ORIGIN` is `https://media.cleed.fyi` in `wrangler.jsonc`; the CSP `img-src` allows the media host. `/api/health` reports `media` (`b2`, `r2` or `off`) and `uploads`.
 - **Landing page redesign (13 Dec 2026):** signed-out pages no longer collapse into the 240 px nav column at 1200 px and up (a CSS order bug in `AppShell.svelte`). The landing page is now an animated scroll story of every feature plus a full safety section (`src/lib/components/landing/`), with `tests/e2e/landing.test.ts`.
 - **About Cleed**: the public `/about` page describes the portfolio, feedback and open moderation, and is available from the shell footer and right rail.
 - Repo created; docs uploaded.
@@ -356,7 +364,7 @@ All eleven items in `docs/last-minute-add-ons.md`, in one PR (migration `0011_ad
 - YouTube: link card only, never embedded; the CSP stays without `frame-src`.
 - Analytics: server-side D1 counters only, no client script.
 - Scheduled jobs (daily counter reset, ban-list sync, notification outbox) run in GitHub Actions and call HMAC-signed Worker endpoints.
-- R2 is not enabled yet. The upload pipeline is built behind `UPLOADS_ENABLED=false`; upload controls stay hidden until the flag is on.
+- R2 is not enabled yet. The upload pipeline is built behind `UPLOADS_ENABLED=false`; upload controls stay hidden until the flag is on. (15 Dec 2026: replaced by Backblaze B2; the flag is on.)
 
 ## Decisions (Phase 2 plan, 12 Dec 2026)
 - Karma (as built in `src/lib/server/content/votes.ts` and `builds.ts`): +1 per upvote received, −1 per downvote received, +10 for a full review marked Helpful, +15 for an accepted answer, +25 for a Ship Friday top 5; self-votes and votes from accounts under 24 h earn nothing; upvotes add at most 50 karma a day (IST); never below 0; vote weight `1 + log10(karma + 1)`; downvoting needs 50 karma.
@@ -376,7 +384,7 @@ All eleven items in `docs/last-minute-add-ons.md`, in one PR (migration `0011_ad
   - Compare the admin Neuron estimate with the Workers AI dashboard after a day of real traffic; confirm the budget resets at 00:00 UTC and the backlog drains.
   - A confirmed Safe Browsing malware match, cached-feed removal after a hide, and actual Worker and D1 usage on the dashboard cards.
   - With production test accounts: the Mature filter, private labels, mobile Emergency hide, the 24-hour Track A deadline, and the appeal-only sign-in with a linked provider.
-  - Appeal email, uploads and the separate CSAM image scanner wait on the mail domain and R2 setup.
+  - Appeal email and the separate CSAM image scanner are still open; uploads now run on Backblaze B2.
 
 ## Deferred from Phase 2 (spec items not built yet)
 - The build page's version history.
@@ -391,7 +399,7 @@ All eleven items in `docs/last-minute-add-ons.md`, in one PR (migration `0011_ad
 - **Avatar menu button**: accessible name "Account menu" while the visible text is the initials; Lighthouse flags this in a non-scoring audit.
 - Copy written without a spec source, pending review: the Terms 5-line summary and consent notice text (onboarding step 1, needs legal review), bell texts, the push explainer and iPhone steps, sign-in and link error messages, editor and empty-state lines ("Nothing here yet.", "Couldn’t load the feed"), landing section headings ("Your portfolio", "Our promises"), delete-dialog lines and the Telegram/Discord confirmations.
 - The Grievance Officer's name, email and postal address are needed for `/legal/grievance` (the page says they are published before launch).
-- Cover images need `MEDIA_ORIGIN` set and that origin added to the CSP `img-src` once R2 is on.
+- `media.cleed.fyi` must be attached to the `cleed` Worker as a custom domain (Workers & Pages › cleed › Settings › Domains & Routes) before uploaded images show.
 - The mockup's "4.2 / 5" build rating differs from the spec's score formula; the build page shows the spec's score.
 - `JOBS_HMAC_KEY` must hold the same value in the Worker secrets and the GitHub Actions secrets; the session could not set the GitHub secret.
 - Still open from kickoff: domain/TLD (blocks Resend and the cookie-less media subdomain); the teen consent verification method (Rule 10).

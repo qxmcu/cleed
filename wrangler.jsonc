@@ -15,8 +15,10 @@
 		"EMAIL_MODE": "resend",
 		"APP_ENV": "production",
 		"GROQ_MODERATION_ENABLED": "false",
-		// Image uploads stay off until R2 is enabled and bound as MEDIA.
-		"UPLOADS_ENABLED": "false",
+		// Images live in a private Backblaze B2 bucket (B2_* secrets) and are served by this Worker
+		// at MEDIA_ORIGIN (custom domain media.cleed.fyi on the same Worker).
+		"UPLOADS_ENABLED": "true",
+		"MEDIA_ORIGIN": "https://media.cleed.fyi",
 		"TEEN_SIGNUP_ENABLED": "false",
 		"COMMUNITY_CREATE_OPEN": "false",
 		"DM_SOCKET_ORIGIN": "wss://cleed-dm.qxmcu.workers.dev",
@@ -36,7 +38,7 @@
 	},
 	// KV is for the ban list only, written by admin actions.
 	"kv_namespaces": [{ "binding": "BANS", "id": "ad48555cd5d041c883e3c8d12dff3e06" }],
-	// R2 (MEDIA) is added once R2 is enabled on the account.
+	// No R2 binding: images are stored on Backblaze B2 (src/lib/server/media/store.ts).
 	"ai": { "binding": "AI", "remote": true },
 	"ratelimits": [
 		{ "name": "RL_WRITE", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },

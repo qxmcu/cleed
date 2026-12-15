@@ -12,6 +12,8 @@ import { Db } from '../db.ts';
 import { visiblePostSql } from './visibility.ts';
 import type { SessionUser } from '../auth/session.ts';
 import type { BuildCardData, BuildStatus } from '../../shared/view-types.ts';
+import { uploadsEnabled } from '../media/store.ts';
+import { releaseMedia } from '../media/release.ts';
 
 const fail = (code: string, message: string, status = 400) => new ApiError(status, code, message);
 
@@ -146,6 +148,35 @@ export async function saveProfile(env: Env, me: SessionUser, raw: unknown, now =
 			set('handle_changed_at', sameUser ? (u?.handle_changed_at ?? null) : now);
 		}
 	}
+	let oldAvatar: string | null = null;
+	if ('avatar' in r) {
+		// A square picture the member uploaded (crop happens in the browser), or null for initials.
+		let key: string | null = null;
+		if (r.avatar !== null) {
+			if (!uploadsEnabled(env)) throw fail('uploads_disabled', 'Photo uploads are off.', 503);
+			if (typeof r.avatar !== 'string' || !/^[a-f0-9]{64}$/.test(r.avatar))
+				throw errors.badRequest();
+			const media = await env.DB.prepare(
+				`SELECT r2_key, width, height FROM media
+				  WHERE sha256 = ? AND scope = 'public'
+				    AND EXISTS (SELECT 1 FROM media_uploads u WHERE u.sha256 = media.sha256 AND u.user_id = ?)`
+			)
+				.bind(r.avatar, me.id)
+				.first<{ r2_key: string; width: number; height: number }>();
+			if (!media) throw fail('avatar', 'Upload the photo again.');
+			if (media.width !== media.height) throw fail('avatar', 'Crop the photo to a square.');
+			if (media.r2_key.endsWith('.gif')) throw fail('avatar', 'Use a WebP, PNG or JPEG image.');
+			key = media.r2_key;
+		}
+		oldAvatar =
+			(
+				await env.DB.prepare('SELECT avatar_key FROM users WHERE id = ?')
+					.bind(me.id)
+					.first<{ avatar_key: string | null }>()
+			)?.avatar_key ?? null;
+		if (oldAvatar === key) oldAvatar = null;
+		set('avatar_key', key);
+	}
 	if (!sets.length && !statements.length) throw errors.badRequest();
 	if (sets.length) {
 		set('updated_at', now);
@@ -161,6 +192,8 @@ export async function saveProfile(env: Env, me: SessionUser, raw: unknown, now =
 			throw fail('handle_taken', 'That handle is taken.', 409);
 		throw problem;
 	}
+	// The picture it replaced is deleted from storage once nothing else uses it.
+	if (oldAvatar) await releaseMedia(env, me.id, [oldAvatar.slice(0, 64)]).catch(() => 0);
 	return { saved: true };
 }
 
@@ -189,6 +222,7 @@ type UserRow = {
 	following_count: number;
 	created_at: number;
 	cooloff_until?: number | null;
+	avatar_key?: string | null;
 };
 
 const json = <T>(s: string | null, d: T): T => {
@@ -209,7 +243,7 @@ export async function findProfile(db: Db, handle: string, now = Date.now()) {
 	const u = await db.first<UserRow>(
 		`SELECT id, handle, display_name, one_liner, bio, city, links, open_to, age_band, status, role, is_builder,
 		        craft_rank, accent, motif, prefs, karma, build_count, feedback_given, feedback_helpful,
-		        follower_count, following_count, created_at, cooloff_until
+		        follower_count, following_count, created_at, cooloff_until, avatar_key
 		   FROM users WHERE handle = ?`,
 		handle
 	);
@@ -369,6 +403,7 @@ export async function loadProfile(
 			id: u.id,
 			handle: u.handle,
 			name: u.display_name,
+			avatarKey: u.avatar_key ?? null,
 			oneLiner: m(u.one_liner),
 			bio: m(u.bio),
 			city: u.city,

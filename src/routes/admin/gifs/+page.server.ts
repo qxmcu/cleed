@@ -4,6 +4,7 @@ import { Db } from '#lib/server/db.ts';
 import { requireAdmin } from '#lib/server/moderation/cases.ts';
 import { listGifs } from '#lib/server/content/gifs.ts';
 import type { PageServerLoad } from './$types';
+import { uploadsEnabled } from '#lib/server/media/store.ts';
 
 export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 	setHeaders({ 'cache-control': 'private, no-store' });
@@ -13,5 +14,5 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 		q: url.searchParams.get('q') ?? '',
 		cursor: url.searchParams.get('cursor')
 	});
-	return { gifs, uploads: env.UPLOADS_ENABLED === 'true' && Boolean(env.MEDIA) };
+	return { gifs, uploads: uploadsEnabled(env) };
 };

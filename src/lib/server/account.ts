@@ -2,12 +2,13 @@
 // declined or expired teen sign-up shares (Teen path and consent).
 //
 // The wipe deletes posts and builds (with their comments and feedback, through the foreign keys),
-// turns the member's comments on other posts into "[deleted]" stubs with the text erased, drops
-// image references, and deletes the user row, which cascades to identities, sessions, interests,
-// follows, notifications and the rest. Consent records and the moderation log have no foreign key
+// turns the member's comments on other posts into "[deleted]" stubs with the text and photo
+// erased, queues the images only they uploaded for deletion from storage, and deletes the user
+// row, which cascades to identities, sessions, interests, follows, notifications and the rest. Consent records and the moderation log have no foreign key
 // and are kept for as long as the law requires. Provider fingerprints are only kept for bans, and
 // those are written when the ban happens, not here.
 import { sendEmail } from './email.ts';
+import { releaseAccountMediaStatements } from './media/release.ts';
 import { closeAccountStatements } from './moderation/close.ts';
 import { departGroups } from './dm/groups.ts';
 import { decrypt } from './crypto.ts';
@@ -25,12 +26,14 @@ export function wipeStatements(env: Env, userId: string): D1PreparedStatement[] 
 		...closeAccountStatements(env.DB, userId),
 		env.DB.prepare(
 			`UPDATE comments SET status = 'deleted', body = '', body_masked = '', body_html = '',
-			        body_html_masked = '', author_id = NULL
+			        body_html_masked = '', media = NULL, author_id = NULL
 			  WHERE author_id = ?`
 		).bind(userId),
+		env.DB.prepare('DELETE FROM posts WHERE author_id = ?').bind(userId),
+		// Images only this member uploaded are queued for deletion from storage (media/release.ts).
+		...releaseAccountMediaStatements(env, userId),
 		env.DB.prepare('UPDATE media SET uploader_id = NULL WHERE uploader_id = ?').bind(userId),
 		env.DB.prepare('DELETE FROM media_uploads WHERE user_id = ?').bind(userId),
-		env.DB.prepare('DELETE FROM posts WHERE author_id = ?').bind(userId),
 		env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId)
 	];
 }

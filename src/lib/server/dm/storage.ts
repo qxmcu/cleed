@@ -1,6 +1,6 @@
 // Chat storage limits (docs/last-minute-add-ons.md, item 7), run by the daily and hourly jobs.
 // - Chat photos and uploaded GIFs: 30 days after sending, the message keeps its alt text and
-//   shows "Photo expired"; the file is deleted from R2 once no newer message uses it. GIFs
+//   shows "Photo expired"; the file is deleted from storage once no newer message uses it. GIFs
 //   from the Cleed GIF set stay (they are shared and stored once).
 // - Messages older than 90 days are packed into compressed, encrypted blocks of up to 100
 //   messages (one row each, no per-message indexes). Archived messages stay readable, in order,
@@ -8,6 +8,7 @@
 //   retention job removes them.
 import type { Db } from '../db.ts';
 import { decrypt, decryptBytes, encryptBytes } from '../crypto.ts';
+import { drainMediaTrash, releaseDmMedia } from '../media/release.ts';
 
 export const DM_MEDIA_TTL_MS = 30 * 86_400_000;
 export const DM_ARCHIVE_AFTER_MS = 90 * 86_400_000;
@@ -37,26 +38,14 @@ export async function pruneDmMedia(env: Env, now = Date.now()) {
 }
 
 /**
- * Deletes chat-only images (scope 'dm') that no chat message uses any more, from R2 and the
- * media table. Used when photos expire and when a sender deletes a photo for everyone (7·M5).
+ * Deletes chat-only images (scope 'dm') that no chat message uses any more: the media rows go at
+ * once, the stored files a few at a time (media/release.ts). Used when photos expire and when a
+ * sender deletes a photo for everyone (7·M5).
  */
 export async function deleteOrphanDmMedia(env: Env, shas: string[]): Promise<number> {
-	if (!shas.length) return 0;
-	const orphans = await env.DB.prepare(
-		`SELECT m.sha256, m.r2_key FROM media m
-		  WHERE m.sha256 IN (${shas.map(() => '?').join(',')}) AND m.scope = 'dm'
-		    AND NOT EXISTS (SELECT 1 FROM dm_messages d INDEXED BY dm_messages_media_sha WHERE d.media_sha = m.sha256)`
-	)
-		.bind(...shas)
-		.all<{ sha256: string; r2_key: string }>();
-	if (!orphans.results.length) return 0;
-	await env.MEDIA?.delete(orphans.results.map((o) => o.r2_key));
-	await env.DB.prepare(
-		`DELETE FROM media WHERE sha256 IN (${orphans.results.map(() => '?').join(',')}) AND scope = 'dm'`
-	)
-		.bind(...orphans.results.map((o) => o.sha256))
-		.run();
-	return orphans.results.length;
+	const queued = await releaseDmMedia(env, shas);
+	if (queued) await drainMediaTrash(env);
+	return queued;
 }
 
 /** GIPHY GIFs are links to GIPHY, not stored files: they never expire and never block packing. */

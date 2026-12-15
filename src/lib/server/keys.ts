@@ -30,7 +30,8 @@ export type KeyPurpose =
 	| 'export'
 	| 'trusted'
 	| 'dm-ticket'
-	| 'invite';
+	| 'invite'
+	| 'media';
 
 const baseCache = new Map<string, Promise<CryptoKey>>();
 const derivedCache = new Map<string, Promise<CryptoKey>>();

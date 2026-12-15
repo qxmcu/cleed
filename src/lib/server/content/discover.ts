@@ -17,6 +17,7 @@ import {
 	periodStart,
 	type DiscoverPeriod
 } from '../../shared/discover.ts';
+import { uploadsEnabled } from '../media/store.ts';
 
 export const DISCOVER_PAGE = 25;
 
@@ -239,7 +240,7 @@ export async function saveListing(
 	const liveUrl = optionalUrl(raw.liveUrl, 'The live link');
 	let logoKey: string | null = null;
 	if (raw.logoKey) {
-		if (!(env.UPLOADS_ENABLED === 'true' && env.MEDIA))
+		if (!uploadsEnabled(env))
 			throw fail('uploads_disabled', 'Image uploads are not available yet.');
 		const key = typeof raw.logoKey === 'string' ? raw.logoKey : '';
 		const m = /^[a-f0-9]{64}$/.test(key)

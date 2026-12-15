@@ -267,7 +267,9 @@
 	<header class="head">
 		<Cover accent={p.accent} motif={p.motif} />
 		<div class="id">
-			<div class="avatar"><Avatar name={p.name} size={96} frame decorative /></div>
+			<div class="avatar">
+				<Avatar name={p.name} src={data.avatarUrl} size={96} frame decorative />
+			</div>
 			<div class="who">
 				<h1>{p.name}</h1>
 				<p class="muted">
