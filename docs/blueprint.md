@@ -47,12 +47,12 @@ The whole stack fits in free tiers if you follow one rule: request handlers only
 | Feed cache | Workers Cache API | No write quota | Latest, Top and News pages cached 60–300 s |
 | KV | Workers KV | 100k reads/day, 1,000 writes/day | Ban/revocation list only, written by admin actions |
 | Rate limits | Workers Rate Limiting binding (GA) | No D1 or KV cost | Per-user and per-IP limits on writes, logins and uploads |
-| Images | R2 + cookie-less media subdomain | 10 GB storage, free egress | WebP ≤ 200 KB via the upload proxy |
+| Images | Private Backblaze B2 bucket (S3-compatible API) served by the Worker from a cookie-less media subdomain, Cache API first | 10 GB storage free, no card on file; uploads pause at 8 GB or on a cap | WebP ≤ 200 KB via the upload proxy; R2 can replace B2 behind the same storage interface |
 | AI moderation | Workers AI: Llama Guard 3 8B + a small Llama | 10,000 Neurons/day | \~2–3 Neurons per short post check, so roughly 3,000+ checks/day. Measure in the dashboard. |
 | AI fallback | Groq free tier | Per model; Llama 3.1 8B currently 14,400 requests/day | Fallback only. A third-party guide says free caps drop to 100/model/day from 14 Dec 2026, so check the console before relying on it. |
 | Background jobs | GitHub Actions, public repo | Standard runners free and unlimited for public repos | News ingest every 30 min, AI news briefs, sitemap, digest |
 | Bot shield | Turnstile + WAF + AI Crawl Control | Free | Turnstile on the first post only, fail-open (sign-in relies on the OAuth provider and a rate limit) |
-| Admin | Cloudflare Zero Trust Access | Free up to 50 seats | /admin locked at the edge |
+| Admin | Server-side admin role + OAuth sign-in within 24 hours | Free | Every admin session start alerts the founder (Telegram + push); Zero Trust dropped because it needs a card |
 | Alerts | Discord webhook | Free | Mod queue pings to your phone |
 
 One catch with Actions: GitHub can disable scheduled workflows in public repos after 60 days without repo activity. Regular commits prevent this, and a weekly heartbeat commit from the workflow itself also works.
@@ -443,7 +443,7 @@ These are the parts of this blueprint most likely to annoy members, ordered by h
 | Too many notifications | The usual spam fatigue | Pushes bundled (max 1 per 10 minutes), quiet hours, per-type toggles; never ask for push permission on the first visit |
 | Dark-only theme | Some people can't read light text on dark for long | An optional **Paper** light mode in cream (#EDE6D6 background, never #FFFFFF) using the same palette |
 | Slow on cheap phones | Fonts, grain and JS add up | Page weight budget: under 150 KB of JS, 2 subset font files, grain as one tiny tiled image; test on a ₹8,000 Android phone |
-| The solo founder disappears | A one-person site feels risky | A public status page, a monthly changelog post, and a second admin (a trusted friend) with Zero Trust access for emergencies |
+| The solo founder disappears | A one-person site feels risky | A public status page, a monthly changelog post, and a second admin (a trusted friend) for emergencies |
 
 ## Design system
 
@@ -506,7 +506,7 @@ AI-written code needs these checked by hand. Pair-programming tools often get ex
 - [ ] Upload proxy: auth required, ≤ 200 KB, magic-byte check (WebP/PNG/JPEG only), `nosniff`, served from the cookie-less media subdomain
 - [ ] Link unfurler: https on port 443 only, private and loopback IPs blocked, 3 s timeout, 100 KB read cap, max 2 redirects re-checked
 - [ ] `/api/ingest`: HMAC signature + 5-minute timestamp window; secret stored only in GitHub Actions secrets and Worker secrets
-- [ ] /admin behind Cloudflare Zero Trust **and** a server-side role check; every mod action written to an append-only `moderation_actions` table
+- [ ] /admin behind a server-side role check **and** an OAuth sign-in within the last 24 hours (admin sign-ins alert the founder); every mod action written to an append-only `moderation_actions` table
 - [ ] Rate Limiting binding on login, post, comment, vote and upload; fail-open Turnstile on the first post (none on sign-in)
 - [ ] AI prompts treat user text as data; model output schema-validated; invalid output = "needs human review"
 - [ ] Ban = sessions deleted + `banned:{user_id}` in KV + HMAC fingerprints of every linked provider ID
@@ -565,7 +565,7 @@ With AI pair-programming, the full scope reaches public launch in about 15 weeks
 
 | Phase | What "done" means |
 | --- | --- |
-| Setup + design system | Worker `cleed` live at `https://cleed.fyi`, Worker deploys from GitHub, D1/R2/KV bound, Zero Trust on /admin, CSP + headers, billing alert. Design tokens, Fraunces + Inter, grain overlay, first 16 illustrations, Stylelint bans in place. |
+| Setup + design system | Worker `cleed` live at `https://cleed.fyi`, Worker deploys from GitHub, D1/KV bound, B2 media storage, fresh sign-in on /admin, CSP + headers, billing alert. Design tokens, Fraunces + Inter, grain overlay, first 16 illustrations, Stylelint bans in place. |
 | Core, sign-ins, email | 4 OAuth providers (GitHub, Google, Discord, GitLab) with account linking, Member/Builder tiers, posts, flairs, Latest/Following, comments, votes, WebP uploads, notification bell, Web Push, Telegram bot, security emails (Resend, dev outbox as fallback) |
 | Portfolios + feedback | Portfolio profile with pinned builds, build score sorting, Marks, Craft rank, Feedback button and the review-to-feature loop, PDF export |
 | AI moderation + filters | Llama Guard + rubric labels, swear masking, Mature labels, speech-policy nudges, held queue, public /modlog, appeals |

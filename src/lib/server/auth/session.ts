@@ -33,6 +33,8 @@ export type SessionUser = {
 	privacyVersion: string | null;
 	/** When this session last re-confirmed a linked provider (checkpoint 16), or null. */
 	reauthAt: number | null;
+	/** When this session was created by an OAuth sign-in (0 for work done without a session). */
+	signedInAt: number;
 	rulesRemindedAt: number | null;
 	/** The theme saved on the account, used on a device with no theme cookie yet. */
 	theme?: 'dark' | 'paper' | 'system';
@@ -77,6 +79,7 @@ type Row = {
 	sid: string;
 	last_seen: number;
 	expires_at: number;
+	signed_in_at: number;
 	id: string;
 	handle: string;
 	display_name: string;
@@ -122,7 +125,7 @@ export async function loadSession(
 	if (!token || token.length > 100) return null;
 	const sid = await keyedHash(env.DATA_KEY, 'session', token);
 	const row = await db.first<Row>(
-		`SELECT s.id AS sid, s.last_seen, s.expires_at, u.id, u.handle, u.display_name, u.status, u.role,
+		`SELECT s.id AS sid, s.last_seen, s.expires_at, s.created_at AS signed_in_at, u.id, u.handle, u.display_name, u.status, u.role,
 		        u.is_builder, u.karma, u.age_band, u.prefs, u.created_at, u.post_count, u.onboarding_step,
 		        u.cooloff_until, u.human_check, u.terms_version, u.privacy_version, s.reauth_at,
 		        u.rules_reminded_at, u.theme, u.avatar_key
@@ -175,6 +178,7 @@ function toSessionUser(row: Row, sid: string, renew: boolean): SessionUser {
 		termsVersion: row.terms_version,
 		privacyVersion: row.privacy_version,
 		reauthAt: row.reauth_at,
+		signedInAt: row.signed_in_at,
 		rulesRemindedAt: row.rules_reminded_at,
 		theme: row.theme,
 		avatarKey: row.avatar_key,
@@ -187,7 +191,7 @@ function toSessionUser(row: Row, sid: string, renew: boolean): SessionUser {
  * publishing a post a moderator approved). */
 export async function userById(db: Db, id: string): Promise<SessionUser | null> {
 	const row = await db.first<Row>(
-		`SELECT '' AS sid, 0 AS last_seen, 0 AS expires_at, NULL AS reauth_at, u.id, u.handle, u.display_name, u.status,
+		`SELECT '' AS sid, 0 AS last_seen, 0 AS expires_at, 0 AS signed_in_at, NULL AS reauth_at, u.id, u.handle, u.display_name, u.status,
 		        u.role, u.is_builder, u.karma, u.age_band, u.prefs, u.created_at, u.post_count,
 		        u.onboarding_step, u.cooloff_until, u.human_check, u.terms_version, u.privacy_version,
 		        u.rules_reminded_at, u.theme, u.avatar_key

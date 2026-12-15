@@ -22,6 +22,7 @@ import { appealRouteAllowed } from '#lib/server/moderation/policy.ts';
 import { loadShellUser } from '#lib/server/shell.ts';
 import { legacyRedirect } from '#lib/server/legacy-host.ts';
 import { mediaHost, serveMedia } from '#lib/server/media/serve.ts';
+import { adminFresh, adminReauthUrl, reauthRequired } from '#lib/server/auth/admin-fresh.ts';
 
 // Paths a member who hasn't finished onboarding may still open.
 const ONBOARDING_OPEN = /^\/(onboarding|auth|api|legal|signin|consent|appeal|_app|dev)(\/|$)/;
@@ -131,6 +132,17 @@ export const handle: Handle = async ({ event, resolve }) => {
 		return applySecurityHeaders(
 			toErrorResponse(me ? errors.forbidden() : errors.unauthorized(), event.locals.requestId)
 		);
+	}
+	// Admin pages also need an OAuth sign-in within the last 24 hours (auth/admin-fresh.ts).
+	if (/^\/admin(?:\/|$)/.test(path) && me && !adminFresh(me)) {
+		if (SAFE.has(request.method) && !path.endsWith('/__data.json'))
+			return applySecurityHeaders(
+				new Response(null, {
+					status: 303,
+					headers: { location: adminReauthUrl(url.pathname + url.search) }
+				})
+			);
+		return applySecurityHeaders(toErrorResponse(reauthRequired(), event.locals.requestId));
 	}
 	event.locals.me = me;
 	requestUsers.set(request, me);

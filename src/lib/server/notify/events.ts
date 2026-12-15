@@ -18,6 +18,8 @@ export const EVENTS = {
 	// Moderators only: new reports to review (the emergency runbook pings phones via push and Telegram).
 	mod_report: { bell: true, push: true, chat: true, tab: 'mod', group: true },
 	legal_alert: { bell: true, push: true, chat: true, tab: 'mod', group: false },
+	// The founder only: an admin session started (security alert, always on, never on Discord).
+	admin_signin: { bell: false, push: true, chat: true, tab: 'mod', group: false },
 	digest: { bell: true, push: true, chat: true, tab: 'all', group: false },
 	provider_linked: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	provider_unlinked: { bell: true, push: false, chat: false, tab: 'all', group: false },
@@ -101,6 +103,8 @@ export function channelEnabled(
 	// Private messages never go to a Discord webhook: it's often a shared channel (decided
 	// 14 Dec 2026), whatever the stored preference says.
 	if (channel === 'discord' && PRIVATE_EVENTS.has(type)) return false;
+	// Admin sign-in alerts can't be switched off and go only to the founder's own phone and Telegram.
+	if (type === 'admin_signin') return channel === 'push' || channel === 'telegram';
 	const set = prefs.notify?.[type]?.[channel];
 	return typeof set === 'boolean' ? set : channelDefault(type, channel);
 }
