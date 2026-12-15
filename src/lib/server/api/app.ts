@@ -30,6 +30,7 @@ import { discoverRoutes } from './discover.ts';
 import { groupRoutes } from './groups.ts';
 import { dmRoutes } from './dm.ts';
 import { storageKind, uploadsEnabled } from '../media/store.ts';
+import { adminFresh, reauthRequired } from '../auth/admin-fresh.ts';
 
 export type ApiEnv = {
 	Bindings: Env;
@@ -61,6 +62,8 @@ export function createApi() {
 		);
 		if (/^\/api\/admin(?:\/|$)/.test(path)) {
 			requireAdmin(c.get('me'));
+			// Admin tools need a sign-in within the last 24 hours (auth/admin-fresh.ts).
+			if (!adminFresh(c.get('me')!)) throw reauthRequired();
 			c.header('cache-control', 'private, no-store');
 		}
 		if (appeal || /^\/api\/appeals(?:\/|$)/.test(path))
