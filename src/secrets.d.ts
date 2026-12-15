@@ -28,10 +28,17 @@ interface __BaseEnv_Env {
 	DM_ROOM?: DurableObjectNamespace<import('../workers/dm/room.ts').DmRoom>;
 	/** WebSocket origin of the cleed-dm Worker, e.g. wss://cleed-dm.qxmcu.workers.dev (the relay keeps its workers.dev address). */
 	DM_SOCKET_ORIGIN?: string;
-	/** R2 bucket for images; bound once R2 is enabled on the account. */
+	/** R2 bucket for images. Not bound in production (R2 needs a card); B2 is used instead. */
 	MEDIA?: R2Bucket;
-	/** Cookie-less origin that serves MEDIA objects (e.g. https://media.example). Unset: covers show the placeholder. */
+	/** Cookie-less origin the Worker serves images from (https://media.cleed.fyi). Unset: no uploads. */
 	MEDIA_ORIGIN?: string;
+	/** Backblaze B2 (S3-compatible API): an application key scoped to the one private bucket. */
+	B2_KEY_ID?: string;
+	B2_APP_KEY?: string;
+	B2_BUCKET?: string;
+	/** The bucket's S3 endpoint host, e.g. s3.eu-central-003.backblazeb2.com. */
+	B2_ENDPOINT?: string;
+	B2_REGION?: string;
 	/**
 	 * Development and tests only: every outside service (OAuth providers, GitHub/GitLab APIs,
 	 * Turnstile, Telegram, Discord, push services) is reached through this local stub server.

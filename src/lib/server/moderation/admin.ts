@@ -10,6 +10,8 @@ import { ApiError, errors } from '../errors.ts';
 import { audit, requireAdmin } from './cases.ts';
 import { cloudUsage } from './metrics.ts';
 import { DAY } from './policy.ts';
+import { storageKind, uploadsEnabled } from '../media/store.ts';
+import { B2_DAILY_BUDGET, STORAGE_PAUSE_BYTES, storageUsage, uploadPause } from '../media/usage.ts';
 
 export const ADMIN_SECTIONS = [
 	{ path: '', title: 'Dashboard' },
@@ -143,11 +145,25 @@ export async function dashboard(env: Env, db: Db, now = Date.now()) {
 		// Late: no run for over twice the job's interval (only for jobs on a fixed schedule).
 		late: JOB_EVERY_MIN[j.name] ? now - j.last_run > 2 * JOB_EVERY_MIN[j.name]! * 60_000 : false
 	}));
+	const [usage, pause] = await Promise.all([storageUsage(db, now), uploadPause(db, now)]);
+	const storage = {
+		kind: storageKind(env),
+		uploads: uploadsEnabled(env),
+		paused: pause.paused ? pause.reason : null,
+		bytes: usage.bytes,
+		objects: usage.objects,
+		pauseAt: STORAGE_PAUSE_BYTES,
+		callsToday: usage.callsToday,
+		readsToday: usage.readsToday,
+		errorsToday: usage.errorsToday,
+		budget: B2_DAILY_BUDGET
+	};
 	return {
 		date,
 		queue,
 		jobs,
 		aiLabels,
+		storage,
 		usage: limits.map(([key, name, limit]) => ({
 			name,
 			limit,

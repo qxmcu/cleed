@@ -7,7 +7,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { Db } from './db.ts';
 import { asActor, buildPosting, masksSwears } from './permissions.ts';
 import { latestConsent } from './consent.ts';
-import { uploadsEnabled } from './api/media.ts';
+import { uploadsEnabled } from './media/store.ts';
 import { mediaUrl } from './build-route.ts';
 import { turnstileFor } from './turnstile.ts';
 import { myHubs } from './content/hubs.ts';

@@ -22,6 +22,7 @@ import {
 } from './view.ts';
 import { newsPath } from '../news/feed.ts';
 import { b64url } from '../keys.ts';
+import { avatarUrl } from '../media/serve.ts';
 
 export const PAGE_SIZE = 25;
 export const FEED_TABS = ['following', 'latest', 'top', 'discussions'] as const;
@@ -286,7 +287,7 @@ async function finish(db: Db, rows: PostRow[], key: (p: PostRow) => Cursor): Pro
 	const [authorLists, builds] = await Promise.all([
 		db.batchAll<AuthorRow>(
 			authorIds.map((id) => ({
-				sql: 'SELECT id, handle, display_name, status, is_builder, role, age_band FROM users WHERE id = ?',
+				sql: 'SELECT id, handle, display_name, status, is_builder, role, age_band, avatar_key FROM users WHERE id = ?',
 				params: [id]
 			}))
 		),
@@ -457,7 +458,16 @@ async function personalise(env: Env, db: Db, me: SessionUser | null, page: Share
 		...page.posts.map((p) => p.community_flair_id),
 		...[...quoted.values()].map((q) => q.community_flair_id)
 	]);
-	const viewer = { id: me?.id ?? null, mask, extra, always, votes, bookmarks, communityFlairs };
+	const viewer = {
+		id: me?.id ?? null,
+		mask,
+		extra,
+		always,
+		votes,
+		bookmarks,
+		communityFlairs,
+		avatarOf: (key: string | null | undefined) => avatarUrl(env, key)
+	};
 	const seeMature = !!me && canSeeMature(me);
 	const reposter = (p: PostRow) => {
 		const a = authors.get(p.author_id);

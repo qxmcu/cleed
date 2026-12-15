@@ -1,21 +1,36 @@
 // POST /api/upload (CLAUDE.md › Security: auth, ≤ 200 KB, magic bytes, WebP/PNG/JPEG only;
 // ?kind=gif also takes a GIF, for GIFs in comments and chat).
-// Behind UPLOADS_ENABLED: while it is not "true" (or R2 is not bound) the endpoint answers
-// 503 uploads_disabled and the UI hides every upload control.
+// Behind UPLOADS_ENABLED: while it is not "true" (or no storage is configured) the endpoint
+// answers 503 uploads_disabled and the UI hides every upload control. Storage is a private
+// Backblaze B2 bucket (media/store.ts); files are served by the media host (media/serve.ts).
 import { Hono } from 'hono';
 import type { ApiEnv } from './app.ts';
 import { ApiError } from '../errors.ts';
 import { enforceRateLimit } from '../ratelimit.ts';
-import { requireWriter } from '../permissions.ts';
+import { isAdmin, requireWriter } from '../permissions.ts';
 import { sha256Hex } from '../keys.ts';
 import { MAX_UPLOAD_BYTES, sniffImage } from '../content/image.ts';
 import { addGif, listGifs, removeGif } from '../content/gifs.ts';
 import { searchGiphy } from '../content/giphy.ts';
 import { jsonBody } from './app.ts';
+import { mediaStore, StorageError, uploadsEnabled } from '../media/store.ts';
+import {
+	countMemberUpload,
+	memberLimit,
+	recordStorageFailure,
+	storedDelta,
+	uploadPause,
+	UsageMeter
+} from '../media/usage.ts';
 
-export function uploadsEnabled(env: Env): boolean {
-	return env.UPLOADS_ENABLED === 'true' && !!env.MEDIA;
-}
+export { uploadsEnabled };
+
+const PAUSED = () =>
+	new ApiError(
+		503,
+		'uploads_paused',
+		'Photo uploads are paused for now. You can still post without a photo; try again later.'
+	);
 
 export function mediaRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -23,11 +38,13 @@ export function mediaRoutes() {
 		if (!uploadsEnabled(c.env))
 			throw new ApiError(503, 'uploads_disabled', 'Image uploads are not available yet.');
 		const me = requireWriter(c.get('me'));
+		const db = c.get('db');
 		await enforceRateLimit(c.env.RL_UPLOAD, `user:${me.id}`);
 		const declared = Number(c.req.header('content-length') ?? NaN);
 		if (!Number.isFinite(declared) || declared > MAX_UPLOAD_BYTES) {
 			throw new ApiError(413, 'too_large', 'Images must be 200 KB or smaller.');
 		}
+		if ((await uploadPause(db)).paused) throw PAUSED();
 		const bytes = new Uint8Array(await c.req.arrayBuffer());
 		if (bytes.byteLength === 0) throw new ApiError(400, 'empty', 'That file is empty.');
 		if (bytes.byteLength > MAX_UPLOAD_BYTES)
@@ -47,25 +64,47 @@ export function mediaRoutes() {
 		const key = `${sha}.${info.ext}`;
 		// Chat uploads are scoped 'dm' (deleted after 30 days, never shown on public pages).
 		const scope = c.req.query('purpose') === 'dm' ? 'dm' : 'public';
-		const existing = await c
-			.get('db')
-			.first<{ scope: string }>('SELECT scope FROM media WHERE sha256 = ?', sha);
+		const [existing, linked] = await Promise.all([
+			db.first<{ scope: string }>('SELECT scope FROM media WHERE sha256 = ?', sha),
+			db.first('SELECT 1 FROM media_uploads WHERE sha256 = ? AND user_id = ?', sha, me.id)
+		]);
+		// Per-member limits count new images only: picking the same file again is free.
+		if (!linked && !isAdmin(me)) {
+			const limit = await memberLimit(db, me.id);
+			if (limit === 'daily')
+				throw new ApiError(
+					429,
+					'upload_limit_daily',
+					'You have reached today’s photo limit. Try again tomorrow.'
+				);
+			if (limit === 'total')
+				throw new ApiError(
+					429,
+					'upload_limit_total',
+					'You have reached the photo limit for your account. Delete old posts with photos to make room.'
+				);
+		}
 		if (existing && existing.scope === 'dm' && scope === 'public')
-			await c.get('db').run("UPDATE media SET scope = 'public' WHERE sha256 = ?", sha);
+			await db.run("UPDATE media SET scope = 'public' WHERE sha256 = ?", sha);
 		if (!existing) {
-			await c.env.MEDIA!.put(key, bytes, {
-				httpMetadata: {
-					contentType: info.mime,
-					// Chat photos are deleted after 30 days or when the sender deletes them, so edge
-					// caches keep them for an hour, not a year (7·M5).
-					cacheControl:
-						scope === 'dm' ? 'public, max-age=3600' : 'public, max-age=31536000, immutable'
-				}
-			});
-			await c
-				.get('db')
-				.run(
-					'INSERT OR IGNORE INTO media (sha256, r2_key, uploader_id, mime, bytes, width, height, thumbhash, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+			// Uploaded again before a queued delete ran: keep the file.
+			await db.run('DELETE FROM media_trash WHERE sha256 = ?', sha);
+			const meter = new UsageMeter();
+			const store = mediaStore(c.env, meter.count)!;
+			try {
+				await store.put(key, bytes, info.mime);
+			} catch (err) {
+				const capped = err instanceof StorageError && err.capped;
+				await recordStorageFailure(c.env, capped).catch(() => undefined);
+				console.error(JSON.stringify({ level: 'error', where: 'upload', message: String(err) }));
+				throw PAUSED();
+			} finally {
+				await meter.flush(c.env).catch(() => undefined);
+			}
+			const inserted = await c.env.DB.prepare(
+				'INSERT OR IGNORE INTO media (sha256, r2_key, uploader_id, mime, bytes, width, height, thumbhash, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+			)
+				.bind(
 					sha,
 					key,
 					me.id,
@@ -75,13 +114,19 @@ export function mediaRoutes() {
 					info.height,
 					thumbhash,
 					scope
-				);
+				)
+				.run();
+			if (inserted.meta.changes) await c.env.DB.batch(storedDelta(c.env, bytes.byteLength, 1));
 		}
 		// Every uploader gets a link to the stored image, so a second member uploading the same
 		// bytes can use it too (the first uploader stays on the media row for audits).
-		await c
-			.get('db')
-			.run('INSERT OR IGNORE INTO media_uploads (sha256, user_id) VALUES (?, ?)', sha, me.id);
+		if (!linked)
+			await c.env.DB.batch([
+				c.env.DB.prepare(
+					'INSERT OR IGNORE INTO media_uploads (sha256, user_id) VALUES (?, ?)'
+				).bind(sha, me.id),
+				countMemberUpload(c.env, me.id)
+			]);
 		return c.json({ key: sha, width: info.width, height: info.height, thumbhash }, 201);
 	});
 	// GIPHY search (server-side, so the browser never calls GIPHY's API). G only for under-18s.

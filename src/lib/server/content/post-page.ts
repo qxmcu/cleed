@@ -21,6 +21,8 @@ import {
 	type AiMarkLabel,
 	type AiMarkState
 } from '../../shared/ai-marks.ts';
+import { uploadsEnabled } from '../media/store.ts';
+import { avatarUrl, publicMediaUrl } from '../media/serve.ts';
 
 export type PostPage = {
 	post: {
@@ -65,7 +67,14 @@ export type PostPage = {
 		} | null;
 		/** The news item a Discussion is about. */
 		news: { url: string; title: string; source: string } | null;
-		images: { key: string; alt: string; ai: boolean }[];
+		images: {
+			key: string;
+			alt: string;
+			ai: boolean;
+			url: string;
+			width: number;
+			height: number;
+		}[];
 		author: {
 			id: string;
 			handle: string;
@@ -73,6 +82,7 @@ export type PostPage = {
 			suspended: boolean;
 			isBuilder: boolean;
 			following: boolean;
+			avatarUrl: string | null;
 		} | null;
 		community: {
 			slug: string;
@@ -150,6 +160,7 @@ type Row = {
 	display_name: string | null;
 	author_status: string | null;
 	is_builder: number | null;
+	avatar_key: string | null;
 };
 
 export async function loadPostPage(
@@ -164,7 +175,7 @@ export async function loadPostPage(
 		`SELECT p.id, p.author_id, p.type, p.title, p.body_masked, p.body_html, p.body_html_masked, p.flair, p.status, p.is_locked,
 		        p.is_mature, p.moderation_version, p.ai_assisted, p.feedback_mode, p.score, p.comment_count, p.created_at, p.edited_at,
 		        p.newcomer, p.pinned_comment_id, p.link_url, p.link_meta, p.images, p.slug, p.community_id, p.community_flair_id, p.community_hidden, p.also_main, p.hub_id,
-		        p.ai_marks, p.ai_mark_state, u.age_band, u.handle, u.display_name, u.status AS author_status, u.is_builder,
+		        p.ai_marks, p.ai_mark_state, u.age_band, u.handle, u.display_name, u.status AS author_status, u.is_builder, u.avatar_key,
 		        (SELECT json_object('id', n.id, 'slug', n.slug, 'title', n.title, 'source', s.name)
 		           FROM news_items n JOIN news_sources s ON s.id = n.source_id WHERE n.id = p.news_item_id) AS news_json
 		   FROM posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.id = ?`,
@@ -336,6 +347,7 @@ export async function loadPostPage(
 		: canSeeMature(me) || own
 			? 'blurred'
 			: 'hidden';
+	const images = await postImages(env, db, p.images);
 	const comments = await loadComments(
 		env,
 		db,
@@ -378,7 +390,7 @@ export async function loadPostPage(
 			topAnswerId: p.pinned_comment_id,
 			link,
 			news,
-			images: gone ? [] : safeJson(p.images),
+			images: gone ? [] : images,
 			author: gone
 				? null
 				: {
@@ -387,7 +399,8 @@ export async function loadPostPage(
 						name: suspended ? '[suspended]' : (p.display_name ?? '[deleted]'),
 						suspended,
 						isBuilder: p.is_builder === 1,
-						following: !!following
+						following: !!following,
+						avatarUrl: suspended ? null : avatarUrl(env, p.avatar_key)
 					},
 			community: community
 				? {
@@ -425,10 +438,29 @@ export async function loadPostPage(
 		canComment: !!me && me.status === 'active' && p.status === 'live' && !p.is_locked,
 		canDownvote: !!me && (isAdmin(me) || me.karma >= 50),
 		/** Photo and GIF buttons in the comment box. */
-		uploads: env.UPLOADS_ENABLED === 'true' && !!env.MEDIA,
+		uploads: uploadsEnabled(env),
 		giphy: !!env.GIPHY_API_KEY,
 		comments
 	};
+}
+
+/** A post's images with their stored sizes; none while uploads are off. */
+async function postImages(env: Env, db: Db, raw: string) {
+	const list = safeJson<{ key: string; alt: string; ai: boolean }[]>(raw);
+	if (!Array.isArray(list) || !list.length || !uploadsEnabled(env)) return [];
+	const keys = list.map((i) => i.key).filter((k) => /^[a-f0-9]{64}$/.test(k));
+	if (!keys.length) return [];
+	const sizes = await db.all<{ sha256: string; r2_key: string; width: number; height: number }>(
+		`SELECT sha256, r2_key, width, height FROM media WHERE sha256 IN (${keys.map(() => '?').join(',')})`,
+		...keys
+	);
+	return list.flatMap((i) => {
+		const m = sizes.find((s) => s.sha256 === i.key);
+		const url = m ? publicMediaUrl(env, m.r2_key) : null;
+		return m && url
+			? [{ key: i.key, alt: i.alt, ai: !!i.ai, url, width: m.width, height: m.height }]
+			: [];
+	});
 }
 
 function safeJson<T>(s: string): T {

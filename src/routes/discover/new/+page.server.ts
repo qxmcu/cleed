@@ -4,6 +4,7 @@ import { redirect } from '@sveltejs/kit';
 import { Db } from '#lib/server/db.ts';
 import { listingDraft, myListableBuilds } from '#lib/server/content/discover.ts';
 import type { PageServerLoad } from './$types';
+import { uploadsEnabled } from '#lib/server/media/store.ts';
 
 export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 	setHeaders({ 'cache-control': 'private, no-store' });
@@ -18,6 +19,6 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 	return {
 		builds: builds.map((b) => ({ id: b.id, name: b.name, listed: !!b.listed })),
 		draft,
-		uploads: env.UPLOADS_ENABLED === 'true' && Boolean(env.MEDIA)
+		uploads: uploadsEnabled(env)
 	};
 };

@@ -8,7 +8,7 @@ import { postUrl } from './content/posts.ts';
 import { maskText } from './content/swears.ts';
 import { masksSwears } from './permissions.ts';
 import { visiblePostSql } from './content/visibility.ts';
-import { uploadsEnabled } from './api/media.ts';
+import { uploadsEnabled } from './media/store.ts';
 import type { SessionUser } from './auth/session.ts';
 
 export function mediaUrl(key: string | null): string | null {

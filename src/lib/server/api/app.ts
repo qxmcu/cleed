@@ -29,6 +29,7 @@ import { communityRoutes } from './communities.ts';
 import { discoverRoutes } from './discover.ts';
 import { groupRoutes } from './groups.ts';
 import { dmRoutes } from './dm.ts';
+import { storageKind, uploadsEnabled } from '../media/store.ts';
 
 export type ApiEnv = {
 	Bindings: Env;
@@ -68,7 +69,10 @@ export function createApi() {
 		if (c.env.APP_ENV === 'development') c.header('x-rows-read', String(db.rowsRead));
 	});
 
-	api.get('/health', (c) => c.json({ ok: true }));
+	// Which image storage is configured (names only, never values), so a deploy can be checked.
+	api.get('/health', (c) =>
+		c.json({ ok: true, media: storageKind(c.env) ?? 'off', uploads: uploadsEnabled(c.env) })
+	);
 	api.route('/', meRoutes());
 	api.route('/', onboardingRoutes());
 	api.route('/', postRoutes());

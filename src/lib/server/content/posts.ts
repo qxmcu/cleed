@@ -44,6 +44,8 @@ import {
 	LINK_KINDS,
 	type PostType
 } from '../../shared/post-rules.ts';
+import { uploadsEnabled } from '../media/store.ts';
+import { releaseMedia } from '../media/release.ts';
 export {
 	POST_TYPES,
 	MICRO_MAX,
@@ -903,6 +905,27 @@ type OwnPost = {
 	community_flair_id: string | null;
 };
 
+/** The stored images a post shows (its images and, for a build, the cover). */
+async function postMediaKeys(env: Env, id: string): Promise<string[]> {
+	const row = await env.DB.prepare(
+		'SELECT p.images, b.cover_key FROM posts p LEFT JOIN builds b ON b.post_id = p.id WHERE p.id = ?'
+	)
+		.bind(id)
+		.first<{ images: string | null; cover_key: string | null }>();
+	if (!row) return [];
+	let images: { key?: unknown }[];
+	try {
+		images = JSON.parse(row.images ?? '[]') as { key?: unknown }[];
+		if (!Array.isArray(images)) images = [];
+	} catch {
+		images = [];
+	}
+	return [
+		...images.map((i) => (typeof i.key === 'string' ? i.key : '')),
+		row.cover_key ?? ''
+	].filter(Boolean);
+}
+
 export async function loadOwnPost(env: Env, me: { id: string }, id: string): Promise<OwnPost> {
 	const p = await env.DB.prepare(
 		'SELECT id, author_id, type, title, body, created_at, status, slug, flair, body_hash, link_url, community_id, community_flair_id FROM posts WHERE id = ?'
@@ -949,8 +972,9 @@ export async function editPost(
 	const linkChanged = (input.link ?? null) !== (p.link_url ?? null);
 	const edited = now - p.created_at > EDIT_GRACE_MS ? now : null;
 	// With uploads switched off the editor can't show images, so an edit leaves them as they are.
-	const uploads = env.UPLOADS_ENABLED === 'true' && !!env.MEDIA;
+	const uploads = uploadsEnabled(env);
 	const words = await moderationWordLists(env);
+	const before = uploads ? await postMediaKeys(env, p.id) : [];
 	const statements: D1PreparedStatement[] = [];
 	if (p.type === 'build') {
 		statements.push(
@@ -1006,6 +1030,12 @@ export async function editPost(
 		);
 	}
 	await env.DB.batch(statements);
+	// Images the edit took out are deleted once nothing else uses them.
+	if (before.length) {
+		const kept = new Set(await postMediaKeys(env, p.id));
+		const dropped = before.filter((k) => !kept.has(k));
+		if (dropped.length) waitUntil(releaseMedia(env, me.id, dropped).catch(() => 0));
+	}
 	const link = input.link;
 	waitUntil(
 		reviewContent(env, `post:${p.id}`).then(async () => {
@@ -1025,6 +1055,7 @@ export async function editPost(
 /** Deleting leaves a stub; comments stay readable (build-spec › Post page states). */
 export async function deletePost(env: Env, me: Actor, id: string) {
 	const p = await loadOwnPost(env, me, id);
+	const images = await postMediaKeys(env, p.id);
 	const listed = await env.DB.prepare(
 		'SELECT listed, news_item_id, quote_of, repost FROM posts WHERE id = ?'
 	)
@@ -1072,5 +1103,7 @@ export async function deletePost(env: Env, me: Actor, id: string) {
 	}
 	await env.DB.batch(statements);
 	if (p.type === 'build') await refreshProgress(env, me.id);
+	// Its images are deleted from storage once nothing else uses them (media/release.ts).
+	if (images.length) await releaseMedia(env, me.id, images).catch(() => 0);
 	return { ok: true };
 }

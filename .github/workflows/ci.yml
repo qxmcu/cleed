@@ -109,6 +109,10 @@ jobs:
           for i in 1 2 3 4 5; do
             if curl -fsS https://cleed.fyi/api/health | grep -q '"ok":true'; then
               curl -fsS -o /dev/null -w "home %{http_code}\n" https://cleed.fyi/
+              # Which image storage the live Worker sees (names only), and whether the media host
+              # answers yet (it needs media.cleed.fyi attached as a custom domain in the dashboard).
+              curl -fsS https://cleed.fyi/api/health; echo
+              curl -s -o /dev/null -w "media host robots.txt %{http_code}\n" https://media.cleed.fyi/robots.txt || echo "media host not reachable yet"
               # The old address keeps /api/health and sends everything else to cleed.fyi.
               curl -fsS https://cleed.qxmcu.workers.dev/api/health | grep -q '"ok":true'
               code=$(curl -s -o /dev/null -w "%{http_code}" https://cleed.qxmcu.workers.dev/about)

@@ -14,6 +14,7 @@
 	import Toggle from '#lib/components/Toggle.svelte';
 	import EntryForm from '#lib/components/profile/EntryForm.svelte';
 	import LinkedInImport from '#lib/components/profile/LinkedInImport.svelte';
+	import AvatarField from '#lib/components/settings/AvatarField.svelte';
 	import { api } from '#lib/client/api.ts';
 	import { toast } from '#lib/components/toast.svelte.ts';
 	import {
@@ -242,6 +243,10 @@
 				<Check size={14} strokeWidth={1.5} aria-hidden="true" /> Saved
 			</span>{/if}
 	{/snippet}
+
+	{#if data.uploads}
+		<AvatarField name={data.profile.displayName} src={data.profile.avatarUrl} />
+	{/if}
 
 	<div class="fields">
 		<div class="field">

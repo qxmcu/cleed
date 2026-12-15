@@ -21,6 +21,8 @@ import { moderationWordLists, reviewContent } from '../moderation/review.ts';
 import { encodeCursor, decodeCursor, PAGE_SIZE } from './feed.ts';
 import { closeTargetStatements } from '../moderation/close.ts';
 import { latestConsent, consentStatement } from '../consent.ts';
+import { uploadsEnabled } from '../media/store.ts';
+import { releaseMedia } from '../media/release.ts';
 
 export const COMMENT_MAX = 10_000;
 export const COMMENT_SORTS = ['best', 'newest', 'oldest'] as const;
@@ -123,7 +125,7 @@ function mediaView(raw: string | null): CommentView['media'] {
 let mediaOrigin: string | null = null;
 function useMediaOrigin(env: Env) {
 	mediaOrigin =
-		env.UPLOADS_ENABLED === 'true' && env.MEDIA_ORIGIN ? env.MEDIA_ORIGIN.replace(/\/$/, '') : null;
+		uploadsEnabled(env) && env.MEDIA_ORIGIN ? env.MEDIA_ORIGIN.replace(/\/$/, '') : null;
 }
 
 /**
@@ -138,7 +140,7 @@ async function parseCommentMedia(env: Env, me: Actor, raw: unknown): Promise<Com
 		const g = await verifyGiphy(env, picked.key, me.ageBand === '18+' ? 'pg-13' : 'g');
 		return { key: g.key, r2: null, alt: g.title, kind: 'gif', w: g.width, h: g.height };
 	}
-	if (!(env.UPLOADS_ENABLED === 'true' && env.MEDIA))
+	if (!uploadsEnabled(env))
 		throw new ApiError(400, 'uploads_disabled', 'Photos and GIFs aren’t available yet.');
 	const r = raw as { key?: unknown; alt?: unknown };
 	const key = typeof r.key === 'string' && /^[a-f0-9]{64}$/.test(r.key) ? r.key : '';
@@ -349,9 +351,11 @@ export async function editComment(
 
 /** Deleted comments keep their place in the thread as "[deleted]". */
 export async function deleteComment(env: Env, me: SessionUser, id: string) {
-	const c = await env.DB.prepare('SELECT author_id, status, post_id FROM comments WHERE id = ?')
+	const c = await env.DB.prepare(
+		'SELECT author_id, status, post_id, media FROM comments WHERE id = ?'
+	)
 		.bind(id)
-		.first<{ author_id: string | null; status: string; post_id: string }>();
+		.first<{ author_id: string | null; status: string; post_id: string; media: string | null }>();
 	if (!c || c.status === 'deleted') throw errors.notFound();
 	if (c.author_id !== me.id) throw errors.forbidden('Only the author can delete this comment.');
 	await env.DB.batch([
@@ -365,7 +369,19 @@ export async function deleteComment(env: Env, me: SessionUser, id: string) {
 		// Nothing is left to review: open reports and AI review flags close with the comment.
 		...closeTargetStatements(env.DB, 'comment:' + id)
 	]);
+	// Its photo is deleted from storage once nothing else uses it (media/release.ts).
+	const key = c.media ? commentMediaKey(c.media) : null;
+	if (key) await releaseMedia(env, me.id, [key]).catch(() => 0);
 	return { ok: true };
+}
+
+function commentMediaKey(raw: string): string | null {
+	try {
+		const m = JSON.parse(raw) as Partial<CommentMedia>;
+		return m.kind === 'photo' && typeof m.key === 'string' ? m.key : null;
+	} catch {
+		return null;
+	}
 }
 
 function toView(

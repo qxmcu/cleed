@@ -58,6 +58,7 @@ export type AuthorRow = {
 	is_builder: number;
 	role: string;
 	age_band?: string | null;
+	avatar_key?: string | null;
 };
 export type BuildBits = {
 	post_id: string;
@@ -77,6 +78,8 @@ export type Viewer = {
 	bookmarks: Set<string>;
 	/** Community post flairs of the posts on this page (flairsById). */
 	communityFlairs?: Map<string, CommunityFlair>;
+	/** Turns an avatar key into its URL on the media host (none while uploads are off). */
+	avatarOf?: (key: string | null | undefined) => string | null;
 };
 
 export function toCard(
@@ -110,7 +113,8 @@ export function toCard(
 			handle: suspended ? '' : (author?.handle ?? ''),
 			name: suspended ? '[suspended]' : (author?.display_name ?? '[deleted]'),
 			badges: author?.is_builder ? ['builder'] : [],
-			suspended
+			suspended,
+			avatarUrl: suspended ? null : (viewer.avatarOf?.(author?.avatar_key) ?? null)
 		},
 		community: community ?? null,
 		communityFlair: p.community_flair_id

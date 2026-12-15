@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:workers';
+import { env, waitUntil } from 'cloudflare:workers';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { CSRF_COOKIE, CSRF_HEADER, assertCsrf, newCsrfToken } from '#lib/server/csrf.ts';
 import { errors, toErrorResponse } from '#lib/server/errors.ts';
@@ -21,6 +21,7 @@ import { APPEAL_COOKIE, loadAppealSession } from '#lib/server/auth/appeal-sessio
 import { appealRouteAllowed } from '#lib/server/moderation/policy.ts';
 import { loadShellUser } from '#lib/server/shell.ts';
 import { legacyRedirect } from '#lib/server/legacy-host.ts';
+import { mediaHost, serveMedia } from '#lib/server/media/serve.ts';
 
 // Paths a member who hasn't finished onboarding may still open.
 const ONBOARDING_OPEN = /^\/(onboarding|auth|api|legal|signin|consent|appeal|_app|dev)(\/|$)/;
@@ -39,6 +40,9 @@ const APPEAL_EXIT = /^\/(signin|auth\/[a-z]+\/start|legal(\/[a-z-]+)?|)$/;
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.requestId = ulid();
 	const { request, url, cookies } = event;
+
+	// The cookie-less media host: images only, before anything that could set a cookie.
+	if (url.host === mediaHost(env)) return serveMedia(env, request, waitUntil);
 
 	const moved = legacyRedirect(url, request.method, env.PUBLIC_ORIGIN);
 	if (moved) return moved;
