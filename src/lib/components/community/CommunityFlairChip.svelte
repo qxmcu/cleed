@@ -40,7 +40,7 @@
 	.dot {
 		width: 8px;
 		height: 8px;
-		border-radius: var(--radius-full);
+		border-radius: var(--radius-sm);
 		background: var(--dot);
 	}
 

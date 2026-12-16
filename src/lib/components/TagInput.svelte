@@ -199,7 +199,7 @@
 		height: 24px;
 		padding: 0;
 		border: 0;
-		border-radius: var(--radius-full);
+		border-radius: var(--radius-sm);
 		background: transparent;
 		color: var(--muted);
 		cursor: pointer;

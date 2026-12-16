@@ -222,7 +222,7 @@
 		width: 7px;
 		height: 7px;
 		margin-top: 7px;
-		border-radius: var(--radius-full);
+		border-radius: var(--radius-sm);
 		background: var(--text);
 	}
 

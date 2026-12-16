@@ -808,7 +808,7 @@
 		height: 20px;
 		margin-left: var(--space-1);
 		padding: 0 var(--space-1);
-		border-radius: var(--radius-full);
+		border-radius: var(--radius-sm);
 		background: var(--accent);
 		color: var(--on-accent);
 		font-size: var(--text-caption);

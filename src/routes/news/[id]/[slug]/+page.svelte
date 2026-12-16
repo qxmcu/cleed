@@ -222,14 +222,14 @@
 		min-height: var(--tap);
 		padding: 0 var(--space-5);
 		border-radius: var(--radius-button);
-		background: var(--accent);
-		color: var(--on-accent);
+		background: var(--primary);
+		color: var(--on-primary);
 		font-weight: 600;
 		text-decoration: none;
 	}
 
 	.read-source:hover {
-		background: var(--accent-pressed);
+		background: var(--primary-hover);
 	}
 
 	.notice {

@@ -349,7 +349,7 @@
 		width: var(--tap);
 		height: var(--tap);
 		border: 0;
-		border-radius: var(--radius-full);
+		border-radius: var(--radius-sm);
 		cursor: pointer;
 		display: grid;
 		place-items: center;

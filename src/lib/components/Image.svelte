@@ -190,7 +190,7 @@
 		bottom: var(--space-2);
 		left: var(--space-2);
 		padding: var(--space-1) var(--space-2);
-		border-radius: var(--radius-full);
+		border-radius: var(--radius-sm);
 		background: var(--scrim);
 		color: var(--text);
 		font-size: var(--text-caption);
