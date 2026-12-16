@@ -35,3 +35,92 @@ export function periodStart(period: DiscoverPeriod, now = Date.now()): number {
 	const d = new Date(dayStart);
 	return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - IST;
 }
+
+// Discover builds as the product leaderboard: the AI listing check, its estimate and top-4
+// badges (build-spec › Discover builds).
+
+/** Places on a board that can earn a badge, and how long one must be held. */
+export const DISCOVER_TOP = 4;
+export const DISCOVER_TOP_HOLD_MS = 24 * 3_600_000;
+/** A listing needs this many upvotes to hold a top spot, so a quiet board gives no badges. */
+export const DISCOVER_TOP_MIN_UPVOTES = 3;
+
+/** Fields the AI check can point at, with the label the form shows. */
+export const LISTING_FIELDS = {
+	tagline: 'Tagline',
+	description: 'Description',
+	repoUrl: 'Repo link',
+	liveUrl: 'Live link'
+} as const;
+export type ListingField = keyof typeof LISTING_FIELDS;
+export type ListingIssue = { field: ListingField; message: string };
+export type ListingCheck = { issues: ListingIssue[]; score: number; reason: string };
+
+const ISSUE_MAX = 160;
+const REASON_MAX = 200;
+const noMarkup = (s: string) => !/<[a-z/!]/i.test(s);
+const clean = (s: unknown) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : '');
+
+/** Schema check for the model's reply. Anything off means no AI result (schema checks only). */
+export function parseListingCheck(raw: unknown): ListingCheck | null {
+	let value: unknown = raw;
+	if (typeof raw === 'string') {
+		try {
+			value = JSON.parse(raw);
+		} catch {
+			return null;
+		}
+	}
+	if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+	const v = value as Record<string, unknown>;
+	if (!Array.isArray(v.issues)) return null;
+	const issues: ListingIssue[] = [];
+	for (const item of v.issues) {
+		if (!item || typeof item !== 'object') return null;
+		const field = (item as Record<string, unknown>).field;
+		const message = clean((item as Record<string, unknown>).problem);
+		if (typeof field !== 'string' || !(field in LISTING_FIELDS)) return null;
+		if (!message || message.length > ISSUE_MAX || !noMarkup(message)) return null;
+		// One issue per field: the first one is the one the form shows.
+		if (!issues.some((i) => i.field === field))
+			issues.push({ field: field as ListingField, message });
+	}
+	const score = v.score;
+	if (typeof score !== 'number' || !Number.isInteger(score) || score < 1 || score > 10) return null;
+	const reason = clean(v.reason);
+	if (!reason || reason.length > REASON_MAX || !noMarkup(reason)) return null;
+	return { issues: issues.slice(0, 4), score, reason };
+}
+
+/** The board key for the IST week containing `now`, e.g. week:2026-W51. */
+export function weekBoard(now: number): string {
+	const start = periodStart('week', now);
+	const d = new Date(start + IST + 3 * DAY); // that week's Thursday names its ISO year and week
+	const thursday = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+	const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
+	const week = Math.floor((thursday - yearStart) / (7 * DAY)) + 1;
+	return `week:${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+/** Monday 00:00 IST that starts a week board, or null for a malformed key. */
+export function weekBoardStart(board: string): number | null {
+	const m = /^week:(\d{4})-W(\d{2})$/.exec(board);
+	if (!m) return null;
+	const year = Number(m[1]);
+	const w = Number(m[2]);
+	if (w < 1 || w > 53) return null;
+	const jan4 = Date.UTC(year, 0, 4);
+	const jan4Day = (new Date(jan4).getUTCDay() + 6) % 7;
+	return jan4 - jan4Day * DAY + (w - 1) * 7 * DAY - IST;
+}
+
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+
+/** "All time" or "Week of 14 Dec 2026", for badges and the listing page. */
+export function boardLabel(board: string): string | null {
+	if (board === 'all') return 'All time';
+	const start = weekBoardStart(board);
+	if (start === null) return null;
+	const d = new Date(start + IST);
+	return `Week of ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
