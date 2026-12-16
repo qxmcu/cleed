@@ -1,16 +1,21 @@
-// README badges (build-spec › Feedback forms, Product leaderboard): small SVG images served by
+// README badges (build-spec › Feedback forms, Discover builds): small SVG images served by
 // cleed.fyi, with Markdown and HTML snippets to paste into a README. Badge text is fixed or
 // numeric only, so no member-written text ever reaches the SVG.
 
-export type BadgeKind =
-	{ kind: 'feedback' } | { kind: 'top'; rank: number; period: 'week' | 'all' };
+import { boardLabel, DISCOVER_TOP } from './discover.ts';
+
+const lowerFirst = (s: string) => s.slice(0, 1).toLowerCase() + s.slice(1);
+
+/** Top badges name their board: 'all' or 'week:<YYYY-Www>' (see discover.ts). */
+export type BadgeKind = { kind: 'feedback' } | { kind: 'top'; board: string };
 
 /** Fixed label and message for each badge. */
 export function badgeText(b: BadgeKind): { label: string; message: string } {
 	if (b.kind === 'feedback') return { label: 'cleed', message: 'Give feedback' };
+	const label = boardLabel(b.board) ?? 'All time';
 	return {
 		label: 'cleed',
-		message: `#${b.rank} ${b.period === 'week' ? 'of the week' : 'all time'}`
+		message: `Top ${DISCOVER_TOP} · ${b.board === 'all' ? 'all time' : lowerFirst(label)}`
 	};
 }
 
@@ -70,4 +75,36 @@ export function feedbackBadge(origin: string, formUrl: string, buildName: string
 		formUrl,
 		`Give feedback on ${buildName} on Cleed`
 	);
+}
+
+/** Path of a listing's top badge: /badge/top/<postId>/all.svg or .../week-2026-W51.svg. */
+export function topBadgePath(postId: string, board: string) {
+	return `/badge/top/${postId}/${board === 'all' ? 'all' : board.replace('week:', 'week-')}.svg`;
+}
+
+/** The listing and board a top badge path names, or null. */
+export function parseTopBadgePath(pathname: string): { postId: string; board: string } | null {
+	const m = /^\/badge\/top\/([0-9A-Z]{26})\/(all|week-\d{4}-W\d{2})\.svg$/.exec(pathname);
+	if (!m) return null;
+	return { postId: m[1]!, board: m[2] === 'all' ? 'all' : m[2]!.replace('week-', 'week:') };
+}
+
+export function topBadge(
+	origin: string,
+	postId: string,
+	board: string,
+	buildUrl: string,
+	buildName: string
+) {
+	const where = board === 'all' ? 'all time' : lowerFirst(boardLabel(board) ?? '');
+	return {
+		board,
+		label: boardLabel(board) ?? board,
+		...badgeSnippets(
+			origin,
+			topBadgePath(postId, board),
+			buildUrl,
+			`${buildName}: top ${DISCOVER_TOP} on Cleed Discover builds, ${where}`
+		)
+	};
 }

@@ -8,7 +8,10 @@ import { parseQuestions, tally, type Answers } from '#lib/shared/forms.ts';
 describe('badges', () => {
 	it('carry fixed or numeric text', () => {
 		expect(badgeText({ kind: 'feedback' })).toEqual({ label: 'cleed', message: 'Give feedback' });
-		expect(badgeText({ kind: 'top', rank: 2, period: 'week' }).message).toBe('#2 of the week');
+		expect(badgeText({ kind: 'top', board: 'all' }).message).toBe('Top 4 · all time');
+		expect(badgeText({ kind: 'top', board: 'week:2026-W51' }).message).toBe(
+			'Top 4 · week of 14 Dec 2026'
+		);
 		const svg = badgeSvg({ kind: 'feedback' });
 		expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
 		expect(svg).toContain('<title>cleed: Give feedback</title>');

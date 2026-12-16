@@ -12,6 +12,7 @@ export const EVENTS = {
 	repost: { bell: true, push: false, chat: false, tab: 'all', group: true },
 	new_build: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	ship_friday: { bell: true, push: true, chat: true, tab: 'all', group: false },
+	discover_top: { bell: true, push: true, chat: false, tab: 'all', group: false },
 	hub_devlog: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	community_post: { bell: true, push: false, chat: false, tab: 'all', group: false },
 	mod_action: { bell: true, push: true, chat: false, tab: 'mod', group: false },
@@ -65,6 +66,11 @@ export const SETTINGS_EVENTS: {
 	{
 		type: 'ship_friday',
 		label: 'Ship Friday results for your build',
+		channels: ['bell', 'push', 'telegram', 'discord']
+	},
+	{
+		type: 'discover_top',
+		label: 'Top 4 badges on Discover builds',
 		channels: ['bell', 'push', 'telegram', 'discord']
 	},
 	{ type: 'hub_devlog', label: 'New devlogs in hubs you follow', channels: ['bell'] },

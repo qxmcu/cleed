@@ -25,6 +25,7 @@ import { sendSecurityTestEmail } from '../security-email.ts';
 import { retryEmails } from '../email.ts';
 import { JOB_SOURCE_HEADER, jobRuns, recordJobRun } from '../job-runs.ts';
 import { recomputeHotScores } from '../content/hot-scores.ts';
+import { refreshDiscoverTop } from '../content/discover-top.ts';
 
 export function jobRoutes() {
 	const r = new Hono<ApiEnv>();
@@ -64,6 +65,9 @@ export function jobRoutes() {
 
 	// Hourly: Top scores for posts from the last 30 days.
 	r.post('/jobs/hot-scores', async (c) => c.json(await recomputeHotScores(c.env)));
+
+	// Hourly: who holds a top-4 spot on Discover builds; 24 hours earns a README badge.
+	r.post('/jobs/discover-top', async (c) => c.json(await refreshDiscoverTop(c.env)));
 
 	// News ingest (every 30 minutes): the allowlist to fetch, then the 30-day clean-up.
 	r.post('/jobs/news-sources', async (c) => c.json({ sources: await enabledSources(c.env) }));

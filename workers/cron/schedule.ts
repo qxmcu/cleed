@@ -14,6 +14,7 @@ export type JobName =
 	| 'moderation-recheck'
 	| 'ban-sync'
 	| 'hot-scores'
+	| 'discover-top'
 	| 'daily-reset'
 	| 'ship-friday';
 
@@ -32,5 +33,6 @@ export function dueJobs(cron: string, at: number): JobName[] {
 	if (m % 20 === 10) jobs.push('moderation-recheck'); // every 20 minutes (Track A auto-lift)
 	if (m === 15) jobs.push('ban-sync'); // hourly
 	if (m === 40) jobs.push('hot-scores'); // hourly
+	if (m === 25) jobs.push('discover-top'); // hourly (top-4 badges on Discover builds)
 	return jobs;
 }

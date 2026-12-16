@@ -52,6 +52,7 @@ const JOB_EVERY_MIN: Record<string, number> = {
 	'moderation-recheck': 20,
 	'ban-sync': 60,
 	'hot-scores': 60,
+	'discover-top': 60,
 	'daily-reset': 1440,
 	'ship-friday': 10080,
 	'news-sources': 30
