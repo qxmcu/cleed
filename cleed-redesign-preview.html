@@ -134,6 +134,7 @@ svg.i.lg { width: 18px; height: 18px; }
 }
 .pv-group button:hover { color: var(--text); border-color: var(--rule-strong); }
 .pv-group button[aria-pressed='true'] { background: var(--raised); color: var(--text); border-color: var(--rule-strong); }
+.pv-group[hidden] { display: none; }
 .pv-note { color: var(--muted); font-size: var(--text-caption); margin-left: auto; }
 .pv-stage { padding: var(--space-5) var(--space-3) var(--space-8); }
 .frame {
@@ -305,8 +306,26 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 }
 .nav-item .sq { width: 8px; height: 8px; border-radius: 1px; background: var(--rule-strong); flex: none; margin: 0 4px; }
 .nav-label { display: none; }
-.nav-heading { padding: 0 var(--space-3) var(--space-1); color: var(--muted); font-size: var(--text-caption); font-weight: 600; }
-.leftnav .joined { display: none; }
+.nav-collapse {
+	display: flex; align-items: center; gap: var(--space-3);
+	min-height: 32px; padding: 0 var(--space-3);
+	border: 0; border-radius: var(--radius); background: none;
+	color: var(--muted); font: 500 var(--text-caption)/1 var(--font-body); cursor: pointer; white-space: nowrap;
+}
+.nav-collapse:hover { background: var(--surface); color: var(--text); }
+.nav-heading {
+	display: flex; align-items: center; justify-content: space-between; width: 100%;
+	min-height: 32px; padding: 0 var(--space-3);
+	border: 0; border-radius: var(--radius); background: none;
+	color: var(--muted); font: 600 var(--text-caption)/1 var(--font-body); cursor: pointer;
+}
+.nav-heading:hover { color: var(--text); background: var(--surface); }
+.nav-heading svg { transition: transform 150ms; }
+.nav-heading[aria-expanded='false'] svg { transform: rotate(-90deg); }
+.nav-heading[aria-expanded='false'] + ul { display: none; }
+.nav-more { padding: 0 var(--space-3); font-size: var(--text-caption); color: var(--muted); text-decoration: none; min-height: 32px; display: flex; align-items: center; }
+.nav-more:hover { color: var(--text); }
+.leftnav .joined { display: none; border-top: 1px solid var(--rule); padding-top: var(--space-3); }
 
 .bottombar {
 	position: sticky; bottom: 0; z-index: 10;
@@ -355,15 +374,20 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 	.topbar .new { display: inline-flex; }
 	.topbar .search-narrow { display: none; }
 	.topbar .bell { display: inline-grid; }
-	.shell { grid-template-columns: 56px minmax(0, 1fr); gap: var(--space-5); padding: var(--space-5) var(--space-5) var(--space-8); }
+	.shell { --nav-w: 56px; grid-template-columns: var(--nav-w) minmax(0, 1fr); gap: var(--space-5); padding: var(--space-5) var(--space-5) var(--space-8); }
+	.shell[data-nav='open'] { --nav-w: 208px; }
+	.shell[data-nav='open'] .nav-label { display: inline; }
+	.shell[data-nav='open'] .leftnav .joined { display: grid; gap: var(--space-1); }
 	.leftnav { display: grid; }
 	.bottombar { display: none; }
 	.footer { padding: var(--space-5); }
 }
 @container app (min-width: 1200px) {
-	.shell { grid-template-columns: 208px minmax(0, 1fr) 280px; gap: var(--space-6); padding-inline: var(--space-6); }
-	.nav-label { display: inline; }
-	.leftnav .joined { display: grid; gap: var(--space-1); }
+	.shell { --nav-w: 208px; grid-template-columns: var(--nav-w) minmax(0, 1fr) 280px; gap: var(--space-6); padding-inline: var(--space-6); }
+	.shell.no-rail { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
+	.shell[data-nav='closed'] { --nav-w: 56px; }
+	.shell:not([data-nav='closed']) .nav-label { display: inline; }
+	.shell:not([data-nav='closed']) .leftnav .joined { display: grid; gap: var(--space-1); }
 	.rail { display: grid; }
 }
 
@@ -372,11 +396,12 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 .intro { display: grid; gap: var(--space-4); max-width: 640px; }
 .intro p { color: var(--muted); font-size: 16px; }
 .intro .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
-.intro .btn { min-height: 40px; padding: 0 var(--space-5); font-size: 14px; }
-.intro .btn::after { inset: -2px 0; }
+.intro .btn.join { min-height: 48px; padding: 0 var(--space-7); font-size: 15px; }
+.intro .btn.join::after { inset: 0; }
+.intro .how { color: var(--muted); font-size: var(--text-small); }
 
-.row { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--rule); }
-.row > h2 { font-size: var(--text-h3); }
+.lrow { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--rule); }
+.lrow > h2 { font-size: var(--text-h3); }
 .row-body { display: grid; gap: var(--space-4); min-width: 0; max-width: 640px; }
 .row-body > p { color: var(--muted); }
 .row-body .more { font-size: var(--text-small); }
@@ -417,6 +442,8 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 .screen[data-quiet='true'] .live-only { display: none; }
 
 /* Site footer (signed-out pages and phones) */
+.site-footer.slim { padding-top: var(--space-4); }
+.site-footer.slim .f-bottom { border-top: 0; padding-top: 0; }
 .site-footer { display: grid; gap: var(--space-6); padding: var(--space-6) var(--space-4) var(--space-5); border-top: 1px solid var(--rule); font-size: var(--text-small); }
 .f-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
 .f-brand { grid-column: 1 / -1; }
@@ -431,14 +458,14 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 	.landing { padding: var(--space-8) var(--space-5) var(--space-7); }
 	.blocks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.block .face { aspect-ratio: 4 / 3; }
-	.row { grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-6); }
+	.lrow { grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-6); }
 	.site-footer { padding: var(--space-7) var(--space-5) var(--space-5); }
 	.f-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
 	.f-brand { grid-column: auto; }
 }
 @container app (min-width: 1200px) {
 	.landing { padding-inline: var(--space-6); }
-	.row { grid-template-columns: 280px minmax(0, 1fr); }
+	.lrow { grid-template-columns: 280px minmax(0, 1fr); }
 	.site-footer { padding-inline: var(--space-6); }
 }
 
@@ -540,6 +567,123 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 	.toggle.mini { margin-top: 3px; }
 }
 
+
+/* ───────────────────────── Messages ───────────────────────── */
+.msgs { display: grid; height: calc(100vh - var(--topbar) - 140px); min-height: 560px; border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; background: var(--canvas); }
+.inbox { display: none; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; border-right: 1px solid var(--rule); background: var(--canvas); }
+.inbox-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-4) var(--space-4) var(--space-2); }
+.inbox-head h1 { font-size: var(--text-h2); }
+.inbox .tabs { padding: 0 var(--space-4); }
+.tabs .n { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.convos { overflow-y: auto; }
+.convo {
+	position: relative;
+	display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--space-3);
+	padding: var(--space-3) var(--space-4);
+	border-bottom: 1px solid var(--rule);
+	color: inherit; text-decoration: none;
+}
+.convo:hover { background: var(--surface); text-decoration: none; }
+.convo[aria-current='true'] { background: var(--surface); }
+.convo[aria-current='true']::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 2px; background: var(--accent); }
+.convo .top { display: flex; align-items: center; gap: 6px; font-size: var(--text-small); }
+.convo .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convo .when { margin-left: auto; color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
+.convo .bottom { display: flex; align-items: center; gap: var(--space-2); }
+.convo .preview { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-small); }
+.convo .preview.unread { color: var(--text); }
+.convo .unread-n { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font: 700 10px/1 var(--font-body); }
+.convo .icon { color: var(--muted); display: inline-flex; }
+.group-av { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--raised); color: var(--muted); }
+
+.chat { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; background: var(--canvas); }
+.chat-head { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 0 var(--space-3) 0 var(--space-2); border-bottom: 1px solid var(--rule); }
+.chat-head .who { flex: 1; min-width: 0; display: grid; text-decoration: none; }
+.chat-head .who b { font-weight: 600; font-size: var(--text-small); display: flex; align-items: center; gap: 6px; }
+.chat-head .who b .icon { color: var(--muted); display: inline-flex; }
+.chat-head .who span { color: var(--muted); font-size: var(--text-caption); }
+.msg-scroll { overflow-y: auto; padding: var(--space-4); }
+.msg-list { display: grid; gap: var(--space-2); }
+.day { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-3) 0; color: var(--muted); font-size: var(--text-caption); }
+.day::before, .day::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
+.system-msg { text-align: center; color: var(--muted); font-size: var(--text-caption); }
+.msg { display: grid; justify-items: start; gap: 4px; max-width: min(78%, 520px); }
+.msg.mine { justify-self: end; justify-items: end; }
+.bubble { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); font-size: var(--text-small); line-height: 1.5; }
+.msg.mine .bubble { background: var(--raised); border-color: var(--raised); }
+.bubble .quote { padding-left: var(--space-2); border-left: 2px solid var(--rule-strong); color: var(--muted); font-size: var(--text-caption); }
+.bubble .card { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--well); text-decoration: none; }
+.bubble .card span { color: var(--muted); font-size: var(--text-caption); }
+.bubble .card strong { font-weight: 600; font-size: var(--text-small); }
+.msg .meta { color: var(--muted); font-size: 11px; }
+.reactions { display: flex; gap: 4px; }
+.reactions span { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 6px; border: 1px solid var(--rule); border-radius: var(--radius-sm); font-size: var(--text-caption); color: var(--muted); }
+.receipt { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
+.msg.grouped { margin-top: -4px; }
+.chat-compose { display: flex; align-items: flex-end; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--rule); }
+.chat-compose .field { flex: 1; min-height: 40px; display: flex; align-items: center; padding: 0 var(--space-3); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--well); color: var(--muted); font-size: var(--text-small); }
+.chat-compose .field:focus-within { border-color: var(--accent-text); }
+.chat-compose input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; padding: 0; }
+.chat-compose input:focus-visible { outline: none; }
+.chat-compose input::placeholder { color: var(--muted); }
+.send { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius); background: var(--primary); color: var(--on-primary); cursor: pointer; }
+.send:hover { background: var(--primary-hover); }
+.chat-head .back { display: inline-grid; }
+@container app (min-width: 768px) {
+	.msgs { grid-template-columns: 300px minmax(0, 1fr); }
+	.inbox { display: grid; }
+	.chat-head .back { display: none; }
+	.chat-head { padding-left: var(--space-4); }
+}
+@container app (max-width: 767px) {
+	.msgs-wrap { margin: calc(-1 * var(--space-4)); }
+	.msgs { border: 0; border-radius: 0; height: calc(100vh - var(--topbar) - 120px); }
+}
+
+/* ───────────────────────── Community ───────────────────────── */
+.community { display: grid; gap: var(--space-4); max-width: 680px; }
+.c-banner { height: 96px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.c-banner svg { display: block; width: 100%; height: 100%; }
+.c-head { display: grid; gap: var(--space-4); }
+.c-title { display: flex; gap: var(--space-4); align-items: flex-start; }
+.c-mark { display: grid; place-items: center; flex: none; width: 56px; height: 56px; margin-top: -36px; border: 3px solid var(--canvas); border-radius: var(--radius); background: var(--raised); color: var(--text); font: 600 20px/1 var(--font-heading); }
+.c-title .t { display: grid; gap: 4px; min-width: 0; }
+.c-title .one { color: var(--muted); }
+.c-meta { display: flex; flex-wrap: wrap; gap: 4px var(--space-2); color: var(--muted); font-size: var(--text-caption); }
+.c-meta a { color: var(--muted); }
+.c-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.select { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--well); color: var(--text); font-size: var(--text-small); }
+.select .lbl { color: var(--muted); }
+.sortbar { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin-top: calc(-1 * var(--space-2)); }
+.rail .about { color: var(--muted); font-size: var(--text-small); }
+.rules { display: grid; border-top: 1px solid var(--rule); counter-reset: r; }
+.rules li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--rule); font-size: var(--text-small); counter-increment: r; }
+.rules li::before { content: counter(r); color: var(--muted); font-variant-numeric: tabular-nums; }
+.rules b { font-weight: 600; }
+.rules span { color: var(--muted); display: block; font-size: var(--text-caption); }
+.gchats { display: grid; border-top: 1px solid var(--rule); }
+.gchats li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--rule); font-size: var(--text-small); }
+.gchats .g { flex: 1; min-width: 0; display: grid; }
+.gchats .g b { font-weight: 500; }
+.gchats .g span { color: var(--muted); font-size: var(--text-caption); }
+.mods { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--text-small); }
+.mods a { display: inline-flex; align-items: center; gap: var(--space-2); text-decoration: none; }
+.mods a:hover { text-decoration: underline; }
+
+/* ───────────────────────── Error pages ───────────────────────── */
+.errpage { display: grid; align-content: start; gap: var(--space-4); max-width: 1080px; min-height: 60vh; margin: 0 auto; padding: var(--space-8) var(--space-4); }
+.errpage .code { color: var(--muted); font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+.errpage p.text { color: var(--muted); max-width: 52ch; }
+.errpage .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.errpage .eid { color: var(--muted); font-size: var(--text-caption); }
+.errpage .eid code { padding: 1px 4px; border-radius: var(--radius-sm); background: var(--well); color: var(--text); }
+.errpage .links { display: grid; gap: var(--space-2); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--rule); max-width: 520px; font-size: var(--text-small); }
+.errpage .links p { color: var(--muted); }
+.errpage .links nav { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.screen[data-err='404'] .e500, .screen[data-err='500'] .e404 { display: none; }
+@container app (min-width: 768px) { .errpage { padding: calc(var(--space-8) * 1.5) var(--space-5); } }
+@container app (min-width: 1200px) { .errpage { padding-inline: var(--space-6); } }
+
 /* ───────────────────────── Build detail ───────────────────────── */
 .detail { display: grid; gap: var(--space-5); max-width: 680px; }
 .crumbs { color: var(--muted); font-size: var(--text-small); }
@@ -624,6 +768,9 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 		<button type="button" data-screen="landing" aria-pressed="true">Landing (signed out)</button>
 		<button type="button" data-screen="feed" aria-pressed="false">Home feed (signed in)</button>
 		<button type="button" data-screen="build" aria-pressed="false">Build detail</button>
+		<button type="button" data-screen="messages" aria-pressed="false">Messages</button>
+		<button type="button" data-screen="community" aria-pressed="false">Community</button>
+		<button type="button" data-screen="error" aria-pressed="false">Error page</button>
 	</div>
 	<div class="pv-group" role="group" aria-label="Width">
 		<span class="lbl">Width</span>
@@ -631,6 +778,11 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 		<button type="button" data-w="1440" aria-pressed="false">1440</button>
 		<button type="button" data-w="768" aria-pressed="false">768</button>
 		<button type="button" data-w="360" aria-pressed="false">360</button>
+	</div>
+	<div class="pv-group" role="group" aria-label="Error" id="pv-error" hidden>
+		<span class="lbl">Error</span>
+		<button type="button" data-err="404" aria-pressed="true">404</button>
+		<button type="button" data-err="500" aria-pressed="false">500</button>
 	</div>
 	<div class="pv-group" role="group" aria-label="Landing data" id="pv-landing-data">
 		<span class="lbl">Landing data</span>
@@ -662,12 +814,12 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 				things too. What you post adds up to a portfolio you can share.
 			</p>
 			<div class="actions">
-				<a class="btn primary" href="#">Join Cleed</a>
-				<a class="btn" href="#">Browse builds</a>
+				<a class="btn primary join" href="#">Join Cleed</a>
 			</div>
+			<p class="how">Sign in with GitHub, Google, Discord or GitLab.</p>
 		</section>
 
-		<section class="row" aria-labelledby="whats-title">
+		<section class="lrow" aria-labelledby="whats-title">
 			<h2 id="whats-title">What’s here</h2>
 			<div class="row-body">
 				<dl class="whats">
@@ -681,7 +833,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 			</div>
 		</section>
 
-		<section class="row" aria-labelledby="review-title">
+		<section class="lrow" aria-labelledby="review-title">
 			<h2 id="review-title">How a review works</h2>
 			<div class="row-body">
 				<p>Every review answers the same questions. Reviewers can add a written note on top, but the scores come first, which keeps feedback specific and easy to scan.</p>
@@ -695,7 +847,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 			</div>
 		</section>
 
-		<section class="row" aria-labelledby="mod-title">
+		<section class="lrow" aria-labelledby="mod-title">
 			<h2 id="mod-title">Moderation</h2>
 			<div class="row-body">
 				<p>Moderation decisions are listed on a public log with the reason for each one. Anyone affected can appeal, and a person makes the final call.</p>
@@ -703,14 +855,14 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 			</div>
 		</section>
 
-		<section class="row" aria-labelledby="who-title">
+		<section class="lrow" aria-labelledby="who-title">
 			<h2 id="who-title">Who it’s for</h2>
 			<div class="row-body">
 				<p>Students and independent builders anywhere, aged 14 and up. Accounts for under-18s need a parent’s consent and come with extra protections. Cleed is free to use and shows no ads.</p>
 			</div>
 		</section>
 
-		<section class="row live-only" aria-labelledby="built-title">
+		<section class="lrow live-only" aria-labelledby="built-title">
 			<h2 id="built-title">Built on Cleed</h2>
 			<div class="row-body">
 				<ul class="blocks">
@@ -757,7 +909,6 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 				<ul>
 					<li><a href="#">About</a></li>
 					<li><a href="#">Changelog</a></li>
-					<li><a href="#">Browse builds</a></li>
 					<li><a href="#">News</a></li>
 				</ul>
 			</nav>
@@ -791,22 +942,25 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 		</div>
 	</header>
 
-	<div class="shell">
+	<div class="shell" data-nav="auto">
 		<nav class="leftnav" aria-label="Main">
+			<button class="nav-collapse" type="button" aria-expanded="true" data-collapse><i data-i="panel-close" data-lg></i><span class="nav-label">Collapse sidebar</span><span class="vh">Toggle sidebar</span></button>
 			<ul>
 				<li><a class="nav-item" href="#" aria-current="page" title="Home"><i data-i="house" data-lg></i><span class="nav-label">Home</span></a></li>
 				<li><a class="nav-item" href="#" title="News"><i data-i="news" data-lg></i><span class="nav-label">News</span></a></li>
 				<li><a class="nav-item" href="#" title="Communities"><i data-i="users" data-lg></i><span class="nav-label">Communities</span></a></li>
-				<li><a class="nav-item" href="#" title="Ship Friday"><i data-i="rocket" data-lg></i><span class="nav-label">Ship Friday</span></a></li>
 				<li><a class="nav-item" href="#" title="Discover builds"><i data-i="trophy" data-lg></i><span class="nav-label">Discover builds</span></a></li>
 				<li><a class="nav-item" href="#" title="Bookmarks"><i data-i="bookmark" data-lg></i><span class="nav-label">Bookmarks</span></a></li>
 			</ul>
 			<div class="joined">
-				<p class="nav-heading">Your communities</p>
-				<ul>
+				<button class="nav-heading" type="button" aria-expanded="true" aria-controls="joined-feed" data-disclose><span>Your communities</span><i data-i="chevron"></i></button>
+				<ul id="joined-feed">
 					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Indie games</span></a></li>
 					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Local-first</span></a></li>
 					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Hardware hacking</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Pixel art</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Web audio</span></a></li>
+					<li><a class="nav-more" href="#">All communities</a></li>
 				</ul>
 			</div>
 		</nav>
@@ -816,7 +970,6 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 				<a class="composer" href="#"><span class="avatar s32">jd</span><span>What did you ship today?</span></a>
 
 				<nav class="phone-links" aria-label="Explore builds">
-					<a class="btn sm" href="#"><i data-i="rocket"></i>Ship Friday</a>
 					<a class="btn sm" href="#"><i data-i="trophy"></i>Discover builds</a>
 				</nav>
 
@@ -956,14 +1109,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 		</main>
 
 		<aside class="rail" aria-label="More from Cleed">
-			<section>
-				<div class="rail-head"><h2>Ship Friday</h2><a href="#">Full board</a></div>
-				<ol class="rail-list">
-					<li><span class="n">1</span><a href="#">Murmur</a><span class="sub">@noor.builds</span></li>
-					<li><span class="n">2</span><a href="#">Gridlock</a><span class="sub">@tomas_v</span></li>
-					<li><span class="n">3</span><a href="#">Stillframe</a><span class="sub">@aki</span></li>
-				</ol>
-			</section>
+			
 			<section>
 				<div class="rail-head"><h2>Needs feedback</h2></div>
 				<ul class="rail-list">
@@ -1009,16 +1155,27 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 		</div>
 	</header>
 
-	<div class="shell">
+	<div class="shell" data-nav="auto">
 		<nav class="leftnav" aria-label="Main">
+			<button class="nav-collapse" type="button" aria-expanded="true" data-collapse><i data-i="panel-close" data-lg></i><span class="nav-label">Collapse sidebar</span><span class="vh">Toggle sidebar</span></button>
 			<ul>
 				<li><a class="nav-item" href="#" title="Home"><i data-i="house" data-lg></i><span class="nav-label">Home</span></a></li>
 				<li><a class="nav-item" href="#" title="News"><i data-i="news" data-lg></i><span class="nav-label">News</span></a></li>
 				<li><a class="nav-item" href="#" title="Communities"><i data-i="users" data-lg></i><span class="nav-label">Communities</span></a></li>
-				<li><a class="nav-item" href="#" title="Ship Friday"><i data-i="rocket" data-lg></i><span class="nav-label">Ship Friday</span></a></li>
 				<li><a class="nav-item" href="#" aria-current="page" title="Discover builds"><i data-i="trophy" data-lg></i><span class="nav-label">Discover builds</span></a></li>
 				<li><a class="nav-item" href="#" title="Bookmarks"><i data-i="bookmark" data-lg></i><span class="nav-label">Bookmarks</span></a></li>
 			</ul>
+			<div class="joined">
+				<button class="nav-heading" type="button" aria-expanded="true" aria-controls="joined-build" data-disclose><span>Your communities</span><i data-i="chevron"></i></button>
+				<ul id="joined-build">
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Indie games</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Local-first</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Hardware hacking</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Pixel art</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Web audio</span></a></li>
+					<li><a class="nav-more" href="#">All communities</a></li>
+				</ul>
+			</div>
 		</nav>
 
 		<main class="main">
@@ -1205,6 +1362,279 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 	</nav>
 </div>
 
+<!-- ═══════════════ 4. Messages ═══════════════ -->
+<div class="screen" data-screen="messages" hidden>
+	<header class="topbar">
+		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
+		<div class="right">
+			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
+			<a class="btn sm new" href="#"><i data-i="plus"></i>New</a>
+			<a class="icon-btn" href="#" aria-current="page" aria-label="Messages, 2 unread"><i data-i="message" data-lg></i><span class="count" aria-hidden="true">2</span></a>
+			<button class="icon-btn bell" type="button" aria-label="Notifications, 5 unread"><i data-i="bell" data-lg></i><span class="count" aria-hidden="true">5</span></button>
+			<button class="icon-btn" type="button" aria-label="Account menu"><span class="avatar s32">jd</span></button>
+		</div>
+	</header>
+
+	<div class="shell no-rail" data-nav="auto">
+		<nav class="leftnav" aria-label="Main">
+			<button class="nav-collapse" type="button" aria-expanded="true" data-collapse><i data-i="panel-close" data-lg></i><span class="nav-label">Collapse sidebar</span><span class="vh">Toggle sidebar</span></button>
+			<ul>
+				<li><a class="nav-item" href="#" title="Home"><i data-i="house" data-lg></i><span class="nav-label">Home</span></a></li>
+				<li><a class="nav-item" href="#" title="News"><i data-i="news" data-lg></i><span class="nav-label">News</span></a></li>
+				<li><a class="nav-item" href="#" title="Communities"><i data-i="users" data-lg></i><span class="nav-label">Communities</span></a></li>
+				<li><a class="nav-item" href="#" title="Discover builds"><i data-i="trophy" data-lg></i><span class="nav-label">Discover builds</span></a></li>
+				<li><a class="nav-item" href="#" title="Bookmarks"><i data-i="bookmark" data-lg></i><span class="nav-label">Bookmarks</span></a></li>
+			</ul>
+			<div class="joined">
+				<button class="nav-heading" type="button" aria-expanded="true" aria-controls="joined-msgs" data-disclose><span>Your communities</span><i data-i="chevron"></i></button>
+				<ul id="joined-msgs">
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Indie games</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Local-first</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Hardware hacking</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Pixel art</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Web audio</span></a></li>
+					<li><a class="nav-more" href="#">All communities</a></li>
+				</ul>
+			</div>
+		</nav>
+
+		<main class="main msgs-wrap">
+			<div class="msgs">
+				<section class="inbox" aria-labelledby="inbox-h">
+					<div class="inbox-head"><h1 id="inbox-h">Messages</h1><a class="btn sm" href="#"><i data-i="plus"></i>New group</a></div>
+					<div class="tabs" role="tablist" aria-label="Message folders" data-tabs>
+						<button role="tab" aria-selected="true">Chats<span class="n">3</span></button>
+						<button role="tab" aria-selected="false">Requests<span class="n">1</span></button>
+					</div>
+					<ul class="convos">
+						<li><a class="convo" href="#" aria-current="true"><span class="avatar s32">nh</span><span><span class="top"><span class="name">Noor Haddad</span><span class="icon" title="Trusted colleague"><i data-i="shield"></i></span><span class="when">2 min</span></span><span class="bottom"><span class="preview unread">Pairing works on the guest network now</span><span class="unread-n">2</span></span></span></a></li>
+						<li><a class="convo" href="#"><span class="group-av"><i data-i="users"></i></span><span><span class="top"><span class="name">Local-first builders</span><span class="when">1 h</span></span><span class="bottom"><span class="preview">Sam: anyone tried CRDTs with SQLite?</span></span></span></a></li>
+						<li><a class="convo" href="#"><span class="avatar s32">tv</span><span><span class="top"><span class="name">Tomás Varga</span><span class="when">Yesterday</span></span><span class="bottom"><span class="preview">You: sent the build link</span></span></span></a></li>
+						<li><a class="convo" href="#"><span class="avatar s32">am</span><span><span class="top"><span class="name">Aki Mori</span><span class="when">Mon</span></span><span class="bottom"><span class="preview">Waiting to accept</span></span></span></a></li>
+					</ul>
+				</section>
+
+				<section class="chat" aria-label="Chat with Noor Haddad">
+					<header class="chat-head">
+						<a class="icon-btn back" href="#" aria-label="Back to messages"><i data-i="back" data-lg></i></a>
+						<span class="avatar s32">nh</span>
+						<a class="who" href="#"><b>Noor Haddad <span class="icon" title="Trusted colleague"><i data-i="shield"></i></span></b><span>@noor.builds</span></a>
+						<button class="icon-btn" type="button" aria-label="Conversation options"><i data-i="more" data-lg></i></button>
+					</header>
+					<div class="msg-scroll">
+						<ol class="msg-list" aria-label="Messages">
+							<li class="system-msg">You and Noor are trusted colleagues</li>
+							<li class="day">Yesterday</li>
+							<li class="msg"><div class="bubble"><p>Thanks for the review on Murmur. The guest network thing was a good catch.</p></div><span class="meta">18:02</span></li>
+							<li class="msg mine"><div class="bubble"><p>No worries. Took me ten minutes to work out it wasn’t my router.</p></div><span class="meta">18:05</span></li>
+							<li class="day">Today</li>
+							<li class="msg"><div class="bubble"><p class="quote">Took me ten minutes to work out it wasn’t my router.</p><p>Fixed. It names the network problem now instead of “Can’t connect”.</p></div><span class="meta">10:41</span></li>
+							<li class="msg grouped"><div class="bubble"><a class="card" href="#"><span>cleed.fyi</span><strong>Murmur 0.4.1: clearer pairing errors</strong></a><p>Pairing works on the guest network now</p></div><div class="reactions"><span>👍 1</span></div><span class="meta">10:42</span></li>
+							<li class="msg mine"><div class="bubble"><p>Nice, trying it tonight</p></div><span class="receipt"><i data-i="seen"></i>Seen</span></li>
+						</ol>
+					</div>
+					<form class="chat-compose" onsubmit="return false">
+						<button class="icon-btn" type="button" aria-label="Add a photo"><i data-i="image" data-lg></i></button>
+						<label class="field"><span class="vh">Message</span><input type="text" placeholder="Message" /></label>
+						<button class="send" type="submit" aria-label="Send"><i data-i="send" data-lg></i></button>
+					</form>
+				</section>
+			</div>
+		</main>
+	</div>
+</div>
+
+<!-- ═══════════════ 5. Community ═══════════════ -->
+<div class="screen" data-screen="community" hidden>
+	<header class="topbar">
+		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
+		<div class="right">
+			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
+			<a class="btn sm new" href="#"><i data-i="plus"></i>New</a>
+			<a class="icon-btn" href="#" aria-label="Messages, 2 unread"><i data-i="message" data-lg></i><span class="count" aria-hidden="true">2</span></a>
+			<button class="icon-btn bell" type="button" aria-label="Notifications, 5 unread"><i data-i="bell" data-lg></i><span class="count" aria-hidden="true">5</span></button>
+			<button class="icon-btn" type="button" aria-label="Account menu"><span class="avatar s32">jd</span></button>
+		</div>
+	</header>
+
+	<div class="shell" data-nav="auto">
+		<nav class="leftnav" aria-label="Main">
+			<button class="nav-collapse" type="button" aria-expanded="true" data-collapse><i data-i="panel-close" data-lg></i><span class="nav-label">Collapse sidebar</span><span class="vh">Toggle sidebar</span></button>
+			<ul>
+				<li><a class="nav-item" href="#" title="Home"><i data-i="house" data-lg></i><span class="nav-label">Home</span></a></li>
+				<li><a class="nav-item" href="#" title="News"><i data-i="news" data-lg></i><span class="nav-label">News</span></a></li>
+				<li><a class="nav-item" href="#" title="Communities"><i data-i="users" data-lg></i><span class="nav-label">Communities</span></a></li>
+				<li><a class="nav-item" href="#" title="Discover builds"><i data-i="trophy" data-lg></i><span class="nav-label">Discover builds</span></a></li>
+				<li><a class="nav-item" href="#" title="Bookmarks"><i data-i="bookmark" data-lg></i><span class="nav-label">Bookmarks</span></a></li>
+			</ul>
+			<div class="joined">
+				<button class="nav-heading" type="button" aria-expanded="true" aria-controls="joined-comm" data-disclose><span>Your communities</span><i data-i="chevron"></i></button>
+				<ul id="joined-comm">
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Indie games</span></a></li>
+					<li><a class="nav-item" href="#" aria-current="page"><span class="sq"></span><span class="nav-label">Local-first</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Hardware hacking</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Pixel art</span></a></li>
+					<li><a class="nav-item" href="#"><span class="sq"></span><span class="nav-label">Web audio</span></a></li>
+					<li><a class="nav-more" href="#">All communities</a></li>
+				</ul>
+			</div>
+		</nav>
+
+		<main class="main">
+			<section class="community" aria-labelledby="c-h">
+				<div class="c-banner" aria-hidden="true">
+					<svg viewBox="0 0 680 96" preserveAspectRatio="none"><g fill="none" stroke="#2f2c29"><path d="M0 70 C120 40 220 90 340 60 S560 30 680 55"/><path d="M0 80 C120 50 220 100 340 70 S560 40 680 65"/><path d="M0 60 C120 30 220 80 340 50 S560 20 680 45"/><path d="M0 50 C120 20 220 70 340 40 S560 10 680 35"/></g></svg>
+				</div>
+				<header class="c-head">
+					<div class="c-title">
+						<span class="c-mark" aria-hidden="true">L</span>
+						<div class="t">
+							<h1 id="c-h">Local-first</h1>
+							<p class="one">Apps that keep working offline and keep your data on your device.</p>
+							<p class="c-meta"><span>Public</span><span>·</span><span>1.2k members</span><span>·</span><a href="#">RSS</a></p>
+						</div>
+					</div>
+					<div class="c-actions">
+						<button class="btn" type="button" aria-haspopup="menu">Joined <i data-i="chevron"></i></button>
+						<span class="select"><span class="lbl">Notifications</span>Highlights <i data-i="chevron"></i></span>
+						<button class="btn ghost" type="button"><i data-i="share"></i>Share</button>
+					</div>
+				</header>
+
+				<div class="feedhead">
+					<div class="tabs" role="tablist" aria-label="Community sections" data-tabs>
+						<button role="tab" aria-selected="true">Posts</button>
+						<button role="tab" aria-selected="false">About</button>
+					</div>
+				</div>
+				<div class="sortbar" role="group" aria-label="Sort posts" data-single>
+					<button class="flair-opt" type="button" aria-pressed="true">Hot</button>
+					<button class="flair-opt" type="button" aria-pressed="false">Active</button>
+					<button class="flair-opt" type="button" aria-pressed="false">New</button>
+					<button class="flair-opt" type="button" aria-pressed="false">Top</button>
+					<button class="flair-opt" type="button" aria-pressed="false">Controversial</button>
+				</div>
+
+				<a class="composer" href="#"><span class="avatar s32">jd</span><span>Post in Local-first</span></a>
+
+				<div class="posts">
+					<article class="post">
+						<div class="vote"><button aria-label="Upvote" aria-pressed="false"><i data-i="up" data-lg></i></button><span class="score">27</span><button aria-label="Downvote" aria-pressed="false"><i data-i="down" data-lg></i></button></div>
+						<div class="post-main">
+							<header class="post-meta"><a class="author" href="#"><span class="avatar s20">si</span>Sam Ilunga</a><span>· <a href="#">3 h</a></span><span class="chip flair">Engineering</span></header>
+							<h2 class="post-title"><a href="#">CRDTs on top of SQLite: what worked after three tries</a></h2>
+							<p class="excerpt">Row-level last-writer-wins was fine until two people edited the same list. Notes on moving to a sequence CRDT without rewriting the storage layer.</p>
+							<footer class="post-actions">
+								<a class="act" href="#"><i data-i="comment"></i>18 <span class="word">comments</span></a>
+								<span class="spacer"></span>
+								<button class="act" aria-label="Repost or quote"><i data-i="repeat" data-lg></i></button>
+								<button class="act" aria-label="Bookmark"><i data-i="bookmark" data-lg></i></button>
+								<button class="act" aria-label="Share"><i data-i="share" data-lg></i></button>
+								<button class="act" aria-label="More actions"><i data-i="more" data-lg></i></button>
+							</footer>
+						</div>
+					</article>
+					<article class="post">
+						<div class="vote"><button aria-label="Upvote" aria-pressed="true"><i data-i="up" data-lg></i></button><span class="score">48</span></div>
+						<div class="post-main">
+							<header class="post-meta"><a class="author" href="#"><span class="avatar s20">nh</span>Noor Haddad</a><span class="badge">Builder</span><span>· <a href="#">1 d</a></span><span class="chip flair">Show &amp; Tell</span></header>
+							<h2 class="post-title"><a href="#">Murmur is out: voice memos that never leave your machine</a></h2>
+							<p class="excerpt">Records on your phone, syncs over your own network and transcribes locally.</p>
+							<footer class="post-actions">
+								<a class="act" href="#"><i data-i="comment"></i>14 <span class="word">comments</span></a>
+								<span class="spacer"></span>
+								<button class="act" aria-label="Repost or quote"><i data-i="repeat" data-lg></i></button>
+								<button class="act" aria-label="Bookmark"><i data-i="bookmark" data-lg></i></button>
+								<button class="act" aria-label="Share"><i data-i="share" data-lg></i></button>
+								<button class="act" aria-label="More actions"><i data-i="more" data-lg></i></button>
+							</footer>
+						</div>
+					</article>
+					<article class="post">
+						<div class="vote"><button aria-label="Upvote" aria-pressed="false"><i data-i="up" data-lg></i></button><span class="score">6</span><button aria-label="Downvote" aria-pressed="false"><i data-i="down" data-lg></i></button></div>
+						<div class="post-main">
+							<header class="post-meta"><a class="author" href="#"><span class="avatar s20">io</span>Ines Okafor</a><span>· <a href="#">2 d</a></span><span class="chip flair">Ask</span></header>
+							<h2 class="post-title"><a href="#">Sync conflicts: show them to the user, or resolve silently?</a></h2>
+							<p class="excerpt">Building a notes app for a small team and going back and forth on this.</p>
+							<footer class="post-actions">
+								<a class="act" href="#"><i data-i="comment"></i>9 <span class="word">comments</span></a>
+								<span class="spacer"></span>
+								<button class="act" aria-label="Repost or quote"><i data-i="repeat" data-lg></i></button>
+								<button class="act" aria-label="Bookmark"><i data-i="bookmark" data-lg></i></button>
+								<button class="act" aria-label="Share"><i data-i="share" data-lg></i></button>
+								<button class="act" aria-label="More actions"><i data-i="more" data-lg></i></button>
+							</footer>
+						</div>
+					</article>
+				</div>
+			</section>
+		</main>
+
+		<aside class="rail" aria-label="About Local-first">
+			<section>
+				<div class="rail-head"><h2>About</h2></div>
+				<p class="about">For people building software that works without a server in the middle: sync engines, CRDTs, offline storage and the trade-offs between them.</p>
+				<p class="c-meta"><span>Created March 2026</span><span>·</span><a href="#">Modlog</a></p>
+			</section>
+			<section>
+				<div class="rail-head"><h2>Rules</h2></div>
+				<ol class="rules">
+					<li><p><b>Show your work</b><span>Link code, a demo or a write-up when you post a project.</span></p></li>
+					<li><p><b>No vendor pitches</b><span>Talk about tools you use, not ones you sell.</span></p></li>
+					<li><p><b>Be specific in questions</b><span>Say what you tried and what happened.</span></p></li>
+				</ol>
+			</section>
+			<section>
+				<div class="rail-head"><h2>Group chats</h2></div>
+				<ul class="gchats">
+					<li><span class="g"><b>Local-first builders</b><span>142 members</span></span><a class="btn sm" href="#">Open</a></li>
+					<li><span class="g"><b>Sync engine reading group</b><span>38 members</span></span><button class="btn sm" type="button">Join chat</button></li>
+				</ul>
+			</section>
+			<section>
+				<div class="rail-head"><h2>Mods</h2></div>
+				<p class="mods"><a href="#"><span class="avatar s20">si</span>Sam Ilunga</a><a href="#"><span class="avatar s20">io</span>Ines Okafor</a></p>
+			</section>
+		</aside>
+	</div>
+	<nav class="bottombar" aria-label="Main">
+		<a href="#" aria-label="Home"><i data-i="house" data-lg></i></a>
+		<a href="#" aria-label="Communities"><i data-i="users" data-lg></i></a>
+		<a href="#" aria-label="New"><span class="plus"><i data-i="plus" data-lg></i></span></a>
+		<a href="#" aria-label="Notifications, 5 unread"><i data-i="bell" data-lg></i><span class="count" aria-hidden="true">5</span></a>
+		<a href="#" aria-label="Profile"><i data-i="user" data-lg></i></a>
+	</nav>
+</div>
+
+<!-- ═══════════════ 6. Error page ═══════════════ -->
+<div class="screen" data-screen="error" data-err="404" hidden>
+	<header class="topbar">
+		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
+		<div class="right">
+			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
+			<a class="btn sm ghost" href="#">Sign in</a>
+		</div>
+	</header>
+	<main class="errpage">
+		<p class="code e404">Error 404</p>
+		<h1 class="e404">Not found</h1>
+		<p class="text e404">This page wandered off.</p>
+		<div class="actions e404"><a class="btn primary" href="#">Home</a><a class="btn" href="#">Search</a></div>
+
+		<p class="code e500">Error 500</p>
+		<h1 class="e500">Something broke</h1>
+		<p class="text e500">Something broke on our side. It’s been logged.</p>
+		<div class="actions e500"><button class="btn primary" type="button"><i data-i="retry"></i>Retry</button><a class="btn" href="#">Status page</a></div>
+		<p class="eid e500">Error ID: <code>7f3a9c21</code></p>
+	</main>
+	<footer class="site-footer slim">
+		<div class="f-bottom"><span>© 2026 Cleed</span><nav class="minilinks" aria-label="Legal"><a href="#">Terms</a><a href="#">Privacy</a><a href="#">Legal</a></nav></div>
+	</footer>
+</div>
+
 </div>
 </div>
 
@@ -1227,6 +1657,15 @@ const ICONS = {
 	repeat: '<path d="m2 9 3-3 3 3"/><path d="M13 18H7a2 2 0 0 1-2-2V6"/><path d="m22 15-3 3-3-3"/><path d="M11 6h6a2 2 0 0 1 2 2v10"/>',
 	share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
 	more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+	chevron: '<path d="m6 9 6 6 6-6"/>',
+	'panel-close': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+	'panel-open': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
+	back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+	send: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+	shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+	seen: '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+	image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+	retry: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
 	ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
 	thumb: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>',
 	user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'
@@ -1239,6 +1678,41 @@ document.querySelectorAll('.track i[data-pct]').forEach((el) => { el.style.width
 
 const frame = document.querySelector('.frame');
 const landingData = document.getElementById('pv-landing-data');
+const errGroup = document.getElementById('pv-error');
+errGroup.querySelectorAll('[data-err]').forEach((btn) => btn.addEventListener('click', () => {
+	press(errGroup, btn);
+	document.querySelector('.screen[data-screen="error"]').dataset.err = btn.dataset.err;
+}));
+
+// Collapsible sidebar: one toggle, the same on tablet (icons by default) and desktop (labels by default).
+const iconSvg = (name) => `<svg class="i lg" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+function navOpen(shell) {
+	const label = shell.querySelector('.leftnav .nav-label');
+	return !!label && getComputedStyle(label).display !== 'none';
+}
+function syncNav() {
+	document.querySelectorAll('.shell').forEach((shell) => {
+		const btn = shell.querySelector('[data-collapse]');
+		if (!btn) return;
+		const open = navOpen(shell);
+		btn.setAttribute('aria-expanded', String(open));
+		btn.querySelector('svg').outerHTML = iconSvg(open ? 'panel-close' : 'panel-open');
+	});
+}
+document.querySelectorAll('[data-collapse]').forEach((btn) => btn.addEventListener('click', () => {
+	const shell = btn.closest('.shell');
+	shell.dataset.nav = navOpen(shell) ? 'closed' : 'open';
+	syncNav();
+}));
+document.querySelectorAll('[data-disclose]').forEach((btn) => btn.addEventListener('click', () => {
+	btn.setAttribute('aria-expanded', String(btn.getAttribute('aria-expanded') !== 'true'));
+}));
+document.querySelectorAll('[data-single]').forEach((g) => g.addEventListener('click', (e) => {
+	const b = e.target.closest('button');
+	if (!b) return;
+	g.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+}));
+addEventListener('resize', syncNav);
 function press(group, btn) {
 	group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
 }
@@ -1246,11 +1720,15 @@ document.querySelectorAll('.pv-bar [data-screen]').forEach((btn) => btn.addEvent
 	press(btn.parentElement, btn);
 	document.querySelectorAll('.screen').forEach((s) => { s.hidden = s.dataset.screen !== btn.dataset.screen; });
 	landingData.hidden = btn.dataset.screen !== 'landing';
+	errGroup.hidden = btn.dataset.screen !== 'error';
+	syncNav();
 	window.scrollTo({ top: 0 });
 }));
 document.querySelectorAll('.pv-bar [data-w]').forEach((btn) => btn.addEventListener('click', () => {
 	press(btn.parentElement, btn);
 	frame.dataset.w = btn.dataset.w;
+	document.querySelectorAll('.shell').forEach((sh) => (sh.dataset.nav = 'auto'));
+	syncNav();
 }));
 landingData.querySelectorAll('[data-quiet]').forEach((btn) => btn.addEventListener('click', () => {
 	press(landingData, btn);
@@ -1279,6 +1757,7 @@ document.querySelectorAll('.vote button').forEach((b) => b.addEventListener('cli
 	b.closest('.vote').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
 	b.setAttribute('aria-pressed', String(on));
 }));
+syncNav();
 </script>
 </body>
 </html>
