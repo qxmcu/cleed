@@ -23,12 +23,7 @@
 		</nav>
 		<div class="bottom">
 			<span>© {new Date().getFullYear()} Cleed</span>
-			<span class="end">
-				<a href="https://buymeatea.in/qxmcu" target="_blank" rel="noopener noreferrer">
-					Buy me a tea
-				</a>
-				<span>Essential cookies only</span>
-			</span>
+			<span>Essential cookies only</span>
 		</div>
 	</div>
 </footer>
@@ -112,15 +107,5 @@
 		.bottom {
 			grid-column: 1 / -1;
 		}
-	}
-
-	.end {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-	}
-
-	.end a {
-		color: inherit;
 	}
 </style>

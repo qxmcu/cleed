@@ -24,7 +24,7 @@
 		},
 		{
 			term: 'Feedback',
-			text: 'Reviews on a build follow the same short form, so you can compare them. The builder can reply once to each review.'
+			text: 'Reviews on a build follow the same short form, so you can compare them. Builders can also send their own feedback form with custom questions, then get an AI summary of the answers to share.'
 		},
 		{
 			term: 'Devlogs',
@@ -80,7 +80,11 @@
 	<section class="lrow" aria-labelledby="reviews-title">
 		<h2 id="reviews-title">Reviews</h2>
 		<div class="row-body">
-			<p>Every review answers the same five questions. Reviewers can add written notes too.</p>
+			<p>
+				Every review answers the same five questions. Reviewers can add written notes too. For
+				anything else, a builder can make a feedback form with their own questions and share the
+				link.
+			</p>
 			<div
 				class="specimen"
 				role="img"

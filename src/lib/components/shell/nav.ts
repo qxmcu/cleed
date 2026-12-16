@@ -57,7 +57,8 @@ export const FOOTER_COLUMNS = [
 		links: [
 			{ href: '/about', label: 'About' },
 			{ href: '/changelog', label: 'Changelog' },
-			{ href: '/news', label: 'News' }
+			{ href: '/news', label: 'News' },
+			{ href: 'https://buymeatea.in/qxmcu', label: 'Buy me a tea' }
 		]
 	},
 	{
