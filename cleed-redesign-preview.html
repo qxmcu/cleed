@@ -394,7 +394,8 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 /* ───────────────────────── Landing ───────────────────────── */
 .landing { display: grid; gap: var(--space-7); max-width: 1080px; margin: 0 auto; padding: var(--space-7) var(--space-4) var(--space-7); }
 .intro { display: grid; gap: var(--space-4); max-width: 640px; }
-.intro p { color: var(--muted); font-size: 16px; }
+.intro p { color: var(--muted); font-size: 16px; max-width: 60ch; }
+.intro p + p { margin-top: calc(-1 * var(--space-2)); }
 .intro .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
 .intro .btn.join { min-height: 48px; padding: 0 var(--space-7); font-size: 15px; }
 .intro .btn.join::after { inset: 0; }
@@ -813,6 +814,10 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 				Post a build, keep a devlog while you work on it, and get reviews from people who build
 				things too. What you post adds up to a portfolio you can share.
 			</p>
+			<p>
+				It’s free, has no ads, and is open to builders anywhere aged 14 and up. Under‑18 accounts
+				need a parent’s consent.
+			</p>
 			<div class="actions">
 				<a class="btn primary join" href="#">Join Cleed</a>
 			</div>
@@ -820,7 +825,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 		</section>
 
 		<section class="lrow" aria-labelledby="whats-title">
-			<h2 id="whats-title">What’s here</h2>
+			<h2 id="whats-title">Features</h2>
 			<div class="row-body">
 				<dl class="whats">
 					<div><dt>Builds</dt><dd>A page for each project: what it does, its links and stack, who made it, and where it stands, from idea to launched.</dd></div>
@@ -834,9 +839,9 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 		</section>
 
 		<section class="lrow" aria-labelledby="review-title">
-			<h2 id="review-title">How a review works</h2>
+			<h2 id="review-title">Reviews</h2>
 			<div class="row-body">
-				<p>Every review answers the same questions. Reviewers can add a written note on top, but the scores come first, which keeps feedback specific and easy to scan.</p>
+				<p>Every review answers the same five questions. Reviewers can add written notes too.</p>
 				<div class="specimen" aria-label="The review form">
 					<div class="scale"><span>Idea</span><span class="dots"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></span></div>
 					<div class="scale"><span>Design</span><span class="dots"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></span></div>
@@ -852,13 +857,6 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 			<div class="row-body">
 				<p>Moderation decisions are listed on a public log with the reason for each one. Anyone affected can appeal, and a person makes the final call.</p>
 				<a class="more" href="#">Read the moderation log</a>
-			</div>
-		</section>
-
-		<section class="lrow" aria-labelledby="who-title">
-			<h2 id="who-title">Who it’s for</h2>
-			<div class="row-body">
-				<p>Students and independent builders anywhere, aged 14 and up. Accounts for under-18s need a parent’s consent and come with extra protections. Cleed is free to use and shows no ads.</p>
 			</div>
 		</section>
 
