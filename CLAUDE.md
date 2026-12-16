@@ -37,10 +37,10 @@ Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-
 - No secrets in code or commits. .dev.vars is git-ignored.
 
 ## Design
-- Use ONLY the design tokens (CSS variables) from the spec. No raw hex in components, no box-shadow, no gradients, no #FFFFFF or #000000. Add Stylelint rules enforcing this.
-- Two themes: Dark (default) and Paper, plus System. Every screen works in both.
-- Interaction style: tonal fills, NO borders or coloured outlines on buttons, chips, tabs, inputs, toggles. Hover/pressed/selected per the spec tokens. One solid terracotta primary per screen. Keyboard focus ring via :focus-visible only.
-- Fonts: Fraunces (headings), Inter (UI/body), JetBrains Mono (code). Lucide icons, 1.5 px stroke.
+- Look: a quiet, plain web tool. Hairline borders, 2–3 px radii, no shadows, gradients or grain. Use ONLY the design tokens (CSS variables) from the spec. No raw hex in components, no #FFFFFF or #000000. No inline style= attributes.
+- One dark theme (no theme switcher). Palette, type scale and radii are in docs/build-spec.md › Design tokens and components; all values live in src/lib/styles/tokens.css. Stylelint enforces: raw hex only in tokens.css, no box-shadow, no gradients, color/fill never --canvas or --well.
+- Interaction style: one primary button per screen (light fill, dark text); secondary buttons are transparent with a 1 px border; chips, tabs and inputs have hairline borders; lists are hairline rows, not filled cards. Terracotta is for small signals only (unread marks, current-item bars, focus ring), never large fills. Hover/pressed/selected per the spec tokens. Keyboard focus ring via :focus-visible only.
+- Fonts: Geist Sans, self-hosted (headings; h1 at most 28 px), Inter (UI/body, 15 px). Monospace (--font-code, system monospace) only for real code. Lucide icons, 1.5 px stroke.
 - Mobile first: 360 px, then 768 px, then 1200 px+. No horizontal overflow except intentional carousels. Tap targets ≥ 44 px.
 - Every screen implements all 6 states: loading, empty, partial, error, no permission, signed out.
 
@@ -51,7 +51,7 @@ Cleed (cleed.) is an open-source website for builders: portfolios with LinkedIn-
 - Never add analytics trackers, ads, or third-party scripts. The one exception is Turnstile (challenges.cloudflare.com), allowed in the CSP for that alone.
 
 ## Accessibility
-- Keyboard usable, visible focus, labels on every control, alt text required on uploads, AA contrast in both themes, prefers-reduced-motion respected.
+- Keyboard usable, visible focus, labels on every control, alt text required on uploads, AA contrast, prefers-reduced-motion respected.
 
 ## How to work
 1. Before coding any task, write a short plan: files to create/change, migrations, tests. Wait for my OK on anything structural.
