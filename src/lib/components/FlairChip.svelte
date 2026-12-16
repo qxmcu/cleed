@@ -34,8 +34,8 @@
 		gap: var(--space-1);
 		min-height: var(--control-sm);
 		padding: 0 var(--space-3);
-		border: 0;
-		border-radius: var(--radius);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		background: transparent;
 		color: var(--muted);
 		font: inherit;
@@ -49,8 +49,7 @@
 	.chip.static {
 		min-height: 20px;
 		padding: 0 6px;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--rule);
+		border-color: var(--rule);
 		font-size: var(--text-caption);
 		cursor: default;
 	}
@@ -72,6 +71,7 @@
 	}
 
 	.chip.selected {
+		border-color: var(--text);
 		background: var(--raised);
 		color: var(--text);
 		font-weight: 550;

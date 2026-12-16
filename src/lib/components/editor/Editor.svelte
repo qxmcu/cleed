@@ -805,6 +805,11 @@
 		align-items: center;
 		cursor: pointer;
 		color: var(--muted);
+		font-size: var(--text-secondary);
+	}
+
+	.cheats summary:hover {
+		color: var(--text);
 	}
 
 	.cheats summary:focus-visible {
