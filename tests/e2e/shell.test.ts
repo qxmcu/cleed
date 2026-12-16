@@ -109,6 +109,7 @@ test('account menu lists the spec items for an admin', async ({ page, viewport }
 	await expect(items).toHaveText([
 		'Profile',
 		'Bookmarks',
+		'Feedback forms',
 		'Settings',
 		'Help and legal',
 		'Admin',

@@ -7,14 +7,22 @@ import type { RequestHandler } from './$types';
 // this URL to act out an ad blocker. 404 outside local development.
 const SCRIPT = `(() => {
 	let n = 0;
+	const widgets = {};
+	const issue = (opts) => setTimeout(() => opts.callback && opts.callback('ok'), 50);
 	window.turnstile = {
 		render(el, opts) {
 			const id = 'w' + ++n;
-			setTimeout(() => opts.callback && opts.callback('ok'), 50);
+			widgets[id] = opts;
+			issue(opts);
 			return id;
 		},
-		reset(id) {},
-		remove(id) {}
+		// Like the real widget, a reset runs the check again and hands over a fresh token.
+		reset(id) {
+			if (widgets[id]) issue(widgets[id]);
+		},
+		remove(id) {
+			delete widgets[id];
+		}
 	};
 })();
 `;

@@ -181,3 +181,26 @@ html[data-reduce-motion='true'] *::after {
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
+
+/* Printing: only the page's own content. */
+@media print {
+	.skip,
+	header.topbar,
+	.nav-col,
+	.rail-col,
+	.footer-wrap,
+	.banner-slot,
+	nav.bottombar,
+	.toaster {
+		display: none !important;
+	}
+
+	body {
+		background: var(--canvas);
+		color: var(--text);
+	}
+
+	a {
+		color: inherit;
+	}
+}

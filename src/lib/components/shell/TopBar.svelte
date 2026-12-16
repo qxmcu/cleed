@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import {
+		ClipboardList,
 		Search,
 		Bell,
 		Plus,
@@ -36,6 +37,7 @@
 			? [
 					{ id: 'profile', label: 'Profile', href: `/@${user.handle}`, icon: User },
 					{ id: 'bookmarks', label: 'Bookmarks', href: '/bookmarks', icon: Bookmark },
+					{ id: 'forms', label: 'Feedback forms', href: '/forms', icon: ClipboardList },
 					{ id: 'settings', label: 'Settings', href: '/settings', icon: Settings },
 					{ id: 'help', label: 'Help and legal', href: '/legal', icon: CircleHelp },
 					...(user.isAdmin

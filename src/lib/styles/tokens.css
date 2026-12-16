@@ -120,3 +120,18 @@
 	--qr-light: #ece8e1;
 	--qr-dark: #141312;
 }
+
+/* Printing (Save as PDF on reports): dark ink on light paper, so it reads and saves toner. */
+@media print {
+	:root {
+		--well: #f4f1ec;
+		--canvas: #fcfbf8;
+		--surface: #f4f1ec;
+		--raised: #e6e1d9;
+		--rule: #d9d4cb;
+		--rule-strong: #c4bdb2;
+		--text: #1d1b19;
+		--muted: #5e574b;
+		--accent-text: #a6522f;
+	}
+}
