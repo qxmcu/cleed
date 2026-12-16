@@ -26,8 +26,8 @@
 	import BellPanel from './BellPanel.svelte';
 	import { NEW_ITEMS, signInHref } from './nav.ts';
 
-	type Props = { user: ShellUser | null; path: string; csrfToken: string };
-	let { user, path, csrfToken }: Props = $props();
+	type Props = { user: ShellUser | null; path: string; csrfToken: string; focused?: boolean };
+	let { user, path, csrfToken, focused = false }: Props = $props();
 
 	let bellOpen = $state(false);
 
@@ -62,79 +62,84 @@
 	}
 </script>
 
-<header class="topbar" class:member={!!user}>
+<header class="topbar" class:member={!!user && !focused} class:focused>
 	<div class="inner">
-		<a class="brand" href="/" aria-label="cleed. home">
-			<span class="wide"><Logo variant="wordmark" height={20} /></span>
-			<span class="narrow"><Logo variant="mark" height={20} /></span>
-		</a>
-
-		<div class="search-wide"><SearchField /></div>
-
-		<div class="right">
-			<a class="icon-btn search-narrow" href="/search" aria-label="Search">
-				<Search size={20} strokeWidth={1.5} />
+		{#if focused}
+			<!-- Onboarding: the wordmark is not a link, and nothing else is offered. -->
+			<span class="brand"><Logo variant="wordmark" height={20} /></span>
+		{:else}
+			<a class="brand" href="/" aria-label="cleed. home">
+				<span class="wide"><Logo variant="wordmark" height={20} /></span>
+				<span class="narrow"><Logo variant="mark" height={20} /></span>
 			</a>
-			{#if user}
-				<span class="new-wide">
-					<Menu label="New" items={NEW_ITEMS.map((i) => ({ ...i }))} triggerClass="new-trigger">
-						{#snippet trigger()}<Plus size={16} strokeWidth={1.5} /> New{/snippet}
-					</Menu>
-				</span>
-				<a
-					class="icon-btn chat"
-					href="/messages"
-					aria-current={path.startsWith('/messages') ? 'page' : undefined}
-				>
-					<MessageCircle size={20} strokeWidth={1.5} aria-hidden="true" />
-					{#if user.dmUnread}<span class="count" aria-hidden="true">
-							{badgeCount(user.dmUnread)}
-						</span>{/if}
-					<span class="visually-hidden">
-						Messages{user.dmUnread ? `, ${user.dmUnread} unread` : ''}
-					</span>
+
+			<div class="search-wide"><SearchField /></div>
+
+			<div class="right">
+				<a class="icon-btn search-narrow" href="/search" aria-label="Search">
+					<Search size={20} strokeWidth={1.5} />
 				</a>
-				<span class="bell-wrap bell-wide">
-					<button
-						type="button"
-						class="icon-btn bell"
-						aria-expanded={bellOpen}
-						aria-current={path.startsWith('/notifications') ? 'page' : undefined}
-						onclick={(e) => {
-							e.stopPropagation();
-							bellOpen = !bellOpen;
-						}}
+				{#if user}
+					<span class="new-wide">
+						<Menu label="New" items={NEW_ITEMS.map((i) => ({ ...i }))} triggerClass="new-trigger">
+							{#snippet trigger()}<Plus size={16} strokeWidth={1.5} /> New{/snippet}
+						</Menu>
+					</span>
+					<a
+						class="icon-btn chat"
+						href="/messages"
+						aria-current={path.startsWith('/messages') ? 'page' : undefined}
 					>
-						<Bell size={20} strokeWidth={1.5} aria-hidden="true" />
-						{#if user.unread}<span class="count" aria-hidden="true">
-								{badgeCount(user.unread)}
+						<MessageCircle size={20} strokeWidth={1.5} aria-hidden="true" />
+						{#if user.dmUnread}<span class="count" aria-hidden="true">
+								{badgeCount(user.dmUnread)}
 							</span>{/if}
 						<span class="visually-hidden">
-							Notifications{user.unread ? `, ${user.unread} unread` : ''}
+							Messages{user.dmUnread ? `, ${user.dmUnread} unread` : ''}
 						</span>
-					</button>
-					<BellPanel open={bellOpen} onclose={() => (bellOpen = false)} />
-				</span>
-				<Menu
-					label="Account menu"
-					items={avatarItems}
-					onselect={onAvatar}
-					triggerClass="avatar-trigger"
-				>
-					{#snippet trigger()}<Avatar
-							name={user.name}
-							src={user.avatarUrl}
-							size={32}
-							decorative
-						/>{/snippet}
-				</Menu>
-				<form id="signout-form" method="post" action="/auth/signout" hidden>
-					<input type="hidden" name="_csrf" value={csrfToken} />
-				</form>
-			{:else}
-				<Button size="sm" variant="ghost" href={signInHref(path)}>Sign in</Button>
-			{/if}
-		</div>
+					</a>
+					<span class="bell-wrap bell-wide">
+						<button
+							type="button"
+							class="icon-btn bell"
+							aria-expanded={bellOpen}
+							aria-current={path.startsWith('/notifications') ? 'page' : undefined}
+							onclick={(e) => {
+								e.stopPropagation();
+								bellOpen = !bellOpen;
+							}}
+						>
+							<Bell size={20} strokeWidth={1.5} aria-hidden="true" />
+							{#if user.unread}<span class="count" aria-hidden="true">
+									{badgeCount(user.unread)}
+								</span>{/if}
+							<span class="visually-hidden">
+								Notifications{user.unread ? `, ${user.unread} unread` : ''}
+							</span>
+						</button>
+						<BellPanel open={bellOpen} onclose={() => (bellOpen = false)} />
+					</span>
+					<Menu
+						label="Account menu"
+						items={avatarItems}
+						onselect={onAvatar}
+						triggerClass="avatar-trigger"
+					>
+						{#snippet trigger()}<Avatar
+								name={user.name}
+								src={user.avatarUrl}
+								size={32}
+								decorative
+							/>{/snippet}
+					</Menu>
+					<form id="signout-form" method="post" action="/auth/signout" hidden>
+						<input type="hidden" name="_csrf" value={csrfToken} />
+					</form>
+				{:else}
+					<Button size="sm" variant="ghost" href={signInHref(path)}>Sign in</Button>
+				{/if}
+			</div>
+		{/if}
 	</div>
 </header>
 
@@ -160,6 +165,12 @@
 
 	.topbar:not(.member) .inner {
 		max-width: calc(1080px + 2 * var(--page-pad, var(--space-4)));
+	}
+
+	/* Onboarding: the wordmark lines up with the form column below it. */
+	.topbar.focused .inner {
+		display: flex;
+		max-width: calc(var(--max-form) + 2 * var(--page-pad, var(--space-4)));
 	}
 
 	.brand {

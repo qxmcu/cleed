@@ -5,6 +5,8 @@
   ≥ 1200: top bar + sidebar (collapsible to icons) + centre column + right rail on feed pages.
   The top bar uses the same columns as the page, so search lines up with the content.
   Signed-out pages (landing, sign-in, public pages) get the top bar and footer only.
+  Focused pages (onboarding) get the logo alone: no navigation, search, banners or footer, so
+  nothing on the page leads out of the flow.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -33,6 +35,8 @@
 		showRail?: boolean;
 		/** Admin and messages: the centre column takes the rail's width too. */
 		wide?: boolean;
+		/** Onboarding: the logo alone, with no way out of the flow. */
+		focused?: boolean;
 	};
 	let {
 		user,
@@ -44,10 +48,11 @@
 		children,
 		hideBottomBar = false,
 		showRail = false,
-		wide = false
+		wide = false,
+		focused = false
 	}: Props = $props();
-	// Signed out: no app navigation until the visitor signs in.
-	const bare = $derived(!user);
+	// Signed out, or mid-onboarding: no app navigation.
+	const bare = $derived(!user || focused);
 
 	// 'collapsed' = icons at every width, 'expanded' = labels at every width, unset = by width.
 	let navMode = $derived<'auto' | 'collapsed' | 'expanded'>(
@@ -65,7 +70,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <OldBrowserBanner />
 <div class="frame" class:signed-out={bare} data-nav={navMode}>
-	<TopBar {user} {path} {csrfToken} />
+	<TopBar {user} {path} {csrfToken} {focused} />
 	<OfflineBar />
 
 	<div class="body" class:bare class:rail={!bare && showRail} class:wide>
@@ -81,7 +86,7 @@
 			</div>
 		{/if}
 		<main id="main" tabindex="-1">
-			{#if banner}<div class="banner-slot">{@render banner()}</div>{/if}
+			{#if banner && !focused}<div class="banner-slot">{@render banner()}</div>{/if}
 			{@render children()}
 		</main>
 		{#if !bare && showRail}
@@ -89,7 +94,7 @@
 		{/if}
 	</div>
 
-	<div class="footer-wrap" class:always={bare} class:bare><Footer /></div>
+	{#if !focused}<div class="footer-wrap" class:always={bare} class:bare><Footer /></div>{/if}
 </div>
 {#if !bare}<BottomBar {user} {path} hidden={hideBottomBar} />{/if}
 <Toaster />

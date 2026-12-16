@@ -65,6 +65,14 @@ export async function signIn(page: Page, provider = 'GitHub') {
 	await page.getByRole('button', { name: `Continue with ${provider}` }).click();
 }
 
+/** Onboarding keeps the member in the flow: no top-bar links, navigation, banners or footer. */
+export async function expectNoWayOut(page: Page) {
+	await expect(page.locator('header.topbar a, header.topbar button')).toHaveCount(0);
+	await expect(page.getByRole('navigation')).toHaveCount(0);
+	await expect(page.getByRole('contentinfo')).toHaveCount(0);
+	await expect(page.getByRole('searchbox')).toHaveCount(0);
+}
+
 /** Onboarding steps 1–5 for an adult, ending on the first post's page. */
 export async function onboardAdult(
 	page: Page,
@@ -73,6 +81,7 @@ export async function onboardAdult(
 ) {
 	await expect(page).toHaveURL(/\/onboarding\/1$/);
 	await hydrated(page);
+	await expectNoWayOut(page);
 	await page.getByLabel('Birth month').selectOption('03');
 	await page.getByLabel('Birth year').selectOption('2000');
 	await page.getByRole('checkbox', { name: 'This is my real date of birth' }).check();
@@ -85,6 +94,7 @@ export async function onboardAdult(
 	await page.getByRole('button', { name: 'Continue' }).click();
 
 	await expect(page).toHaveURL(/\/onboarding\/2$/);
+	await expectNoWayOut(page);
 	const chips = page.locator('fieldset').first().getByRole('button');
 	for (let i = 0; i < 3; i++) await chips.nth(i).click();
 	await page.getByRole('button', { name: 'Continue' }).click();

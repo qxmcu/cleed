@@ -238,6 +238,8 @@ Sections alternate text and picture sides on tablet and desktop and stack on pho
 
 Onboarding state is saved per step, so closing the tab and returning resumes at the same step.
 
+Onboarding keeps the member in the flow on every width: the top bar shows the wordmark alone (not a link), with no side navigation, bottom bar, search, banners or footer. Legal links inside the steps open in a new tab. The server already sends a member who hasn't finished onboarding back to their step from any other page.
+
 **Nothing is stored before step 1 passes.** The OAuth callback doesn't create a user. It puts the verified provider identity (provider, provider ID, handle, avatar, email) in a short-lived (30 min), signed, encrypted HttpOnly cookie. Submitting step 1 with an age of 14+ creates the user, identity, session and consent rows in one batch. Under 14: the cookie is cleared and nothing is written. Age is worked out conservatively from month and year (as if born on the last day of that month).
 
 ### Teen path and consent

@@ -206,8 +206,8 @@
 		gap: var(--space-3);
 		justify-items: start;
 		padding: var(--space-4);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
 	}
 
 	.toggles {
@@ -238,10 +238,10 @@
 		gap: var(--space-1);
 		min-height: 36px;
 		padding: 0 var(--space-3);
-		border: 0;
-		border-radius: var(--radius-full);
-		background: var(--fill);
-		color: var(--text);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-button);
+		background: transparent;
+		color: var(--muted);
 		font: inherit;
 		font-size: var(--text-caption);
 		font-weight: 500;
@@ -255,7 +255,8 @@
 	}
 
 	.chip:hover {
-		background: var(--hover);
+		border-color: var(--muted);
+		color: var(--text);
 	}
 
 	.chip:active {
@@ -263,7 +264,9 @@
 	}
 
 	.chip[aria-pressed='true'] {
-		background: var(--selected);
-		font-weight: 600;
+		border-color: var(--text);
+		background: var(--raised);
+		color: var(--text);
+		font-weight: 550;
 	}
 </style>

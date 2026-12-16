@@ -119,8 +119,8 @@
 		align-items: center;
 		gap: var(--space-2);
 		padding: var(--space-3);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
 	}
 
 	.device,
@@ -135,8 +135,9 @@
 	.tag {
 		margin-left: var(--space-2);
 		padding: 0 var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		color: var(--muted);
 		font-size: var(--text-caption);
 		font-weight: 500;
 	}

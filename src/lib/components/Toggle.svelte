@@ -101,8 +101,13 @@
 		background: var(--raised-hover);
 	}
 
+	/* On reads as a light track, so a page of switches stays quiet. */
 	.switch[aria-checked='true'] {
-		background: var(--accent);
+		background: var(--primary);
+	}
+
+	.switch[aria-checked='true']:hover:not(:disabled) {
+		background: var(--primary-hover);
 	}
 
 	.switch:disabled {
@@ -121,7 +126,7 @@
 	}
 
 	.switch[aria-checked='true'] .knob {
-		background: var(--on-accent);
+		background: var(--on-primary);
 		transform: translateX(16px);
 	}
 

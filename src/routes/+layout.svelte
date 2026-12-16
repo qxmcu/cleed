@@ -26,6 +26,8 @@
 	// The right rail shows only on feed pages for members (home, a community feed, News).
 	const RAIL_ROUTES = ['/', '/c/[slug]', '/news'];
 	const showRail = $derived(!!data.user && RAIL_ROUTES.includes(page.route.id ?? ''));
+	// Onboarding keeps the member in the flow: no navigation, search, banners or footer.
+	const focused = $derived(page.route.id?.startsWith('/onboarding') ?? false);
 	const wide = $derived(
 		(page.route.id?.startsWith('/admin') || page.route.id?.startsWith('/messages')) ?? false
 	);
@@ -83,6 +85,7 @@
 		nav={data.nav}
 		{showRail}
 		{wide}
+		{focused}
 		rail={showRail ? railCards : undefined}
 		banner={hasBanner ? banner : undefined}
 	>

@@ -89,7 +89,13 @@
 		bind:value={body}
 	/>
 	<p class="note">
-		Posts are checked by AI for safety; people make the final call. <a href="/modlog">Learn more</a>
+		Posts are checked by AI for safety; people make the final call. <a
+			href="/legal/moderation"
+			target="_blank"
+			rel="noopener"
+		>
+			Learn more
+		</a>
 	</p>
 	{#if humanCheck}<HumanCheck bind:this={human} config={humanCheck} />{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
