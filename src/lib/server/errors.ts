@@ -1,12 +1,16 @@
 // One error shape for the whole API: { error: { code, message } } with the right status.
-export type ErrorBody = { error: { code: string; message: string; errorId?: string } };
+// An error about one input can name it in `field` so the form can point at it.
+export type ErrorBody = {
+	error: { code: string; message: string; errorId?: string; field?: string };
+};
 
 export class ApiError extends Error {
 	constructor(
 		readonly status: number,
 		readonly code: string,
 		message: string,
-		readonly headers: Record<string, string> = {}
+		readonly headers: Record<string, string> = {},
+		readonly field?: string
 	) {
 		super(message);
 	}
@@ -36,7 +40,9 @@ export function errorBody(code: string, message: string, errorId?: string): Erro
 /** Turns anything thrown into a safe JSON response; never leaks internals. */
 export function toErrorResponse(err: unknown, errorId: string): Response {
 	if (err instanceof ApiError) {
-		return Response.json(errorBody(err.code, err.message), {
+		const body = errorBody(err.code, err.message);
+		if (err.field) body.error.field = err.field;
+		return Response.json(body, {
 			status: err.status,
 			headers: err.headers
 		});

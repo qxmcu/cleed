@@ -46,13 +46,22 @@ function requireReauth(me: SessionUser) {
 }
 
 type Section =
-	'profile' | 'posts' | 'comments' | 'feedback_given' | 'feedback_received' | 'settings';
+	| 'profile'
+	| 'posts'
+	| 'comments'
+	| 'feedback_given'
+	| 'feedback_received'
+	| 'form_answers'
+	| 'forms'
+	| 'settings';
 export const EXPORT_SECTIONS: Section[] = [
 	'profile',
 	'posts',
 	'comments',
 	'feedback_given',
 	'feedback_received',
+	'form_answers',
+	'forms',
 	'settings'
 ];
 
@@ -163,6 +172,44 @@ async function exportSection(c: Context<ApiEnv>, me: SessionUser, section: Secti
 			return {
 				items: [{ build: build.id, name: build.name, feedback }],
 				next: builds.length > 1 ? `${build.created_at}_${build.id}` : null
+			};
+		}
+		case 'form_answers': {
+			// Answers this member sent to other builders' feedback forms, with the questions asked.
+			const rows = await db.all<{ id: string; created_at: number }>(
+				`SELECT r.id, r.answers, r.created_at, f.title AS form, f.questions
+				   FROM feedback_responses r INDEXED BY feedback_responses_user
+				   JOIN feedback_forms f ON f.id = r.form_id
+				  WHERE r.user_id = ?${after.replaceAll('created_at', 'r.created_at').replaceAll(' id <', ' r.id <')}
+				  ORDER BY r.created_at DESC, r.id DESC LIMIT ?`,
+				me.id,
+				...afterArgs,
+				PAGE + 1
+			);
+			return { items: rows.slice(0, PAGE), next: nextCursor(rows) };
+		}
+		case 'forms': {
+			// One form per page with its answers (at most 500 each, never who sent them) and report.
+			const forms = await db.all<{ id: string; created_at: number }>(
+				`SELECT f.id, f.build_id, f.title, f.intro, f.questions, f.status, f.created_at,
+				        r.body AS report, r.created_at AS report_at
+				   FROM feedback_forms f INDEXED BY feedback_forms_owner
+				   LEFT JOIN feedback_reports r ON r.form_id = f.id
+				  WHERE f.owner_id = ?${after.replaceAll('created_at', 'f.created_at').replaceAll(' id <', ' f.id <')}
+				  ORDER BY f.created_at DESC, f.id DESC LIMIT 2`,
+				me.id,
+				...afterArgs
+			);
+			const form = forms[0];
+			if (!form) return { items: [], next: null };
+			const answers = await db.all(
+				`SELECT answers, created_at FROM feedback_responses INDEXED BY feedback_responses_form
+				  WHERE form_id = ? ORDER BY id LIMIT 500`,
+				form.id
+			);
+			return {
+				items: [{ ...form, answers }],
+				next: forms.length > 1 ? `${form.created_at}_${form.id}` : null
 			};
 		}
 	}

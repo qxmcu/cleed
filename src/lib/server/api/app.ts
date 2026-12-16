@@ -29,6 +29,7 @@ import { communityRoutes } from './communities.ts';
 import { discoverRoutes } from './discover.ts';
 import { groupRoutes } from './groups.ts';
 import { dmRoutes } from './dm.ts';
+import { formRoutes } from './forms.ts';
 import { storageKind, uploadsEnabled } from '../media/store.ts';
 import { adminFresh, reauthRequired } from '../auth/admin-fresh.ts';
 
@@ -93,6 +94,7 @@ export function createApi() {
 	api.route('/', newsRoutes());
 	api.route('/', communityRoutes());
 	api.route('/', dmRoutes());
+	api.route('/', formRoutes());
 	api.route('/', discoverRoutes());
 	api.route('/', groupRoutes());
 	api.route('/', consentRoutes());

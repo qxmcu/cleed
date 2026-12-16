@@ -4,7 +4,15 @@ import { page } from '$app/state';
 
 export type ApiResult<T> =
 	| { ok: true; status: number; data: T; headers: Headers }
-	| { ok: false; status: number; code: string; message: string; headers: Headers };
+	| {
+			ok: false;
+			status: number;
+			code: string;
+			message: string;
+			/** The input the error is about, when the server names one. */
+			field?: string;
+			headers: Headers;
+	  };
 
 export async function api<T = Record<string, unknown>>(
 	path: string,
@@ -44,7 +52,7 @@ export async function api<T = Record<string, unknown>>(
 		};
 	}
 	const json = (await res.json().catch(() => null)) as {
-		error?: { code: string; message: string };
+		error?: { code: string; message: string; field?: string };
 	} | null;
 	if (res.ok) return { ok: true, status: res.status, data: json as T, headers: res.headers };
 	return {
@@ -52,6 +60,7 @@ export async function api<T = Record<string, unknown>>(
 		status: res.status,
 		code: json?.error?.code ?? 'internal',
 		message: json?.error?.message ?? "Something broke on our side. It's been logged.",
+		field: json?.error?.field,
 		headers: res.headers
 	};
 }
