@@ -56,7 +56,7 @@ test('pages carry a canonical URL and Open Graph tags', async ({ page }) => {
 		'href',
 		/^https?:\/\/[^/]+\/status$/
 	);
-	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /icon-512/);
+	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/og\.png$/);
 	await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'cleed.');
 });
 
