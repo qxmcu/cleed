@@ -68,7 +68,6 @@ export const FOOTER_COLUMNS = [
 			{ href: '/legal/privacy', label: 'Privacy Notice' },
 			{ href: '/legal/guidelines', label: 'Community Guidelines' },
 			{ href: '/legal/cookies', label: 'Cookie Notice' },
-			{ href: '/legal/grievance', label: 'Grievance Officer' },
 			{ href: '/legal', label: 'All legal pages' }
 		]
 	}
@@ -81,7 +80,6 @@ export const RAIL_LINKS = [
 	{ href: '/legal/terms', label: 'Terms' },
 	{ href: '/legal/privacy', label: 'Privacy' },
 	{ href: '/legal/guidelines', label: 'Guidelines' },
-	{ href: '/legal/grievance', label: 'Grievance' },
 	{ href: '/legal', label: 'Legal' }
 ] as const;
 

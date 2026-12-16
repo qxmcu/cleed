@@ -82,11 +82,12 @@ test('the footer carries the legal links', async ({ page }) => {
 		['Terms of Service', '/legal/terms'],
 		['Privacy Notice', '/legal/privacy'],
 		['Community Guidelines', '/legal/guidelines'],
-		['Cookie Notice', '/legal/cookies'],
-		['Grievance Officer', '/legal/grievance']
+		['Cookie Notice', '/legal/cookies']
 	];
 	for (const [name, href] of links)
 		await expect(footer.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
+	// The Grievance Officer page stays live (legal pages link to it) but is off the footer.
+	await expect(footer.getByRole('link', { name: 'Grievance Officer' })).toHaveCount(0);
 	await expect(footer.getByText('Essential cookies only')).toBeVisible();
 });
 
