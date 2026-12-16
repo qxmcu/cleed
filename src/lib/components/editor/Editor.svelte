@@ -838,10 +838,6 @@
 		margin: 0;
 	}
 
-	.note a {
-		color: var(--accent-text);
-	}
-
 	.error {
 		margin: 0;
 		color: var(--danger-text);

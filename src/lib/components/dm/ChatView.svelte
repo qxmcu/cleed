@@ -993,7 +993,7 @@
 		gap: var(--space-2);
 		align-items: center;
 		margin: 0;
-		color: var(--accent-text);
+		color: var(--danger-text);
 		font-size: var(--text-caption);
 	}
 

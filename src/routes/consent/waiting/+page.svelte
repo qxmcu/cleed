@@ -110,21 +110,20 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-		justify-content: center;
 	}
 
 	.meta {
-		color: var(--muted);
-		text-align: center;
 		margin: 0;
+		color: var(--muted);
+		font-size: var(--text-secondary);
+	}
+
+	.meta:empty {
+		display: none;
 	}
 
 	.error {
-		color: var(--accent-text);
-		text-align: center;
-	}
-
-	a {
-		color: var(--accent-text);
+		margin: 0;
+		color: var(--danger-text);
 	}
 </style>

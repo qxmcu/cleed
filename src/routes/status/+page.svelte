@@ -107,7 +107,7 @@
 
 	.state.late,
 	.state.failing {
-		color: var(--accent-text);
+		color: var(--danger-text);
 	}
 
 	.muted {

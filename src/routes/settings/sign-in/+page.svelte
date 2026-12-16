@@ -74,7 +74,7 @@
 	<ul class="list">
 		{#each data.identities as i (i.id)}
 			<li>
-				{#if isProviderName(i.provider)}<ProviderLogo provider={i.provider} />{/if}
+				{#if isProviderName(i.provider)}<ProviderLogo provider={i.provider} size={18} />{/if}
 				<div class="who">
 					<strong>{label(i.provider)}</strong>
 					<span class="muted">
@@ -108,7 +108,7 @@
 		<div class="link">
 			{#each unlinked as p (p)}
 				<a class="provider" href="/auth/{p}/start?link=1">
-					<ProviderLogo provider={p} />
+					<ProviderLogo provider={p} size={18} />
 					<span>Link {PROVIDER_LABELS[p]}</span>
 				</a>
 			{/each}
@@ -149,14 +149,13 @@
 	}
 
 	h2 {
-		font-family: var(--font-heading);
-		font-size: var(--text-section);
 		margin: 0;
+		font-size: var(--text-section);
 	}
 
 	h3 {
+		margin: var(--space-4) 0 0;
 		font-size: var(--text-small-heading);
-		margin: var(--space-3) 0 0;
 	}
 
 	p {
@@ -172,60 +171,80 @@
 	.alert,
 	.tip {
 		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-card);
-		background: var(--raised);
-	}
-
-	.ok {
-		color: var(--text);
+		font-size: var(--text-secondary);
 	}
 
 	.alert {
+		border-color: var(--danger-text);
 		color: var(--danger-text);
 	}
 
+	.tip {
+		border-color: var(--rule);
+		color: var(--muted);
+	}
+
 	.list {
-		list-style: none;
+		display: grid;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: var(--space-2);
+		border-top: 1px solid var(--rule);
+		list-style: none;
 	}
 
 	.list li {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		padding: var(--space-3);
-		border-radius: var(--radius-card);
-		background: var(--surface);
+		min-height: 60px;
+		padding: var(--space-2) 0;
+		border-bottom: 1px solid var(--rule);
+	}
+
+	.list li > :global(svg) {
+		flex: none;
+		color: var(--muted);
 	}
 
 	.who {
-		flex: 1;
 		display: grid;
+		flex: 1;
 		min-width: 0;
+	}
+
+	.who strong {
+		font-size: var(--text-secondary);
+		font-weight: 550;
 	}
 
 	.link {
 		display: grid;
 		gap: var(--space-2);
+		max-width: 400px;
 	}
 
 	.provider {
 		display: flex;
 		align-items: center;
-		justify-content: center;
 		gap: var(--space-3);
-		min-height: var(--tap);
+		min-height: 44px;
+		padding: 0 var(--space-4);
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-button);
-		background: var(--fill);
 		color: var(--text);
-		font-weight: 600;
+		font-weight: 550;
 		text-decoration: none;
 	}
 
+	.provider :global(svg) {
+		flex: none;
+		color: var(--muted);
+	}
+
 	.provider:hover {
+		border-color: var(--muted);
 		background: var(--hover);
 	}
 

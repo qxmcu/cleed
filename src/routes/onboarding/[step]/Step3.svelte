@@ -162,32 +162,28 @@
 	}
 
 	.repos {
-		list-style: none;
+		display: grid;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: var(--space-2);
+		border-top: 1px solid var(--rule);
+		list-style: none;
 	}
 
 	.repos li {
-		background: var(--surface);
-		border-radius: var(--radius-card);
-		padding: var(--space-3) var(--space-4);
 		display: grid;
 		gap: var(--space-3);
-	}
-
-	.repos li.on {
-		background: var(--raised);
+		padding: var(--space-3) 0;
+		border-bottom: 1px solid var(--rule);
 	}
 
 	.edit {
 		display: grid;
 		gap: var(--space-3);
+		padding: 0 0 var(--space-2) var(--space-6);
 	}
 
 	.error {
-		color: var(--accent-text);
+		color: var(--danger-text);
 		margin: 0;
 	}
 </style>

@@ -143,7 +143,7 @@
 	}
 
 	.error {
-		color: var(--accent-text);
+		color: var(--danger-text);
 		margin: 0;
 	}
 </style>

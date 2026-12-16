@@ -201,8 +201,4 @@
 	dd {
 		margin: 0;
 	}
-
-	a {
-		color: var(--accent-text);
-	}
 </style>

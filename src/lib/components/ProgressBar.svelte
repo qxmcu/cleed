@@ -38,9 +38,8 @@
 
 	.seg {
 		flex: 1;
-		height: 4px;
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		height: 2px;
+		background: var(--rule-strong);
 		transition: background-color var(--motion-fast) var(--ease);
 	}
 

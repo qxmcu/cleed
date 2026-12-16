@@ -30,12 +30,12 @@
 		gap: var(--space-4);
 		max-width: 480px;
 		margin-inline: auto;
-		padding: var(--space-6) var(--space-4);
+		padding: var(--space-6) 0;
 	}
 
 	h1 {
 		margin: 0;
-		font-family: var(--font-heading);
+		font-size: var(--text-page-title);
 	}
 
 	.lead {
@@ -45,6 +45,6 @@
 
 	.error {
 		margin: 0;
-		color: var(--accent-text);
+		color: var(--danger-text);
 	}
 </style>

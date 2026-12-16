@@ -157,9 +157,8 @@
 	}
 
 	h1 {
-		font-family: var(--font-heading);
-		font-size: var(--text-page-title);
 		margin: 0;
+		font-size: var(--text-page-title);
 	}
 
 	h2,
@@ -170,9 +169,8 @@
 	}
 
 	section {
-		background: var(--surface);
-		border-radius: var(--radius-card);
-		padding: var(--space-4);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--rule);
 	}
 
 	section p,
@@ -180,9 +178,19 @@
 		color: var(--muted);
 	}
 
+	section p {
+		margin: 0;
+	}
+
 	ul {
 		margin: 0 0 var(--space-2);
-		padding-left: var(--space-5);
+		padding-left: var(--space-4);
+	}
+
+	.form {
+		padding: var(--space-4);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-card);
 	}
 
 	.form,
@@ -192,9 +200,8 @@
 	}
 
 	.verify {
-		background: var(--raised);
-		border-radius: var(--radius-card);
-		padding: var(--space-3);
+		padding: var(--space-3) 0 0;
+		border-top: 1px solid var(--rule);
 	}
 
 	.row {
@@ -209,11 +216,7 @@
 	}
 
 	.error {
-		color: var(--accent-text);
+		color: var(--danger-text);
 		margin: 0;
-	}
-
-	a {
-		color: var(--accent-text);
 	}
 </style>

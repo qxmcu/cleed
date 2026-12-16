@@ -109,14 +109,15 @@
 	}
 
 	legend {
+		margin-bottom: var(--space-2);
 		font-weight: 600;
-		margin-bottom: var(--space-3);
 	}
 
 	.group {
-		margin: var(--space-4) 0 var(--space-2);
+		margin: var(--space-3) 0 calc(-1 * var(--space-2));
 		color: var(--muted);
-		font-size: var(--text-secondary);
+		font-size: var(--text-caption);
+		font-weight: 550;
 	}
 
 	.chips {
@@ -126,18 +127,20 @@
 	}
 
 	.chip {
-		min-height: var(--tap);
-		padding: 0 var(--space-4);
-		border: 0;
-		border-radius: var(--radius-full);
-		background: var(--fill);
-		color: var(--text);
+		min-height: var(--control);
+		padding: 0 var(--space-3);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-button);
+		background: transparent;
+		color: var(--muted);
 		font: inherit;
+		font-size: var(--text-secondary);
 		cursor: pointer;
 	}
 
 	.chip:hover {
-		background: var(--hover);
+		border-color: var(--muted);
+		color: var(--text);
 	}
 
 	.chip:active {
@@ -145,8 +148,16 @@
 	}
 
 	.chip[aria-pressed='true'] {
-		background: var(--selected);
-		font-weight: 600;
+		border-color: var(--text);
+		background: var(--raised);
+		color: var(--text);
+		font-weight: 550;
+	}
+
+	@media (pointer: coarse) {
+		.chip {
+			min-height: var(--tap);
+		}
 	}
 
 	.chip:focus-visible {
@@ -162,7 +173,7 @@
 	}
 
 	.error {
-		color: var(--accent-text);
+		color: var(--danger-text);
 		margin: 0;
 	}
 </style>

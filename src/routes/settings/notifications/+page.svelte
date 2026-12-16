@@ -205,10 +205,6 @@
 		font-size: var(--text-secondary);
 	}
 
-	.muted a {
-		color: var(--accent-text);
-	}
-
 	.grid-wrap {
 		overflow-x: auto;
 	}

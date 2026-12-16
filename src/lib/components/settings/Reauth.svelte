@@ -30,7 +30,7 @@
 	<div class="list">
 		{#each providers as p (p)}
 			<a class="provider" href="/auth/{p}/start?{query}">
-				<ProviderLogo provider={p} />
+				<ProviderLogo provider={p} size={18} />
 				<span>Continue with {PROVIDER_LABELS[p]}</span>
 			</a>
 		{/each}
@@ -49,7 +49,7 @@
 	}
 
 	.error {
-		color: var(--accent-text);
+		color: var(--danger-text);
 	}
 
 	.list {
@@ -61,19 +61,35 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		min-height: 44px;
+		min-height: 48px;
 		padding: 0 var(--space-4);
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-button);
-		background: var(--raised);
 		color: var(--text);
+		font-weight: 550;
 		text-decoration: none;
 	}
 
+	.provider :global(svg) {
+		flex: none;
+		color: var(--muted);
+	}
+
 	.provider:hover {
+		border-color: var(--muted);
 		background: var(--hover);
+	}
+
+	.provider:hover :global(svg) {
+		color: var(--text);
 	}
 
 	.provider:active {
 		background: var(--pressed);
+	}
+
+	.provider:focus-visible {
+		outline: 2px solid var(--focus-ring);
+		outline-offset: 2px;
 	}
 </style>

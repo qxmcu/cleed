@@ -278,10 +278,9 @@
 
 	legend,
 	h2 {
-		font-weight: 600;
+		margin: 0 0 var(--space-1);
 		font-size: var(--text-body);
-		margin: 0 0 var(--space-2);
-		font-family: var(--font-body);
+		font-weight: 600;
 	}
 
 	.pair {
@@ -299,26 +298,22 @@
 	}
 
 	.legal {
-		background: var(--surface);
-		border-radius: var(--radius-card);
-		padding: var(--space-4);
 		display: grid;
 		gap: var(--space-3);
+		padding: var(--space-4);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-card);
 	}
 
 	.legal ul {
 		margin: 0;
-		padding-left: var(--space-5);
+		padding-left: var(--space-4);
 		display: grid;
 		gap: var(--space-1);
 	}
 
-	.legal a {
-		color: var(--accent-text);
-	}
-
 	.form-error {
-		color: var(--accent-text);
+		color: var(--danger-text);
 		margin: 0;
 	}
 </style>

@@ -184,7 +184,7 @@
 
 	.error {
 		margin: 0;
-		color: var(--accent-text);
+		color: var(--danger-text);
 	}
 
 	p {

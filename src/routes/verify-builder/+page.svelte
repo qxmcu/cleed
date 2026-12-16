@@ -287,7 +287,7 @@
 	}
 
 	.error {
-		color: var(--accent-text);
+		color: var(--danger-text);
 	}
 
 	.code {

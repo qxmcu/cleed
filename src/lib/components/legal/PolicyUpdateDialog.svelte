@@ -91,16 +91,12 @@
 		padding-left: var(--space-5);
 	}
 
-	a {
-		color: var(--accent-text);
-	}
-
 	.muted {
 		color: var(--muted);
 	}
 
 	.error {
-		color: var(--accent-text);
+		color: var(--danger-text);
 	}
 
 	.actions {

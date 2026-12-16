@@ -91,10 +91,6 @@
 		gap: var(--space-2);
 	}
 
-	a {
-		color: var(--accent-text);
-	}
-
 	.actions {
 		display: flex;
 		justify-content: flex-end;
