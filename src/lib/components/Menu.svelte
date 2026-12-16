@@ -193,8 +193,9 @@
 		display: grid;
 		min-width: 200px;
 		padding: var(--space-1);
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-card);
-		background: var(--raised);
+		background: var(--surface);
 	}
 
 	.menu.end {

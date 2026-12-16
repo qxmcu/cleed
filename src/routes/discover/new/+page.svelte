@@ -98,11 +98,7 @@
 <div class="page">
 	<h1>{data.draft?.listed ? 'Edit your listing' : 'List a build'}</h1>
 	{#if !data.builds.length}
-		<EmptyState
-			illustration="empty-feed"
-			title="No builds to list yet."
-			text="Post a build first, then list it on Discover."
-		>
+		<EmptyState title="No builds to list yet." text="Post a build first, then list it on Discover.">
 			{#snippet action()}<Button href="/new?type=build">Post a build</Button>{/snippet}
 		</EmptyState>
 	{:else}

@@ -1,20 +1,17 @@
-<!-- Empty state: illustration + title + one sentence + one action. -->
+<!-- Empty state: title + one sentence + one action, in a hairline box. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import Illustration, { type IllustrationName } from './Illustration.svelte';
 
 	type Props = {
-		illustration: IllustrationName;
 		title: string;
 		text?: string;
 		action?: Snippet;
 		headingLevel?: 1 | 2 | 3;
 	};
-	let { illustration, title, text, action, headingLevel = 2 }: Props = $props();
+	let { title, text, action, headingLevel = 2 }: Props = $props();
 </script>
 
 <section class="empty">
-	<Illustration name={illustration} />
 	<svelte:element this={`h${headingLevel}`} class="title">{title}</svelte:element>
 	{#if text}<p>{text}</p>{/if}
 	{#if action}<div class="action">{@render action()}</div>{/if}
@@ -23,22 +20,25 @@
 <style>
 	.empty {
 		display: grid;
-		justify-items: center;
-		gap: var(--space-3);
-		max-width: 420px;
-		margin: 0 auto;
-		padding: var(--space-6) var(--space-4);
-		text-align: center;
+		justify-items: start;
+		gap: var(--space-2);
+		padding: var(--space-5);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-card);
 	}
 
 	.title {
-		margin: var(--space-2) 0 0;
-		font-size: var(--text-small-heading);
+		margin: 0;
+		font-size: var(--text-body);
+		font-weight: 600;
+		letter-spacing: -0.01em;
 	}
 
 	p {
+		max-width: 52ch;
 		margin: 0;
 		color: var(--muted);
+		font-size: var(--text-secondary);
 	}
 
 	.action {

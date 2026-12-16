@@ -63,7 +63,6 @@
 	<h2 id="h">Notifications</h2>
 	{#if !s}
 		<EmptyState
-			illustration="server-error"
 			title="Couldn’t load your settings"
 			text="Something went wrong on our side. Try again in a minute."
 		>

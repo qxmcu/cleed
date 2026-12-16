@@ -41,6 +41,7 @@
 		width: max-content;
 		max-width: 240px;
 		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-input);
 		background: var(--raised);
 		color: var(--text);

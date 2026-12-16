@@ -193,7 +193,7 @@
 					<span class="spacer"></span>
 					{#if canRepost}
 						<Menu label="Repost or quote" items={repostMenu} onselect={(id) => onaction?.(id)}>
-							{#snippet trigger()}<Repeat2 size={20} strokeWidth={1.5} />{#if post.repostCount}<span
+							{#snippet trigger()}<Repeat2 size={18} strokeWidth={1.5} />{#if post.repostCount}<span
 										class="count"
 									>
 										{post.repostCount}
@@ -207,8 +207,8 @@
 						aria-pressed={post.bookmarked ?? false}
 						onclick={() => onaction?.('bookmark')}
 					>
-						{#if post.bookmarked}<BookmarkCheck size={20} strokeWidth={1.5} />{:else}<Bookmark
-								size={20}
+						{#if post.bookmarked}<BookmarkCheck size={18} strokeWidth={1.5} />{:else}<Bookmark
+								size={18}
 								strokeWidth={1.5}
 							/>{/if}
 					</button>
@@ -218,10 +218,10 @@
 						aria-label="Share"
 						onclick={() => onaction?.('share')}
 					>
-						<Share2 size={20} strokeWidth={1.5} />
+						<Share2 size={18} strokeWidth={1.5} />
 					</button>
 					<Menu label="More actions" items={menu} onselect={(id) => onaction?.(id)}>
-						{#snippet trigger()}<Ellipsis size={20} strokeWidth={1.5} />{/snippet}
+						{#snippet trigger()}<Ellipsis size={18} strokeWidth={1.5} />{/snippet}
 					</Menu>
 				</footer>
 			</div>
@@ -230,11 +230,17 @@
 {/if}
 
 <style>
+	/* A row in a list: hairline between rows, no fill. */
 	.card {
 		display: grid;
-		gap: var(--space-3);
-		padding: var(--space-4);
-		border-radius: var(--radius-card);
+		gap: var(--space-2);
+		padding: var(--space-4) 0;
+		border-bottom: 1px solid var(--rule);
+	}
+
+	.card.held {
+		padding-inline: var(--space-3);
+		border-radius: var(--radius);
 		background: var(--surface);
 	}
 
@@ -261,10 +267,7 @@
 	}
 
 	.held-note {
-		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-input);
-		background: var(--fill);
-		color: var(--muted);
+		color: var(--accent-text);
 	}
 
 	.layout {
@@ -274,6 +277,7 @@
 
 	.vote-col {
 		flex: none;
+		width: 40px;
 		margin-left: calc(-1 * var(--space-2));
 	}
 
@@ -308,7 +312,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		color: var(--text) !important;
-		font-weight: 600;
+		font-weight: 550;
 	}
 
 	.source {
@@ -331,7 +335,10 @@
 	.title {
 		margin: 0;
 		font-size: var(--text-small-heading);
+		font-weight: 600;
 		line-height: var(--leading-heading);
+		letter-spacing: var(--tracking-heading);
+		overflow-wrap: anywhere;
 	}
 
 	.title a {
@@ -344,15 +351,21 @@
 	}
 
 	.excerpt {
+		display: -webkit-box;
 		margin: 0;
+		overflow: hidden;
 		color: var(--muted);
+		font-size: var(--text-secondary);
+		line-height: 1.55;
 		overflow-wrap: anywhere;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
 	}
 
 	.brief {
-		padding: var(--space-3);
-		border-radius: var(--radius-input);
-		background: var(--fill);
+		padding: var(--space-1) 0 var(--space-1) var(--space-3);
+		border-left: 2px solid var(--rule-strong);
 		font-size: var(--text-secondary);
 	}
 
@@ -371,11 +384,9 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-1);
+		gap: 0;
 		min-width: 0;
-		margin-top: var(--space-1);
-		padding-top: var(--space-2);
-		border-top: 1px solid var(--rule);
+		margin: 0 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-2));
 	}
 
 	.spacer {
@@ -412,6 +423,7 @@
 		}
 
 		.vote-col {
+			width: 36px;
 			margin-left: calc(-1 * var(--space-3));
 		}
 	}

@@ -46,7 +46,6 @@
 	import type { loadPostRoute } from '#lib/server/post-route.ts';
 	import type { CommentView } from '#lib/server/content/comments.ts';
 	import type { loadBuildExtras } from '#lib/server/build-route.ts';
-	import Illustration from '../Illustration.svelte';
 	import FeedbackPanel from '../build/FeedbackPanel.svelte';
 	import OwnerBar from '../build/OwnerBar.svelte';
 	import CollabInvite from '../build/CollabInvite.svelte';
@@ -486,18 +485,14 @@
 		{#snippet content()}
 			{#if post.build}
 				<section class="build" aria-label="Build">
-					{#if extras}
+					{#if extras?.coverUrl}
 						<div class="cover">
-							{#if extras.coverUrl}
-								<img
-									src={extras.coverUrl}
-									alt="Cover for {post.build.name}"
-									width="1200"
-									height="630"
-								/>
-							{:else}
-								<Illustration name="empty-builds" size="sm" />
-							{/if}
+							<img
+								src={extras.coverUrl}
+								alt="Cover for {post.build.name}"
+								width="1200"
+								height="630"
+							/>
 						</div>
 					{/if}
 					<p class="one">{post.build.oneLiner}</p>

@@ -113,13 +113,11 @@
 {:else}
 	{#if props.canPost}
 		<EmptyState
-			illustration="import"
 			title="Add your first build"
 			text="Once setup is done, add a build from the editor, or verify as a Builder at /verify-builder to post builds straight away."
 		/>
 	{:else}
 		<EmptyState
-			illustration="import"
 			title="Builds come with Builder status"
 			text="Members under 18 post builds once they are verified as a Builder. Checking your repos can verify you now, or you can do it later at /verify-builder."
 		/>

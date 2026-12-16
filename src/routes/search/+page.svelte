@@ -162,18 +162,13 @@
 		<Tabs {tabs} active={data.type} label="Result types" />
 		{#if data.error}
 			<EmptyState
-				illustration="server-error"
 				title="Search isn’t working right now"
 				text="Something broke on our side. It's been logged."
 			>
 				{#snippet action()}<Button onclick={() => location.reload()}>Try again</Button>{/snippet}
 			</EmptyState>
 		{:else if empty}
-			<EmptyState
-				illustration="no-results"
-				title="No results for ‘{data.q}’"
-				text="Check spelling or try a broader word."
-			/>
+			<EmptyState title="No results for ‘{data.q}’" text="Check spelling or try a broader word." />
 		{:else if result}
 			{#if result.people.length}
 				<section aria-labelledby="people-h">

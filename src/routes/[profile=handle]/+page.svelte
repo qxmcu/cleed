@@ -436,7 +436,6 @@
 					{#if data.tab === 'builds' && data.builds}
 						{#if !data.builds.items.length}
 							<EmptyState
-								illustration="empty-builds"
 								title={data.own ? 'Show what you’ve built' : 'No builds yet'}
 								text={data.own ? 'Import from GitHub or post your first build.' : undefined}
 							>
@@ -471,7 +470,7 @@
 						{/if}
 					{:else if data.tab === 'posts' && data.posts}
 						{#if !data.posts.items.length}
-							<EmptyState illustration="post" title="No posts yet" />
+							<EmptyState title="No posts yet" />
 						{:else}
 							<ul class="plain">
 								{#each [...data.posts.items, ...extraPosts] as post (post.id)}
@@ -495,7 +494,6 @@
 							<Career entries={careerEntries.filter((e) => e.kind !== 'skill')} own={data.own} />
 						{:else}
 							<EmptyState
-								illustration="empty-builds"
 								title={data.own ? 'Add your experience and education' : 'Nothing here yet'}
 								text={data.own ? 'Add entries by hand or import them from LinkedIn.' : undefined}
 							>
@@ -521,10 +519,7 @@
 								{/each}
 							</ul>
 						{:else}
-							<EmptyState
-								illustration="empty-builds"
-								title={data.own ? 'Add up to 5 skills' : 'No skills listed'}
-							>
+							<EmptyState title={data.own ? 'Add up to 5 skills' : 'No skills listed'}>
 								{#snippet action()}
 									{#if data.own}<Button href="/settings/profile#career">Add skills</Button>{/if}
 								{/snippet}
@@ -532,7 +527,7 @@
 						{/if}
 					{:else if data.tab === 'feedback' && data.feedback}
 						{#if !data.feedback.items.length}
-							<EmptyState illustration="empty-builds" title="No public feedback yet" />
+							<EmptyState title="No public feedback yet" />
 						{:else}
 							<ul class="plain">
 								{#each [...data.feedback.items, ...extraFeedback] as f (f.id)}

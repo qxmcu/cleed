@@ -253,7 +253,6 @@
 			{/if}
 			{#if !items.length}
 				<EmptyState
-					illustration="empty-feed"
 					title="The queue is clear"
 					text={filter === 'all'
 						? 'Nothing needs a human right now.'

@@ -85,7 +85,6 @@
 
 	{#if data.failed || !data.list}
 		<EmptyState
-			illustration="server-error"
 			title="Couldn’t load builds"
 			text="Something went wrong on our side. Try again in a moment."
 		>
@@ -93,7 +92,6 @@
 		</EmptyState>
 	{:else if !items.length}
 		<EmptyState
-			illustration="empty-feed"
 			title={data.period === 'all' || data.period === 'new'
 				? 'No builds listed yet.'
 				: 'No builds listed in this period yet.'}

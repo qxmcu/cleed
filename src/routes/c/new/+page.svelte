@@ -116,11 +116,7 @@
 <section class="create" aria-labelledby="create-h">
 	<h1 id="create-h">Create a community</h1>
 	{#if !data.eligibility.ok}
-		<EmptyState
-			illustration="glass-box"
-			title="You can’t create a community yet"
-			text={data.eligibility.reason ?? ''}
-		>
+		<EmptyState title="You can’t create a community yet" text={data.eligibility.reason ?? ''}>
 			{#snippet action()}<Button href="/c">Browse communities</Button>{/snippet}
 		</EmptyState>
 	{:else if step === 'edit'}

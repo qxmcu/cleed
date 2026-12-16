@@ -79,7 +79,7 @@
 <div class="wrap">
 	<h1>Download your data</h1>
 	{#if phase === 'error'}
-		<EmptyState illustration="server-error" title="Couldn’t build the export" text={error ?? ''}>
+		<EmptyState title="Couldn’t build the export" text={error ?? ''}>
 			{#snippet action()}<Button onclick={run}>Try again</Button>{/snippet}
 		</EmptyState>
 	{:else}

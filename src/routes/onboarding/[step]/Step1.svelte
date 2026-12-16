@@ -148,7 +148,6 @@
 
 {#if refusal}
 	<EmptyState
-		illustration={refusal.code === 'pending_expired' ? 'rate-limited' : 'teen-waiting'}
 		title={refusal.code === 'under_14'
 			? 'Cleed is for ages 14+'
 			: refusal.code === 'teen_closed'

@@ -137,23 +137,17 @@
 
 	{#if data.failed}
 		<EmptyState
-			illustration="server-error"
 			title="News isn’t loading right now"
 			text="Something broke on our side. It's been logged."
 		>
 			{#snippet action()}<Button onclick={() => location.reload()}>Try again</Button>{/snippet}
 		</EmptyState>
 	{:else if data.page?.noInterests}
-		<EmptyState
-			illustration="empty-feed"
-			title="Pick a few interests"
-			text="For you ranks news by the topics you follow."
-		>
+		<EmptyState title="Pick a few interests" text="For you ranks news by the topics you follow.">
 			{#snippet action()}<Button href="/settings/preferences">Choose interests</Button>{/snippet}
 		</EmptyState>
 	{:else if !items.length}
 		<EmptyState
-			illustration="no-results"
 			title={data.tab === 'discussed' ? 'No discussions yet' : 'No news for these filters'}
 			text={data.tab === 'discussed'
 				? 'Start one with Discuss on any news item.'

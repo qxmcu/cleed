@@ -67,7 +67,6 @@
 	<h2 id="h">Connections</h2>
 	{#if !data.connected}
 		<EmptyState
-			illustration="server-error"
 			title="Couldn’t load your connections"
 			text="Something went wrong on our side. Try again in a minute."
 		>

@@ -51,72 +51,88 @@
 <style>
 	.tabs {
 		display: flex;
-		min-width: 0;
+		gap: var(--space-5);
 		max-width: 100%;
-		gap: var(--space-1);
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
 
+	.tabs::-webkit-scrollbar {
+		display: none;
+	}
+
+	.page {
+		border-bottom: 1px solid var(--rule);
+	}
+
 	.tab {
+		position: relative;
 		display: inline-flex;
 		flex: none;
 		align-items: center;
 		gap: var(--space-2);
 		min-height: var(--tap);
-		padding: 0 var(--space-3);
+		padding: 0;
 		border: 0;
-		border-radius: var(--radius-button);
 		background: transparent;
 		color: var(--muted);
+		font: inherit;
 		font-size: var(--text-secondary);
-		font-weight: 500;
+		font-weight: 450;
 		text-decoration: none;
 		white-space: nowrap;
 		cursor: pointer;
-		transition: background-color var(--motion-fast) var(--ease);
 	}
 
 	.tab:hover {
-		background: var(--hover);
 		color: var(--text);
-	}
-
-	.tab:active {
-		background: var(--pressed);
+		text-decoration: none;
 	}
 
 	.tab.active {
-		background: var(--selected);
 		color: var(--text);
-		font-weight: 600;
+		font-weight: 550;
 	}
 
+	.page .tab.active::after {
+		position: absolute;
+		right: 0;
+		bottom: -1px;
+		left: 0;
+		height: 2px;
+		background: var(--accent);
+		content: '';
+	}
+
+	/* Segmented: a row of small text options, the chosen one on a raised fill. */
 	.segmented {
-		display: inline-flex;
-		max-width: 100%;
-		overflow-x: auto;
-		scrollbar-width: none;
-		padding: var(--space-1);
-		border-radius: var(--radius-button);
-		background: var(--fill);
+		gap: 2px;
 	}
 
 	.segmented .tab {
-		min-height: 36px;
+		min-height: var(--control-sm);
+		padding: 0 var(--space-3);
+		border-radius: var(--radius);
+	}
+
+	.segmented .tab:hover {
+		background: var(--hover);
+	}
+
+	.segmented .tab.active {
+		background: var(--raised);
 	}
 
 	.count {
 		display: inline-grid;
 		place-items: center;
-		min-width: 20px;
-		height: 20px;
-		padding: 0 var(--space-1);
-		border-radius: var(--radius-full);
+		min-width: 18px;
+		height: 18px;
+		padding: 0 5px;
+		border-radius: var(--radius-sm);
 		background: var(--fill);
-		color: var(--text);
-		font-size: var(--text-caption);
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
+		color: var(--muted);
+		font-size: 11px;
+		font-weight: 500;
 	}
 </style>

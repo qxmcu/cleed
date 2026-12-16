@@ -37,7 +37,6 @@
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import Banner from '#lib/components/Banner.svelte';
 	import SuspendedPage from '#lib/components/SuspendedPage.svelte';
-	import Illustration, { type IllustrationName } from '#lib/components/Illustration.svelte';
 	import { BADGES, FLAIRS, MARKS, type BadgeKind } from '#lib/shared/catalog.ts';
 	import type { PostCardData } from '#lib/shared/view-types.ts';
 
@@ -190,26 +189,8 @@
 		{ label: 'Deleted by author', post: { ...basePost, id: 'p9', status: 'deleted' } }
 	];
 
-	const md = `<h2>What I built</h2><p>A tiny CLI that reads the <a href="https://mausam.imd.gov.in">IMD</a> feed. Some <code>inline code</code> and a <span class="masked">f***</span> masked word.</p><ul><li>Rust + reqwest</li><li>Runs on a Raspberry Pi</li></ul><ol><li>Fetch</li><li>Parse</li></ol><blockquote><p>Ship small, ship often.</p></blockquote><table><thead><tr><th>District</th><th>Alert</th></tr></thead><tbody><tr><td>Ernakulam</td><td>Orange</td></tr><tr><td>Idukki</td><td>Red</td></tr></tbody></table><pre><code><span class="tok-kw">fn</span> <span class="tok-fn">main</span>() {\n    <span class="tok-kw">let</span> n = <span class="tok-num">42</span>;\n    println!(<span class="tok-str">"alerts: {}"</span>, n); <span class="tok-com">// done</span>\n}</code></pre><pre><code>${Array.from({ length: 40 }, (_, i) => `line ${i + 1}`).join('\n')}</code></pre><a class="embed" href="https://github.com/qxmcu/cleed" rel="noopener nofollow ugc">github.com/qxmcu/cleed: open-source code for Cleed</a>`;
+	const md = `<h2>What I built</h2><p>A tiny CLI that reads the <a href="https://mausam.imd.gov.in">IMD</a> feed. Some <code>inline code</code> and a <span class="masked">f***</span> masked word.</p><ul><li>Rust + reqwest</li><li>Runs on a Raspberry Pi</li></ul><ol><li>Fetch</li><li>Parse</li></ol><blockquote><p>Ship small, ship often.</p></blockquote><table><thead><tr><th>District</th><th>Alert</th></tr></thead><tbody><tr><td>Ernakulam</td><td>Orange</td></tr><tr><td>Idukki</td><td>Red</td></tr></tbody></table><pre><code><span class="tok-kw">fn</span> <span class="tok-fn">main</span>() {\n    <span class="tok-kw">let</span> n = <span class="tok-num">42</span>;\n    println!(<span class="tok-str">"alerts: {}"</span>, n); <span class="tok-com">// done</span>\n}</code></pre><pre><code>${Array.from({ length: 40 }, (_, i) => `line ${i + 1}`).join('\n')}</code></pre><a class="embed" href="https://example.com/monsoon-alerts" rel="noopener nofollow ugc">example.com/monsoon-alerts: Monsoon Alerts CLI</a>`;
 
-	const ILLUSTRATIONS: IllustrationName[] = [
-		'hero',
-		'import',
-		'post',
-		'feedback',
-		'empty-feed',
-		'empty-builds',
-		'empty-notifications',
-		'no-results',
-		'not-found',
-		'server-error',
-		'rate-limited',
-		'welcome',
-		'teen-waiting',
-		'suspended',
-		'ship-friday',
-		'glass-box'
-	];
 	const REPORT_REASONS = [
 		{ value: 'spam', label: 'Spam or scam' },
 		{ value: 'attack', label: 'Attacks a person' },
@@ -758,11 +739,7 @@
 			<div class="stack"><Skeleton variant="row" /><Skeleton variant="row" /></div>
 			<Skeleton variant="profile" />
 		</div>
-		<EmptyState
-			illustration="empty-feed"
-			title="Nothing here yet"
-			text="Follow a few builders and their posts land here."
-		>
+		<EmptyState title="Nothing here yet" text="Follow a few builders and their posts land here.">
 			{#snippet action()}<Button>Find people</Button>{/snippet}
 		</EmptyState>
 		<div class="grid">
@@ -845,16 +822,6 @@
 			/>
 		</div>
 		<div class="row"><Button needsNetwork>Post build (needs network)</Button></div>
-	</section>
-
-	<section aria-labelledby="h-ill">
-		<h2 id="h-ill">Illustrations (16 placeholders)</h2>
-		<div class="ills">
-			{#each ILLUSTRATIONS as n (n)}<figure>
-					<Illustration name={n} size="sm" />
-					<figcaption>{n}</figcaption>
-				</figure>{/each}
-		</div>
 	</section>
 </main>
 
@@ -986,11 +953,5 @@
 		padding: var(--space-4);
 		border-radius: var(--radius-card);
 		background: var(--surface);
-	}
-
-	.ills {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-		gap: var(--space-4);
 	}
 </style>

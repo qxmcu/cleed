@@ -56,21 +56,15 @@
 	<Tabs {tabs} active={data.tab} label="Saved items" />
 	{#if data.failed}
 		<EmptyState
-			illustration="server-error"
 			title="Bookmarks aren’t loading"
 			text="Something broke on our side. It's been logged."
 		>
 			{#snippet action()}<Button onclick={() => location.reload()}>Try again</Button>{/snippet}
 		</EmptyState>
 	{:else if data.tab === 'posts' && !posts.length}
-		<EmptyState
-			illustration="empty-feed"
-			title="Nothing saved yet"
-			text="Tap the bookmark on any post to keep it here."
-		/>
+		<EmptyState title="Nothing saved yet" text="Tap the bookmark on any post to keep it here." />
 	{:else if data.tab === 'news' && !news.length}
 		<EmptyState
-			illustration="empty-feed"
 			title="No saved stories"
 			text="Bookmark a story on the News page to read it later."
 		/>

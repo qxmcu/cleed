@@ -106,7 +106,6 @@
 
 	{#if !s}
 		<EmptyState
-			illustration="server-error"
 			title="Couldn’t load your Builder status"
 			text="Something went wrong on our side. Try again in a minute."
 		>
@@ -114,7 +113,6 @@
 		</EmptyState>
 	{:else if s.isBuilder}
 		<EmptyState
-			illustration="welcome"
 			title="You’re a Builder"
 			text={data.checked
 				? 'Your repos passed the check.'

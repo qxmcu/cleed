@@ -119,7 +119,6 @@
 
 	{#if data.failed}
 		<EmptyState
-			illustration="server-error"
 			title="Communities aren’t loading"
 			text="Something broke on our side. It's been logged."
 		>
@@ -127,7 +126,6 @@
 		</EmptyState>
 	{:else if !items.length}
 		<EmptyState
-			illustration="no-results"
 			title={data.q ? `No communities match ‘${data.q}’` : 'No communities here yet'}
 			text="Try another word or category."
 		/>

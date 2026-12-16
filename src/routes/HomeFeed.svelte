@@ -8,6 +8,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ArrowUp, Rocket, Trophy } from '@lucide/svelte';
+	import { SHOW_SHIP_FRIDAY } from '#lib/shared/features.ts';
 	import Tabs from '#lib/components/Tabs.svelte';
 	import FlairChip from '#lib/components/FlairChip.svelte';
 	import Toggle from '#lib/components/Toggle.svelte';
@@ -206,9 +207,11 @@
 		<span>What did you ship today?</span>
 	</a>
 
-	<!-- Phones have no left nav, so Ship Friday and Discover builds get their own links here. -->
+	<!-- Phones have no left nav, so Discover builds (and Ship Friday, when shown) get links here. -->
 	<nav class="phone-links" aria-label="Explore builds">
-		<a href="/ship-friday"><Rocket size={16} strokeWidth={1.5} aria-hidden="true" />Ship Friday</a>
+		{#if SHOW_SHIP_FRIDAY}<a href="/ship-friday">
+				<Rocket size={16} strokeWidth={1.5} aria-hidden="true" />Ship Friday
+			</a>{/if}
 		<a href="/discover"><Trophy size={16} strokeWidth={1.5} aria-hidden="true" />Discover builds</a>
 	</nav>
 
@@ -226,6 +229,14 @@
 
 	<div class="filters" role="group" aria-label="Filters">
 		<div class="chips">
+			<button
+				type="button"
+				class="all"
+				aria-pressed={props.flairs.length === 0}
+				onclick={() => props.flairs.length && clearFilters()}
+			>
+				All
+			</button>
 			{#each FLAIRS as f (f.id)}
 				<FlairChip
 					flair={f.id}
@@ -236,6 +247,7 @@
 			{/each}
 		</div>
 		{#if props.canSeeMature}
+			<span class="divider" aria-hidden="true"></span>
 			<Toggle
 				checked={props.hideMature}
 				onchange={(on) => navigate({ mature: on ? 'hide' : null })}
@@ -258,7 +270,6 @@
 
 	{#if props.feedError}
 		<EmptyState
-			illustration="server-error"
 			title="Couldn’t load the feed"
 			text="Something went wrong on our side. Try again in a minute."
 		>
@@ -308,13 +319,13 @@
 		<p class="muted">Posts here are hidden by your mutes and blocks.</p>
 		<LoadMore hasMore loading={loadingMore} error={moreError} onmore={more} />
 	{:else if items.length === 0 && filtered}
-		<EmptyState illustration="no-results" title="Nothing with these filters.">
+		<EmptyState title="Nothing with these filters.">
 			{#snippet action()}
 				<Button onclick={clearFilters}>Clear filters</Button>
 			{/snippet}
 		</EmptyState>
 	{:else if items.length === 0}
-		<EmptyState illustration="empty-feed" title="Nothing here yet.">
+		<EmptyState title="Nothing here yet.">
 			{#snippet action()}
 				<Button href="/new">What did you ship today?</Button>
 			{/snippet}
@@ -364,28 +375,27 @@
 	.feed {
 		display: grid;
 		gap: var(--space-4);
-		padding: var(--space-4) 0 var(--space-7);
 		min-width: 0;
+		padding-bottom: var(--space-7);
 	}
 
 	.composer {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		min-height: var(--tap);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--surface);
+		min-height: 52px;
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
+		background: var(--well);
 		color: var(--muted);
+		font-size: var(--text-secondary);
 		text-decoration: none;
 	}
 
 	.composer:hover {
-		background: var(--hover);
-	}
-
-	.composer:active {
-		background: var(--pressed);
+		border-color: var(--rule-strong);
+		text-decoration: none;
 	}
 
 	.composer:focus-visible {
@@ -394,37 +404,23 @@
 	}
 
 	.phone-links {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-2);
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-4);
 	}
 
 	.phone-links a {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
-		justify-content: center;
 		gap: var(--space-2);
 		min-height: var(--tap);
-		padding: 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--surface);
-		color: var(--text);
-		font-size: 14px;
-		font-weight: 600;
+		color: var(--muted);
+		font-size: var(--text-secondary);
 		text-decoration: none;
 	}
 
 	.phone-links a:hover {
-		background: var(--hover);
-	}
-
-	.phone-links a:active {
-		background: var(--pressed);
-	}
-
-	.phone-links a:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
+		color: var(--text);
 	}
 
 	@media (width >= 768px) {
@@ -434,22 +430,84 @@
 	}
 
 	.filters {
-		display: grid;
-		gap: var(--space-3);
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
 		min-width: 0;
+		margin-top: calc(-1 * var(--space-2));
 	}
 
 	.chips {
 		display: flex;
-		gap: var(--space-2);
+		flex: 1;
+		gap: 2px;
+		min-width: 0;
 		overflow-x: auto;
-		padding-bottom: var(--space-1);
 		scrollbar-width: none;
+	}
+
+	.chips::-webkit-scrollbar {
+		display: none;
+	}
+
+	@media (width >= 768px) {
+		.filters {
+			flex-wrap: wrap;
+		}
+
+		.chips {
+			flex-wrap: wrap;
+			overflow: visible;
+		}
+	}
+
+	.all {
+		position: relative;
+		flex: none;
+		min-height: var(--control-sm);
+		padding: 0 var(--space-3);
+		border: 0;
+		border-radius: var(--radius);
+		background: transparent;
+		color: var(--muted);
+		font: inherit;
+		font-size: var(--text-secondary);
+		cursor: pointer;
+	}
+
+	.all::before {
+		position: absolute;
+		inset: -7px 0;
+		content: '';
+	}
+
+	.all:hover {
+		background: var(--hover);
+		color: var(--text);
+	}
+
+	.all[aria-pressed='true'] {
+		background: var(--raised);
+		color: var(--text);
+		font-weight: 550;
+	}
+
+	.divider {
+		flex: none;
+		width: 1px;
+		height: 20px;
+		background: var(--rule);
+	}
+
+	.filters :global(.toggle),
+	.filters :global(label) {
+		flex: none;
+		font-size: var(--text-secondary);
 	}
 
 	.pill-slot {
 		position: sticky;
-		top: var(--space-3);
+		top: calc(var(--topbar-height) + var(--space-3));
 		z-index: var(--z-menu);
 		display: flex;
 		justify-content: center;
@@ -460,19 +518,20 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-1);
-		min-height: var(--tap);
+		min-height: 36px;
 		padding: 0 var(--space-4);
 		border: 0;
-		border-radius: var(--radius-full);
-		background: var(--accent);
-		color: var(--on-accent);
+		border-radius: var(--radius);
+		background: var(--primary);
+		color: var(--on-primary);
 		font: inherit;
-		font-weight: 600;
+		font-size: var(--text-secondary);
+		font-weight: 550;
 		cursor: pointer;
 	}
 
 	.pill:hover {
-		background: var(--accent-pressed);
+		background: var(--primary-hover);
 	}
 
 	.pill:focus-visible {
@@ -482,30 +541,28 @@
 
 	.list {
 		display: grid;
-		gap: var(--space-3);
+		border-top: 1px solid var(--rule);
 	}
 
 	.suggest h2 {
-		font-family: var(--font-heading);
-		font-size: var(--text-small-heading);
 		margin: 0 0 var(--space-3);
+		font-size: var(--text-small-heading);
 	}
 
 	.suggest ul {
-		list-style: none;
-		margin: 0 0 var(--space-5);
-		padding: 0;
 		display: grid;
-		gap: var(--space-2);
+		margin: 0 0 var(--space-6);
+		padding: 0;
+		border-top: 1px solid var(--rule);
+		list-style: none;
 	}
 
 	.suggest li {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		padding: var(--space-3);
-		border-radius: var(--radius-card);
-		background: var(--surface);
+		padding: var(--space-3) 0;
+		border-bottom: 1px solid var(--rule);
 	}
 
 	.who {
@@ -515,8 +572,13 @@
 	}
 
 	.who a {
-		font-weight: 600;
 		color: inherit;
+		font-weight: 550;
+		text-decoration: none;
+	}
+
+	.who a:hover {
+		text-decoration: underline;
 	}
 
 	.muted {

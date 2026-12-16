@@ -56,7 +56,6 @@
 <div class="wrap">
 	{#if done}
 		<EmptyState
-			illustration="glass-box"
 			headingLevel={1}
 			title={done === 'approved' ? 'Approved' : 'Declined'}
 			text={done === 'approved'
@@ -65,7 +64,6 @@
 		/>
 	{:else if data.view.state !== 'open'}
 		<EmptyState
-			illustration="teen-waiting"
 			headingLevel={1}
 			title={data.view.state === 'expired'
 				? 'This link has expired'

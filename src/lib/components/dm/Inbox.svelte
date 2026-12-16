@@ -81,7 +81,6 @@
 		<p class="error" role="alert">Couldn’t load your messages. Check your connection and reload.</p>
 	{:else if !items.length}
 		<EmptyState
-			illustration="empty-notifications"
 			headingLevel={2}
 			title={folder === 'requests' ? 'No requests' : 'No messages yet'}
 			text={folder === 'requests'

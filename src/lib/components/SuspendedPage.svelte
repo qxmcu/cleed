@@ -1,6 +1,5 @@
 <!-- Suspended / banned: reason category, date, appeal button, export-your-data link. -->
 <script lang="ts">
-	import Illustration from './Illustration.svelte';
 	import Button from './Button.svelte';
 
 	type Props = {
@@ -15,7 +14,6 @@
 </script>
 
 <section class="system" aria-labelledby="suspended-title">
-	<Illustration name="suspended" size="md" />
 	<h1 id="suspended-title">
 		{kind === 'banned' ? 'This account is banned' : 'This account is suspended'}
 	</h1>
@@ -40,15 +38,15 @@
 <style>
 	.system {
 		display: grid;
-		justify-items: center;
+		justify-items: start;
 		gap: var(--space-3);
-		padding: var(--space-7) var(--space-4);
-		text-align: center;
+		max-width: var(--max-text);
+		padding: var(--space-8) 0 var(--space-7);
 	}
 
 	h1 {
-		margin: var(--space-3) 0 0;
-		font-size: var(--text-section);
+		margin: 0;
+		font-size: var(--text-page-title);
 	}
 
 	dl {
@@ -57,10 +55,9 @@
 		gap: var(--space-1) var(--space-4);
 		margin: 0;
 		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
 		font-size: var(--text-secondary);
-		text-align: left;
 	}
 
 	dt {

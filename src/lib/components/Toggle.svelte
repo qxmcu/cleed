@@ -80,12 +80,12 @@
 	.switch {
 		position: relative;
 		flex: none;
-		width: 44px;
-		height: 26px;
+		width: 36px;
+		height: 20px;
 		padding: 0;
 		border: 0;
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		border-radius: var(--radius);
+		background: var(--raised);
 		cursor: pointer;
 		transition: background-color var(--motion-fast) var(--ease);
 	}
@@ -94,19 +94,15 @@
 		/* invisible tap area to reach 44 px */
 		content: '';
 		position: absolute;
-		inset: -9px 0;
+		inset: -12px -4px;
 	}
 
 	.switch:hover:not(:disabled) {
-		background: var(--hover);
-	}
-
-	.switch:active:not(:disabled) {
-		background: var(--pressed);
+		background: var(--raised-hover);
 	}
 
 	.switch[aria-checked='true'] {
-		background: var(--tone-olive);
+		background: var(--accent);
 	}
 
 	.switch:disabled {
@@ -117,21 +113,28 @@
 		position: absolute;
 		top: 3px;
 		left: 3px;
-		width: 20px;
-		height: 20px;
-		border-radius: var(--radius-full);
+		width: 14px;
+		height: 14px;
+		border-radius: var(--radius-sm);
 		background: var(--muted);
 		transition: transform var(--motion-fast) var(--ease);
 	}
 
 	.switch[aria-checked='true'] .knob {
 		background: var(--on-accent);
-		transform: translateX(18px);
+		transform: translateX(16px);
 	}
 
 	.error {
 		margin: 0;
 		color: var(--danger-text);
 		font-size: var(--text-caption);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.switch,
+		.knob {
+			transition: none;
+		}
 	}
 </style>

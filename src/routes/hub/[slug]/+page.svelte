@@ -130,7 +130,6 @@
 		<h2 id="tl-title">Timeline</h2>
 		{#if !data.timeline.items.length}
 			<EmptyState
-				illustration="empty-builds"
 				title="Nothing here yet"
 				text={data.isOwner
 					? 'Post a devlog or add an existing build to start the timeline.'

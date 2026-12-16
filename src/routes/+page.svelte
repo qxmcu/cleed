@@ -8,8 +8,11 @@
 
 <svelte:head>
 	{#if data.view === 'landing'}
-		<title>cleed. Show what you've built.</title>
-		<meta name="description" content="Real feedback from builders. No ads, no clout games." />
+		<title>cleed.</title>
+		<meta
+			name="description"
+			content="A place to share what you're building and get feedback on it."
+		/>
 	{/if}
 </svelte:head>
 

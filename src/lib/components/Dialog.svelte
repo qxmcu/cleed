@@ -106,7 +106,7 @@
 		width: min(100% - 2 * var(--space-4), 480px);
 		max-height: min(100dvh - 2 * var(--space-6), 720px);
 		padding: 0;
-		border: 0;
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-card);
 		background: var(--surface);
 		color: var(--text);

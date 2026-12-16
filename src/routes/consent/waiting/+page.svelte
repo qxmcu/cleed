@@ -37,7 +37,6 @@
 
 <div class="wrap">
 	<EmptyState
-		illustration="teen-waiting"
 		headingLevel={1}
 		title="We've emailed your parent or guardian"
 		text="Until they approve, you can read everything but can't post."

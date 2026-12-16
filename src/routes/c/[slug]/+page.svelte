@@ -436,20 +436,15 @@
 		<Tabs variant="segmented" tabs={sorts} active={data.sort} label="Sort posts" />
 		{#if data.failed}
 			<EmptyState
-				illustration="server-error"
 				title="Posts aren’t loading"
 				text="Something broke on our side. It's been logged."
 			>
 				{#snippet action()}<Button onclick={() => location.reload()}>Try again</Button>{/snippet}
 			</EmptyState>
 		{:else if blocked}
-			<EmptyState
-				illustration="empty-feed"
-				title="Community blocked"
-				text="Unblock it to see its posts again."
-			/>
+			<EmptyState title="Community blocked" text="Unblock it to see its posts again." />
 		{:else if !items.length && !pinned.length}
-			<EmptyState illustration="empty-feed" title="Be the first to post" text="Nothing here yet." />
+			<EmptyState title="Be the first to post" text="Nothing here yet." />
 		{:else}
 			{#if pinned.length}
 				<h2 class="visually-hidden">Pinned</h2>

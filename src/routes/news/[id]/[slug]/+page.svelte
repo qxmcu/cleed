@@ -108,12 +108,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<EmptyState
-				headingLevel={3}
-				illustration="empty-feed"
-				title="No discussions yet"
-				text="Be the first to start one."
-			/>
+			<EmptyState headingLevel={3} title="No discussions yet" text="Be the first to start one." />
 		{/if}
 	</section>
 </article>

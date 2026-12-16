@@ -73,25 +73,23 @@
 		flex: none;
 		display: grid;
 		place-items: center;
-		width: 22px;
-		height: 22px;
-		margin-top: 1px;
-		border-radius: var(--radius-input);
-		background: var(--fill);
-		color: var(--text);
+		width: 18px;
+		height: 18px;
+		margin-top: 2px;
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		background: var(--well);
+		color: var(--on-primary);
 		transition: background-color var(--motion-fast) var(--ease);
 	}
 
 	.check:hover .box {
-		background: var(--hover);
-	}
-
-	.check:active .box {
-		background: var(--pressed);
+		border-color: var(--muted);
 	}
 
 	input:checked + .box {
-		background: var(--selected);
+		border-color: var(--primary);
+		background: var(--primary);
 	}
 
 	input:focus-visible + .box {
@@ -100,7 +98,7 @@
 	}
 
 	input[aria-invalid='true'] + .box {
-		background: var(--selected);
+		border-color: var(--danger-text);
 	}
 
 	.text {
@@ -108,7 +106,7 @@
 	}
 
 	.error {
-		margin: 0 0 0 calc(22px + var(--space-3));
+		margin: 0 0 0 calc(18px + var(--space-3));
 		color: var(--danger-text);
 		font-size: var(--text-caption);
 	}

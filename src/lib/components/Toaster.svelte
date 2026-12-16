@@ -57,6 +57,7 @@
 		width: min(100%, 440px);
 		min-height: var(--tap);
 		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-card);
 		background: var(--raised);
 		color: var(--text);

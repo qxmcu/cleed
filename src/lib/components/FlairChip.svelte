@@ -1,6 +1,6 @@
 <!--
-  Flair chip: 8 flairs sharing 5 accents. Display mode (a label) or toggle mode
-  (a button with aria-pressed). States: default, selected (check + semibold), disabled.
+  Flair chip: display mode (a quiet text label) or toggle mode (a button with aria-pressed).
+  States: default, selected (raised fill + check), disabled. No colour coding.
 -->
 <script lang="ts">
 	import { Check } from '@lucide/svelte';
@@ -18,67 +18,53 @@
 </script>
 
 {#if selectable}
-	<button
-		type="button"
-		class="chip flair-{flair}"
-		class:selected
-		aria-pressed={selected}
-		{disabled}
-		{onclick}
-	>
-		<span class="dot" aria-hidden="true"></span>
+	<button type="button" class="chip" class:selected aria-pressed={selected} {disabled} {onclick}>
 		{#if selected}<Check size={14} strokeWidth={2} aria-hidden="true" />{/if}
 		{label}
 	</button>
 {:else}
-	<span class="chip static flair-{flair}"><span class="dot" aria-hidden="true"></span>{label}</span>
+	<span class="chip static">{label}</span>
 {/if}
 
 <style>
 	.chip {
-		--flair: var(--muted);
-
+		position: relative;
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-2);
-		min-height: 36px;
+		gap: var(--space-1);
+		min-height: var(--control-sm);
 		padding: 0 var(--space-3);
 		border: 0;
-		border-radius: var(--radius-full);
-		background: var(--fill);
-		color: var(--text);
-		font-size: var(--text-caption);
-		font-weight: 500;
+		border-radius: var(--radius);
+		background: transparent;
+		color: var(--muted);
+		font: inherit;
+		font-size: var(--text-secondary);
+		font-weight: 450;
 		white-space: nowrap;
 		cursor: pointer;
 		transition: background-color var(--motion-fast) var(--ease);
 	}
 
 	.chip.static {
-		min-height: 26px;
+		min-height: 20px;
+		padding: 0 6px;
+		border-radius: var(--radius-sm);
+		background: var(--fill);
+		font-size: var(--text-caption);
 		cursor: default;
 	}
 
-	button.chip {
-		position: relative;
-	}
-
 	button.chip::before {
-		/* invisible 44 px tap area */
+		/* 44 px tap area */
 		content: '';
 		position: absolute;
-		inset: -4px 0;
-	}
-
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: var(--radius-full);
-		background: var(--flair);
+		inset: -7px 0;
 	}
 
 	button.chip:hover:not(:disabled) {
 		background: var(--hover);
+		color: var(--text);
 	}
 
 	button.chip:active:not(:disabled) {
@@ -86,8 +72,9 @@
 	}
 
 	.chip.selected {
-		background: var(--selected);
-		font-weight: 600;
+		background: var(--raised);
+		color: var(--text);
+		font-weight: 550;
 	}
 
 	.chip:disabled {
@@ -95,35 +82,9 @@
 		cursor: not-allowed;
 	}
 
-	.flair-show_and_tell {
-		--flair: var(--flair-show-and-tell);
-	}
-
-	.flair-devlog {
-		--flair: var(--flair-devlog);
-	}
-
-	.flair-engineering {
-		--flair: var(--flair-engineering);
-	}
-
-	.flair-design {
-		--flair: var(--flair-design);
-	}
-
-	.flair-ai_workflow {
-		--flair: var(--flair-ai-workflow);
-	}
-
-	.flair-discussion {
-		--flair: var(--flair-discussion);
-	}
-
-	.flair-ask {
-		--flair: var(--flair-ask);
-	}
-
-	.flair-news {
-		--flair: var(--flair-news);
+	@media (prefers-reduced-motion: reduce) {
+		.chip {
+			transition: none;
+		}
 	}
 </style>

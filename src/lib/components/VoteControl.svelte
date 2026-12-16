@@ -165,13 +165,12 @@
 		min-width: 2ch;
 		color: var(--text);
 		font-size: var(--text-secondary);
-		font-weight: 600;
+		font-weight: 550;
 		font-variant-numeric: tabular-nums;
 		text-align: center;
 	}
 
 	.up .upbtn {
-		background: var(--selected);
 		color: var(--accent-text);
 	}
 
@@ -180,7 +179,6 @@
 	}
 
 	.down .downbtn {
-		background: var(--selected);
 		color: var(--text);
 	}
 

@@ -1,12 +1,11 @@
 <!--
-  Build card. Variants: large (featured), compact (lists). With cover or without (illustrated
-  placeholder). Status: Idea / WIP / Launched.
+  Build card. Variants: large (featured), compact (lists). With cover or without (a plain
+  placeholder with the build's initial). Status: Idea / WIP / Launched.
 -->
 <script lang="ts">
 	import { MessageSquareText, ArrowBigUp } from '@lucide/svelte';
 	import type { BuildCardData, BuildStatus } from '#lib/shared/view-types.ts';
 	import Image from './Image.svelte';
-	import Illustration from './Illustration.svelte';
 	import Avatar from './Avatar.svelte';
 
 	type Props = { build: BuildCardData; variant?: 'large' | 'compact'; rank?: number };
@@ -20,7 +19,7 @@
 			{#if build.cover}
 				<Image {...build.cover} variant="cover" zoomable={false} />
 			{:else}
-				<div class="ph"><Illustration name="empty-builds" size="sm" /></div>
+				<div class="ph" aria-hidden="true">{build.name.slice(0, 1).toUpperCase()}</div>
 			{/if}
 		</div>
 	{/if}
@@ -54,8 +53,13 @@
 	.build {
 		display: grid;
 		overflow: hidden;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		background: var(--canvas);
+	}
+
+	.build:hover {
+		border-color: var(--rule-strong);
 	}
 
 	.cover :global(.frame) {
@@ -66,7 +70,13 @@
 		display: grid;
 		place-items: center;
 		aspect-ratio: 16 / 9;
-		background: var(--raised);
+		border-bottom: 1px solid var(--rule);
+		background: var(--surface);
+		color: var(--muted);
+		font-family: var(--font-heading);
+		font-size: 40px;
+		font-weight: 600;
+		letter-spacing: var(--tracking-title);
 	}
 
 	.body {
@@ -96,6 +106,7 @@
 		margin: 0;
 		font-size: var(--text-small-heading);
 		line-height: var(--leading-heading);
+		overflow-wrap: anywhere;
 	}
 
 	.compact h3 {
@@ -115,14 +126,16 @@
 
 	.status {
 		flex: none;
-		padding: 2px var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--fill);
-		font-size: var(--text-caption);
-		font-weight: 600;
+		padding: 1px 5px;
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		font-size: 11px;
+		font-weight: 500;
 	}
 
 	.status.launched {
+		border-color: transparent;
+		background: var(--tone-terracotta);
 		color: var(--text);
 	}
 
