@@ -67,11 +67,17 @@
 <svelte:head>
 	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 	<meta property="og:site_name" content="cleed." />
-	<meta name="twitter:card" content="summary" />
+	<meta name="twitter:card" content="summary_large_image" />
 	{#if canonical}
 		<link rel="canonical" href={canonical} />
 		<meta property="og:url" content={canonical} />
-		<meta property="og:image" content={data.origin + '/icon-512.png'} />
+		<meta property="og:image" content={data.origin + '/og.png'} />
+		<meta property="og:image:width" content="2400" />
+		<meta property="og:image:height" content="1260" />
+		<meta
+			property="og:image:alt"
+			content="cleed. Share what you're building. Get real feedback on it."
+		/>
 	{/if}
 </svelte:head>
 
