@@ -71,6 +71,10 @@ These are all of Cleed's routes. Visibility: **Public** = anyone, including sign
 | `/promises`, `/about`, `/status`, `/changelog` | Trust pages | Public |
 | `/features` | Every feature, one line each, in five groups | Public |
 | `/legal/terms`, `/legal/privacy`, `/legal/guidelines`, `/legal/moderation`, `/legal/teens`, `/legal/copyright`, `/legal/grievance`, `/legal/moderators`, `/legal/brand`, `/legal/cookies`, /legal/ai-content, /legal/requests, /legal/retention, /legal/security, /legal/disclaimer, /legal/accessibility, /transparency | Legal pages | Public |
+| `/forms`, `/forms/new`, `/forms/:id` | Custom feedback forms: list, new, manage (share, report, answers, edit) | The build's author |
+| `/f/:slug` | Answer a custom feedback form | Public, anyone with the link (noindex) |
+| `/r/:token` | View-only feedback report | Anyone with the link, until the author turns it off (noindex) |
+| `/badge/feedback.svg` | README badge image | Public |
 | `/export/:token` | Data export download | The account owner |
 | `/rss/*.xml`, `/sitemap.xml`, `/robots.txt`, `/manifest.webmanifest`, `/sw.js` | Machine files | Public |
 | `/api/*` | JSON API (see API) | Varies |
@@ -312,6 +316,18 @@ States: post deleted (stub, comments stay readable), removed by mods (stub with 
 - **After submitting:** "Thanks! The builder will see it now." The author is notified.
 - **Author view of each review:** Mark helpful, Reply (one public reply), Report. Marking helpful can't be undone after 24 h.
 - **All feedback page (`/b/:id/feedback`):** sort by Most helpful / Newest / Lowest rating; filter by rating.
+
+### Custom feedback forms (`/forms`, `/f/:slug`, `/r/:token`)
+
+A build's author can make up to 3 forms per build (20 in all) to ask their own questions, and share the link anywhere. Separate from the structured Feedback form above: answers don't count toward the build score, karma or any queue.
+
+- **Making a form (`/forms/new`, from the owner bar's "Feedback form" button or the account menu):** pick one of the author's live builds; title (80), optional intro (500); start from a template (First impressions, What to fix, Blank); up to 15 questions, each Short answer (200), Long answer (2,000), One choice, Several choices (2–8 options of 80) or Rating 1–5, each optionally required. Questions can be moved, removed and edited until the first answer arrives; after that only the title, intro and Taking answers switch change.
+- **Answering (`/f/:slug`):** anyone with the link, signed in or out. Signed-out visitors pass Turnstile and the per-IP write limit; members answer once per form and can't answer their own. Required answers and lengths are checked in the browser and again on the server, with the error under the question. Notice beside Send: "Your answers go to the builder without your name. Don't include personal details. See the Privacy Notice." States: sent, already answered, own form, closed, full (500 answers), not found.
+- **Manage (`/forms/:id`):** Share (form link with Copy, Taking answers toggle, README badge with Markdown and HTML snippets), Report, Answers (tallies per question, then each answer without the name of who sent it, newest first, 25 a page, Remove), Edit and Delete (confirm dialog).
+- **AI report:** "Write report" needs 3 answers; "Update report" only when new answers arrived since the last one. Workers AI reads the answers as data inside delimiters (each capped at 300 characters, 12,000 in all) and returns JSON in a fixed template: Summary (≤ 90 words), What people liked, Top problems, Requested fixes (≤ 5 each), Suggested next steps (≤ 3), then the counts per question. The JSON is schema-checked; invalid output = "The report couldn't be written. Try again later." A daily Neuron budget answers 503 when spent. Labelled "AI summary, check it against the answers".
+- **Sharing the report:** a toggle makes a view-only link `/r/<24-character token>` showing the title, build, summary, lists and counts, never the answers. Turning it off ends the link; turning it on again makes a new one. "Save as PDF" uses the browser's print with a light print style.
+- **README badge:** `/badge/feedback.svg` ("cleed | Give feedback"), an SVG served with `image/svg+xml`, nosniff, `default-src 'none'; sandbox` and a 1-day cache, no cookies. Snippets link it to the form.
+- **Data:** answers from members keep the account id (for one answer each and deletion with the account) but the author never sees it; no IP address or device is stored. Answers are in the data export (sent and received). Deleting the build deletes its forms.
 
 ### Portfolio profile (`/@:handle`)
 
@@ -666,6 +682,9 @@ The server checks every row of this table on every request; the UI only hides wh
 | Enter Ship Friday | — | Builder teens | — | ✓ with 2 helpful reviews that week | ✓ same rule | ✓ same rule |
 | Join communities, follow, bookmark | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Create a community | — | ✓ no Mature communities; one a day, max 3 | one a day, max 3 | same | same | ✓ |
+| Make a custom feedback form | — | Own builds | Own builds | Own builds | Own builds | Own builds |
+| Answer a custom feedback form | ✓ with Turnstile | ✓ once | ✓ once | ✓ once | ✓ once | ✓ once |
+| See a form's answers, write and share its report | — | Author | Author | Author | Author | Author |
 | Remove posts, pin, lock, ban in a community | — | — | — | — | That community only | ✓ everywhere |
 | See AI labels on a post | — | Own posts | Own posts | Own posts | Their community | ✓ |
 | Site-wide actions (remove, warn, cool-off, ban) | — | — | — | — | — | ✓ |
@@ -716,6 +735,9 @@ One D1 database holds everything below; IDs are ULIDs (sortable by time) and eve
 | `strikes` | user\_id, action\_id, expires\_at | (user\_id, expires\_at) |
 | `ban_fingerprints` | hmac, kind, created\_at | primary(hmac) |
 | `grievances` | id, type, complainant\_email *enc*, received\_at, ack\_at, resolved\_at, deadline | (deadline) |
+| `feedback_forms` | id, slug, build\_id, owner\_id, title, intro, questions (JSON), status (`open`/`closed`), response\_count, updated\_at | unique(slug); (owner\_id, created\_at); (build\_id) |
+| `feedback_responses` | id, form\_id, user\_id (members only), answers (JSON) | (form\_id, id); unique(form\_id, user\_id) where user\_id is set; (user\_id, created\_at, id) |
+| `feedback_reports` | form\_id, body (JSON), response\_count, model, share\_token | primary(form\_id); unique(share\_token) |
 | `counters` | key (e.g. `ai_neurons:2027-03-01`), value | daily usage tracking |
 | `bookmarks`, `bookmark_folders`, `blocks`, `mutes`, `muted_words` | user\_id + target / name | (user\_id) |
 
@@ -735,6 +757,7 @@ All endpoints live under `/api` except the Auth row, return JSON, and use the se
 | Posts | `GET /feed?tab=&flair=&cursor=`, `POST /posts`, `GET/PATCH/DELETE /posts/:id`, `POST /posts/:id/vote`, `POST /posts/:id/bookmark`, `POST /posts/:id/hide` |
 | Builds and hubs | `POST /builds`, `PATCH /builds/:id`, `POST /builds/:id/collaborators`, `POST /builds/:id/collaborators/confirm`, `POST /hubs`, `PATCH /hubs/:id`, `POST /import/github` |
 | Feedback | `GET /builds/:id/feedback?sort=&cursor=`, `POST /builds/:id/feedback`, `PATCH /feedback/:id`, `POST /feedback/:id/helpful`, `POST /feedback/:id/reply` |
+| Custom feedback forms | `GET/POST /forms`, `GET/PATCH/DELETE /forms/:id`, `DELETE /forms/:id/responses/:rid`, `POST /forms/:id/report`, `PUT /forms/:id/report/share`, `GET /f/:slug`, `POST /f/:slug/responses`, `GET /r/:token`. Errors may name the question at fault in `error.field`. |
 | Comments | `GET /posts/:id/comments?sort=&cursor=`, `POST /posts/:id/comments`, `PATCH/DELETE /comments/:id`, `POST /comments/:id/vote` |
 | Social | `POST/DELETE /follow`, `POST/DELETE /block/:userId`, `POST/DELETE /mute/:userId`, `PUT /me/muted-words` |
 | Communities | `GET /communities`, `POST /communities`, `GET/PATCH /communities/:slug`, `POST /communities/:slug/join`, `POST /communities/:slug/leave`, `GET/PUT /communities/:slug/rules`, `POST /communities/:slug/mods`, `POST /communities/:slug/bans`, `POST /communities/:slug/actions` |
