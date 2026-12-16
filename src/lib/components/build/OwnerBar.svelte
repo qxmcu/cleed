@@ -166,8 +166,9 @@
 		display: grid;
 		gap: var(--space-3);
 		padding: var(--space-4);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		font-size: var(--text-secondary);
 	}
 
 	.row {
@@ -179,6 +180,11 @@
 
 	.status {
 		min-width: 8rem;
+	}
+
+	.status :global(select) {
+		min-height: var(--control-sm);
+		font-size: var(--text-caption);
 	}
 
 	.muted {

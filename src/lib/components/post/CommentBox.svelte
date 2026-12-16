@@ -77,6 +77,9 @@
 	let contentAck = false;
 	let nudge = $state('');
 	let checked = '';
+	// A new top-level comment box stays one line until it is used; replies and edits open full.
+	let focused = $state(false);
+	const open = $derived(!!parentId || !!editId || focused || !!body || !!media || !!nudge);
 
 	async function submit(e?: Event) {
 		e?.preventDefault();
@@ -143,32 +146,46 @@
 	}
 </script>
 
-<form class="box" onsubmit={submit} use:shortcut>
+<form
+	class="box"
+	class:open
+	onsubmit={submit}
+	use:shortcut
+	onfocusin={() => (focused = true)}
+	onfocusout={(e) => {
+		if (!e.currentTarget.contains(e.relatedTarget as Node | null)) focused = false;
+	}}
+>
 	<TextField
 		{label}
 		hideLabel
 		kind="multiline"
-		rows={3}
+		rows={open ? 4 : 1}
 		maxlength={MAX}
 		{placeholder}
 		bind:value={body}
 		{error}
 	/>
 	{#if nudge && nudge === body}
-		<p role="status">This reads as personal, post anyway?</p>
-		<div class="row">
-			<Button
-				variant="ghost"
-				onclick={() => {
-					nudge = '';
-					checked = '';
-				}}
-			>
-				Edit
-			</Button>
-			<Button type="submit" variant="primary" loading={busy} needsNetwork>Post anyway</Button>
+		<div class="nudge">
+			<p role="status">This reads as personal, post anyway?</p>
+			<div class="row">
+				<Button
+					variant="secondary"
+					size="sm"
+					onclick={() => {
+						nudge = '';
+						checked = '';
+					}}
+				>
+					Edit
+				</Button>
+				<Button type="submit" variant="ghost" size="sm" loading={busy} needsNetwork>
+					Post anyway
+				</Button>
+			</div>
 		</div>
-	{:else}
+	{:else if open}
 		{#if media}
 			<div class="attached">
 				{#if media.preview}<img src={media.preview} alt="" width="96" height="96" />{/if}
@@ -231,11 +248,34 @@
 		gap: var(--space-2);
 	}
 
+	.box:not(.open) :global(textarea) {
+		min-height: 44px;
+		resize: none;
+	}
+
+	.box:not(.open) :global(.below) {
+		display: none;
+	}
+
 	.row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		flex-wrap: wrap;
+	}
+
+	.nudge {
+		display: grid;
+		gap: var(--space-2);
+		padding: var(--space-3);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-card);
+		background: var(--surface);
+		font-size: var(--text-secondary);
+	}
+
+	.nudge p {
+		margin: 0;
 	}
 
 	.attached {
@@ -250,18 +290,18 @@
 		height: 96px;
 		object-fit: cover;
 		border-radius: var(--radius-card);
-		background: var(--fill);
+		background: var(--surface);
 	}
 
 	.attach {
 		display: inline-flex;
 		align-items: center;
-		min-height: var(--tap);
+		min-height: var(--control-sm);
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-button);
 		background: transparent;
 		color: var(--muted);
-		font-size: var(--text-secondary);
+		font-size: var(--text-caption);
 		cursor: pointer;
 	}
 
@@ -284,6 +324,7 @@
 
 	.hint {
 		flex: 1;
+		min-width: 0;
 		color: var(--muted);
 		font-size: var(--text-caption);
 	}

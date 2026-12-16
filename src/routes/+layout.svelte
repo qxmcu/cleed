@@ -26,7 +26,9 @@
 	// The right rail shows only on feed pages for members (home, a community feed, News).
 	const RAIL_ROUTES = ['/', '/c/[slug]', '/news'];
 	const showRail = $derived(!!data.user && RAIL_ROUTES.includes(page.route.id ?? ''));
-	const wide = $derived(page.route.id?.startsWith('/admin') ?? false);
+	const wide = $derived(
+		(page.route.id?.startsWith('/admin') || page.route.id?.startsWith('/messages')) ?? false
+	);
 	let rulesDismissed = $state(false);
 	const rulesReminder = $derived(data.rulesReminder && !rulesDismissed);
 	const hasBanner = $derived(

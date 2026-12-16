@@ -57,19 +57,7 @@
 		color: var(--canvas);
 	}
 
-	:global([data-theme='paper']) .qr {
-		background: var(--canvas);
-		color: var(--text);
-	}
-
-	@media (prefers-color-scheme: light) {
-		:global([data-theme='system']) .qr {
-			background: var(--canvas);
-			color: var(--text);
-		}
-	}
-
 	.placeholder {
-		background: var(--fill);
+		background: var(--raised);
 	}
 </style>

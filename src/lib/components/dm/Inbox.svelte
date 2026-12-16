@@ -99,10 +99,10 @@
 					>
 						{#if c.group}
 							<span class="group-avatar" aria-hidden="true">
-								<Users size={22} strokeWidth={1.5} />
+								<Users size={18} strokeWidth={1.5} />
 							</span>
 						{:else}
-							<Avatar name={c.name} size={48} decorative />
+							<Avatar name={c.name} size={32} decorative />
 						{/if}
 						<span class="main">
 							<span class="top">
@@ -136,23 +136,6 @@
 </section>
 
 <style>
-	.head {
-		display: flex;
-		gap: var(--space-2);
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	.group-avatar {
-		display: grid;
-		flex: none;
-		place-items: center;
-		width: 48px;
-		height: 48px;
-		border-radius: 50%;
-		background: var(--hover);
-	}
-
 	.inbox {
 		display: grid;
 		align-content: start;
@@ -160,27 +143,44 @@
 		min-width: 0;
 	}
 
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+
 	.title {
-		font-family: var(--font-heading);
-		font-size: var(--text-page-title);
 		margin: 0;
+		font-size: var(--text-card-title);
+	}
+
+	.group-avatar {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border-radius: var(--radius);
+		background: var(--raised);
+		color: var(--muted);
 	}
 
 	.rows {
-		list-style: none;
+		display: grid;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: var(--space-1);
+		list-style: none;
 	}
 
 	.row {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		min-height: 64px;
+		min-height: 60px;
 		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-card);
+		border-bottom: 1px solid var(--rule);
 		color: var(--text);
 		text-decoration: none;
 	}
@@ -189,24 +189,30 @@
 		background: var(--hover);
 	}
 
-	.row:active {
-		background: var(--pressed);
+	.row[aria-current='page'] {
+		background: var(--surface);
 	}
 
-	.row[aria-current='page'] {
-		background: var(--selected);
+	.row[aria-current='page']::before {
+		position: absolute;
+		top: 10px;
+		bottom: 10px;
+		left: 0;
+		width: 2px;
+		background: var(--accent);
+		content: '';
 	}
 
 	.row:focus-visible {
 		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
+		outline-offset: -2px;
 	}
 
 	.main {
 		display: grid;
+		flex: 1;
 		gap: 2px;
 		min-width: 0;
-		flex: 1;
 	}
 
 	.top,
@@ -218,47 +224,75 @@
 	}
 
 	.name {
-		font-weight: 600;
 		overflow: hidden;
+		font-size: var(--text-secondary);
+		font-weight: 550;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
+	.top :global(svg) {
+		flex: none;
+		color: var(--muted);
+	}
+
 	.when {
+		flex: none;
 		margin-left: auto;
 		color: var(--muted);
 		font-size: var(--text-caption);
 	}
 
 	.preview {
+		flex: 1;
+		overflow: hidden;
 		color: var(--muted);
 		font-size: var(--text-caption);
-		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		flex: 1;
 	}
 
 	.preview.unread {
 		color: var(--text);
-		font-weight: 600;
+		font-weight: 550;
 	}
 
 	.badge {
-		min-width: 20px;
-		height: 20px;
-		padding: 0 6px;
 		display: grid;
+		flex: none;
 		place-items: center;
-		border-radius: var(--radius-full);
+		min-width: 18px;
+		height: 18px;
+		padding: 0 5px;
+		border-radius: var(--radius-sm);
 		background: var(--accent);
 		color: var(--on-accent);
 		font-size: 11px;
-		font-weight: 700;
+		font-weight: 650;
 	}
 
 	.error {
-		color: var(--accent-text);
 		margin: 0;
+		color: var(--danger-text);
+		font-size: var(--text-secondary);
+	}
+
+	@media (width >= 1024px) {
+		.inbox {
+			gap: 0;
+		}
+
+		.head {
+			padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+		}
+
+		.inbox > :global(.tabs) {
+			padding: 0 var(--space-4);
+		}
+
+		.inbox > :global(.empty),
+		.error {
+			margin: var(--space-4);
+		}
 	}
 </style>

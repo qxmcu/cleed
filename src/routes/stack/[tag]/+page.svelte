@@ -75,7 +75,7 @@
 	}
 
 	.tag {
-		font-family: var(--font-mono);
+		color: var(--muted);
 	}
 
 	.list {

@@ -9,6 +9,7 @@
 	import { Ellipsis } from '@lucide/svelte';
 	import Comment from './Comment.svelte';
 	import CommentBox from './CommentBox.svelte';
+	import Avatar from '../Avatar.svelte';
 	import Badge from '../Badge.svelte';
 	import RelativeTime from '../RelativeTime.svelte';
 	import VoteControl from '../VoteControl.svelte';
@@ -38,6 +39,9 @@
 	let props: Props = $props();
 	const c = $derived(props.comment);
 	let collapsed = $state(false);
+	const countReplies = (x: CommentView): number =>
+		x.replies.reduce((n, r) => n + 1 + countReplies(r), 0);
+	const hidden = $derived(countReplies(c));
 	let replying = $state(false);
 
 	const gone = $derived(c.status === 'deleted' || c.status === 'removed');
@@ -72,14 +76,24 @@
 	]);
 </script>
 
-<li class="comment" id="c-{c.id}" class:top={props.topAnswerId === c.id}>
-	<button
-		type="button"
-		class="line"
-		aria-expanded={!collapsed}
-		aria-label={collapsed ? 'Expand thread' : 'Collapse thread'}
-		onclick={() => (collapsed = !collapsed)}
-	></button>
+<li
+	class="comment"
+	id="c-{c.id}"
+	class:top={props.topAnswerId === c.id}
+	class:nested={c.depth > 0}
+	class:collapsed
+	class:has-replies={c.replies.length > 0 || c.hasMore}
+>
+	<div class="rail">
+		<Avatar name={c.author?.name ?? '?'} size={24} decorative />
+		<button
+			type="button"
+			class="line"
+			aria-expanded={!collapsed}
+			aria-label={collapsed ? 'Expand thread' : 'Collapse thread'}
+			onclick={() => (collapsed = !collapsed)}
+		></button>
+	</div>
 	<div class="main">
 		<header class="meta">
 			{#if c.author && !c.author.suspended}
@@ -94,7 +108,14 @@
 			{#if c.editedAt}<span class="muted">· edited</span>{/if}
 		</header>
 
-		{#if !collapsed}
+		{#if collapsed}
+			{#if hidden}
+				<button type="button" class="expand" onclick={() => (collapsed = false)}>
+					+ {hidden}
+					{hidden === 1 ? 'reply' : 'replies'}
+				</button>
+			{/if}
+		{:else}
 			{#if c.status === 'deleted'}
 				<p class="muted">[deleted]</p>
 			{:else if c.status === 'removed'}
@@ -160,7 +181,7 @@
 					{/if}
 					{#if menu.length}
 						<Menu label="Comment actions" items={menu} onselect={(id) => props.onaction(c, id)}>
-							{#snippet trigger()}<Ellipsis size={20} strokeWidth={1.5} />{/snippet}
+							{#snippet trigger()}<Ellipsis size={18} strokeWidth={1.5} />{/snippet}
 						</Menu>
 					{/if}
 				</footer>
@@ -200,51 +221,62 @@
 		height: auto;
 		margin-top: var(--space-2);
 		border-radius: var(--radius-card);
-		background: var(--fill);
+		background: var(--surface);
 	}
 
 	.comment {
 		display: grid;
-		grid-template-columns: 20px 1fr;
-		gap: var(--space-2);
+		grid-template-columns: 24px minmax(0, 1fr);
+		gap: var(--space-3);
+		padding: var(--space-4) 0;
+		border-bottom: 1px solid var(--rule);
 		list-style: none;
 	}
 
-	.comment.top > .main {
-		padding: var(--space-2);
-		border-radius: var(--radius-card);
-		background: var(--raised);
+	.comment.nested {
+		padding: var(--space-3) 0 0;
+		border-bottom: 0;
+	}
+
+	.rail {
+		display: grid;
+		grid-template-rows: 24px minmax(0, 1fr);
+		justify-items: center;
+		gap: var(--space-1);
 	}
 
 	.line {
 		position: relative;
-		width: 20px;
-		min-height: var(--tap);
-		border: 0;
-		border-radius: var(--radius-full);
+		width: 24px;
+		min-height: 24px;
 		padding: 0;
+		border: 0;
+		border-radius: var(--radius-sm);
 		background: transparent;
 		cursor: pointer;
 	}
 
 	.line::before {
-		content: '';
 		position: absolute;
-		inset: 0 9px;
-		background: var(--rule);
+		top: 0;
+		bottom: 0;
+		left: 11.5px;
+		width: 1px;
+		background: var(--rule-strong);
+		content: '';
+	}
+
+	.line:hover::before {
+		background: var(--muted);
 	}
 
 	.line:hover {
 		background: var(--hover);
 	}
 
-	.line:active {
-		background: var(--pressed);
-	}
-
-	.line:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
+	.comment:not(.has-replies) > .rail > .line::before,
+	.collapsed > .rail > .line::before {
+		display: none;
 	}
 
 	.main {
@@ -253,40 +285,65 @@
 		min-width: 0;
 	}
 
+	.comment.top > .main {
+		padding: var(--space-3);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-card);
+	}
+
 	.meta {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2);
+		gap: var(--space-1) var(--space-2);
+		min-height: 24px;
 		font-size: var(--text-secondary);
 	}
 
 	.name {
-		font-weight: 600;
 		color: inherit;
+		font-weight: 550;
+		text-decoration: none;
+	}
+
+	a.name:hover {
+		text-decoration: underline;
+	}
+
+	.meta .muted {
+		font-size: var(--text-caption);
 	}
 
 	.muted {
-		color: var(--muted);
 		margin: 0;
+		color: var(--muted);
 	}
 
 	.held,
 	.top-tag {
 		margin: 0;
-		color: var(--muted);
+		color: var(--accent-text);
 		font-size: var(--text-caption);
-		font-weight: 600;
+		font-weight: 550;
 	}
 
 	.top-tag {
 		color: var(--text);
 	}
 
+	.main :global(.md) {
+		font-size: var(--text-secondary);
+	}
+
 	.actions {
 		display: flex;
 		align-items: center;
-		gap: var(--space-1);
+		gap: 0;
+		margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
+	}
+
+	.actions :global(.vote .btn) {
+		width: 36px;
 	}
 
 	.act {
@@ -306,24 +363,73 @@
 		color: var(--text);
 	}
 
+	.expand {
+		justify-self: start;
+		min-height: 32px;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--muted);
+		font: inherit;
+		font-size: var(--text-caption);
+		cursor: pointer;
+	}
+
+	.expand:hover {
+		color: var(--text);
+	}
+
 	.act:focus-visible,
-	.continue:focus-visible {
+	.continue:focus-visible,
+	.expand:focus-visible {
 		outline: 2px solid var(--focus-ring);
 		outline-offset: 2px;
 	}
 
 	.replies {
+		display: grid;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: var(--space-3);
 	}
 
 	.continue {
 		display: inline-flex;
 		align-items: center;
+		justify-self: start;
 		min-height: var(--tap);
-		color: var(--accent-text);
+		color: var(--muted);
 		font-size: var(--text-secondary);
+		text-decoration: none;
+	}
+
+	.continue:hover {
+		color: var(--text);
+		text-decoration: underline;
+	}
+
+	/* Phones: nested replies tighten so three levels still leave room for text. */
+	@media (width < 480px) {
+		.comment.nested {
+			grid-template-columns: 20px minmax(0, 1fr);
+			gap: var(--space-2);
+		}
+
+		.comment.nested > .rail {
+			grid-template-rows: 20px minmax(0, 1fr);
+		}
+
+		.comment.nested > .rail :global(.avatar) {
+			width: 20px;
+			height: 20px;
+			font-size: 9px;
+		}
+
+		.comment.nested .line {
+			width: 20px;
+		}
+
+		.comment.nested .line::before {
+			left: 9.5px;
+		}
 	}
 </style>

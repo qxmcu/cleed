@@ -292,7 +292,7 @@
 
 	.code {
 		overflow-wrap: anywhere;
-		font-family: var(--font-mono);
+		font-family: var(--font-code);
 		padding: var(--space-3);
 		border-radius: var(--radius-card);
 		background: var(--raised);

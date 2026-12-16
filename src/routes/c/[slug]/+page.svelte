@@ -222,14 +222,13 @@
 
 <section class="community" aria-labelledby="c-h">
 	<header class="head">
-		<div class="banner tone-{c.banner.color}" aria-hidden="true">
-			<span class="m1"></span><span class="m2"></span><span class="m3"></span>
-		</div>
+		<div class="banner tone-{c.banner.color}" aria-hidden="true"></div>
+		<span class="tile" aria-hidden="true">{c.name.slice(0, 1).toUpperCase()}</span>
 		<div class="title">
 			<h1 id="c-h">{c.name}</h1>
 			<p class="slug muted">c/{c.slug}{c.official ? ' · Official' : ''}</p>
 			{#if c.oneLiner}<p class="one">{c.oneLiner}</p>{/if}
-			<p class="muted">
+			<p class="muted meta">
 				{#if c.private}Private ·
 				{/if}{formatCount(members)} members · {formatCount(c.postsThisWeek)} posts this week
 			</p>
@@ -263,6 +262,15 @@
 						/>{/snippet}
 				</Menu>
 			{/if}
+			{#if joined}
+				<div class="level">
+					<Select
+						label="Notifications"
+						options={NOTIFY_LEVELS.map((l) => ({ value: l.id, label: l.label }))}
+						bind:value={level}
+					/>
+				</div>
+			{/if}
 			<Button variant="ghost" onclick={() => (shareOpen = true)}>
 				{#snippet icon()}<Share2 size={16} strokeWidth={1.5} aria-hidden="true" />{/snippet}
 				Share
@@ -271,15 +279,6 @@
 		</div>
 		{#if joined && myFlairData}
 			<p class="my-flair muted">Your flair: <CommunityFlairChip flair={myFlairData} /></p>
-		{/if}
-		{#if joined}
-			<div class="level">
-				<Select
-					label="Notifications"
-					options={NOTIFY_LEVELS.map((l) => ({ value: l.id, label: l.label }))}
-					bind:value={level}
-				/>
-			</div>
 		{/if}
 	</header>
 
@@ -411,7 +410,7 @@
 	{:else}
 		{#if canPost}
 			<div class="compose">
-				<Button variant="primary" href={composeHref}>Post in {c.name}</Button>
+				<a class="composer" href={composeHref}>Post in {c.name}</a>
 				{#if data.rules.length}
 					<button
 						type="button"
@@ -476,87 +475,70 @@
 	}
 
 	.head {
+		position: relative;
 		display: grid;
 		gap: var(--space-3);
-		overflow: hidden;
-		border-radius: var(--radius-card);
-		background: var(--surface);
-		padding-bottom: var(--space-4);
-	}
-
-	.head > :not(.banner) {
-		padding: 0 var(--space-4);
+		min-width: 0;
 	}
 
 	.banner {
-		position: relative;
-		height: 88px;
-		overflow: hidden;
-		background: var(--raised);
+		height: 96px;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-card);
+		background: var(--surface);
 	}
 
-	.banner span {
-		position: absolute;
-		display: block;
-		border-radius: var(--radius-full);
-		opacity: 0.85;
+	.tone-terracotta {
+		background: var(--tone-terracotta);
 	}
 
-	.m1 {
-		top: -20px;
-		left: 8%;
-		width: 90px;
-		height: 90px;
-	}
-
-	.m2 {
-		top: 30px;
-		left: 45%;
-		width: 50px;
-		height: 50px;
-	}
-
-	.m3 {
-		top: -10px;
-		right: 6%;
-		width: 70px;
-		height: 70px;
-	}
-
-	.tone-terracotta span {
-		background: var(--accent);
-	}
-
-	.tone-ochre span {
+	.tone-ochre {
 		background: var(--tone-ochre);
 	}
 
-	.tone-olive span {
+	.tone-olive {
 		background: var(--tone-olive);
 	}
 
-	.tone-dusty-blue span {
+	.tone-dusty-blue {
 		background: var(--tone-blue);
 	}
 
-	.tone-clay span {
+	.tone-clay {
 		background: var(--tone-clay);
+	}
+
+	.tile {
+		display: grid;
+		place-items: center;
+		width: 56px;
+		height: 56px;
+		margin: -40px 0 0 var(--space-4);
+		border: 3px solid var(--canvas);
+		border-radius: var(--radius-card);
+		background: var(--raised);
+		color: var(--text);
+		font-family: var(--font-heading);
+		font-size: 22px;
+		font-weight: 600;
 	}
 
 	.title {
 		display: grid;
 		gap: var(--space-1);
+		min-width: 0;
 	}
 
 	h1 {
 		margin: 0;
-		font-family: var(--font-heading);
+		font-size: var(--text-page-title);
+		letter-spacing: var(--tracking-title);
 		overflow-wrap: anywhere;
 	}
 
 	h2 {
 		margin: 0;
-		font-size: var(--text-small-heading);
+		font-size: var(--text-body);
 	}
 
 	p {
@@ -568,79 +550,127 @@
 		font-size: var(--text-secondary);
 	}
 
+	.slug,
+	.meta {
+		font-size: var(--text-caption);
+	}
+
+	.one {
+		color: var(--text);
+	}
+
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--space-2);
 	}
 
 	.actions :global(.joined) {
-		display: inline-flex;
-		align-items: center;
 		gap: var(--space-1);
-		min-height: var(--tap);
-		padding: 0 var(--space-4);
-		border: 0;
+		min-height: 40px;
+		padding: 0 var(--space-3);
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-button);
-		background: var(--selected);
+		background: transparent;
 		color: var(--text);
-		font: inherit;
-		font-weight: 600;
-		cursor: pointer;
+		font-size: var(--text-secondary);
+		font-weight: 500;
 	}
 
-	.level {
-		max-width: 280px;
+	.actions :global(.joined:hover) {
+		background: var(--hover);
+	}
+
+	/* The notification level sits inline: label and select on one row. */
+	.level :global(.field) {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.level :global(label) {
+		color: var(--muted);
+		font-size: var(--text-caption);
+		font-weight: 400;
+	}
+
+	.level :global(select) {
+		min-height: 40px;
+		font-size: var(--text-secondary);
 	}
 
 	.notice {
-		padding: var(--space-3);
-		border-radius: var(--radius-input);
-		background: var(--fill);
+		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-card);
 		color: var(--muted);
+		font-size: var(--text-secondary);
 	}
 
-	.notice a {
-		color: inherit;
+	.terms {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		border-color: var(--rule-strong);
 	}
 
 	.about,
 	.mature {
 		display: grid;
 		gap: var(--space-3);
-		padding: var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--surface);
+		max-width: var(--max-text);
+	}
+
+	.about h2 {
+		margin-top: var(--space-3);
 	}
 
 	.mature {
-		justify-items: start;
+		padding: var(--space-4);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-card);
 	}
 
 	.rules {
 		display: grid;
-		gap: var(--space-2);
 		margin: 0;
-		padding-left: var(--space-5);
+		padding: 0;
+		border-top: 1px solid var(--rule);
+		counter-reset: rule;
+		list-style: none;
 	}
 
 	.rules li {
 		display: grid;
-		gap: 2px;
+		grid-template-columns: 24px minmax(0, 1fr);
+		gap: 2px var(--space-2);
+		padding: var(--space-3) 0;
+		border-bottom: 1px solid var(--rule);
+		counter-increment: rule;
+		font-size: var(--text-secondary);
+	}
+
+	.rules li::before {
+		grid-row: 1 / 3;
+		color: var(--muted);
+		content: counter(rule);
+		font-variant-numeric: tabular-nums;
 	}
 
 	.rules span {
 		color: var(--muted);
-		font-size: var(--text-secondary);
 	}
 
 	.mods {
+		display: grid;
+		gap: var(--space-1);
 		margin: 0;
-		padding-left: var(--space-5);
-	}
-
-	a {
-		color: var(--text);
+		padding: 0;
+		list-style: none;
+		font-size: var(--text-secondary);
 	}
 
 	.compose {
@@ -650,81 +680,97 @@
 		gap: var(--space-2);
 	}
 
+	.composer {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		min-width: 0;
+		min-height: 48px;
+		padding: 0 var(--space-4);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
+		background: var(--well);
+		color: var(--muted);
+		font-size: var(--text-secondary);
+		text-decoration: none;
+	}
+
+	.composer:hover {
+		border-color: var(--rule-strong);
+		color: var(--text);
+	}
+
 	.flair-list {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-		margin: 0;
 	}
 
 	.my-flair {
 		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		margin: 0;
-	}
-
-	.terms {
-		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-	}
-
-	.terms p {
-		margin: 0;
+		gap: var(--space-2);
 	}
 
 	.rules-toggle {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-1);
-		min-height: var(--tap);
+		min-height: 48px;
 		padding: 0 var(--space-3);
 		border: 0;
 		border-radius: var(--radius-button);
-		background: var(--fill);
-		color: var(--text);
+		background: transparent;
+		color: var(--muted);
 		font: inherit;
+		font-size: var(--text-secondary);
 		cursor: pointer;
 	}
 
 	.rules-toggle:hover {
 		background: var(--hover);
+		color: var(--text);
 	}
 
 	.groups {
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--fill);
-	}
-
-	.groups h2 {
-		margin: 0;
-		font-size: var(--text-secondary);
 	}
 
 	.groups ul {
 		display: grid;
-		gap: var(--space-2);
 		margin: 0;
 		padding: 0;
+		border-top: 1px solid var(--rule);
 		list-style: none;
 	}
 
 	.groups li {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
+		gap: 0 var(--space-3);
+		padding: var(--space-2) 0;
+		border-bottom: 1px solid var(--rule);
+		font-size: var(--text-secondary);
+	}
+
+	.groups li > :global(*:last-child) {
+		grid-column: 2;
+		grid-row: 1 / 3;
 	}
 
 	.g-name {
-		flex: 1 1 auto;
-		font-weight: 600;
+		font-weight: 550;
 		overflow-wrap: anywhere;
+	}
+
+	.groups .muted {
+		font-size: var(--text-caption);
+	}
+
+	.groups > :global(.btn) {
+		justify-self: start;
 	}
 </style>
