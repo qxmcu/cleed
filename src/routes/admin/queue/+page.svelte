@@ -253,7 +253,6 @@
 			{/if}
 			{#if !items.length}
 				<EmptyState
-					illustration="empty-feed"
 					title="The queue is clear"
 					text={filter === 'all'
 						? 'Nothing needs a human right now.'
@@ -373,9 +372,9 @@
 		align-items: center;
 		min-height: var(--tap);
 		padding: 0 var(--space-4);
-		border-radius: var(--radius-full);
-		background: var(--fill);
-		color: var(--paper);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		color: var(--text);
 		text-decoration: none;
 		white-space: nowrap;
 	}
@@ -412,7 +411,7 @@
 		grid-template-columns: var(--tap) 1fr;
 		align-items: start;
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 	}
 
 	.list li.current {
@@ -425,7 +424,7 @@
 		width: 20px;
 		height: 20px;
 		margin-top: var(--space-4);
-		accent-color: var(--terracotta);
+		accent-color: var(--accent);
 	}
 
 	.row {
@@ -436,7 +435,7 @@
 		border: 0;
 		border-radius: var(--radius-card);
 		background: none;
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		text-align: left;
 		cursor: pointer;
@@ -459,14 +458,14 @@
 
 	.tag {
 		padding: 0 var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		font-size: var(--text-caption);
 	}
 
 	.tag.urgent {
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 
 	.text {
@@ -497,10 +496,10 @@
 
 	.rule select {
 		min-height: 36px;
-		border: 0;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
+		background: var(--well);
+		color: var(--text);
 		font: inherit;
 	}
 
@@ -514,7 +513,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		cursor: pointer;
 	}

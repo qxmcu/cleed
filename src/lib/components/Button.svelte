@@ -1,6 +1,6 @@
 <!--
-  Button: primary (solid terracotta, one per screen), secondary (tonal), ghost (text),
-  danger (clay text on a tonal fill). States: hover, pressed, focus-visible, disabled,
+  Button: primary (solid light fill, one per screen), secondary (hairline border), ghost (text),
+  danger (terracotta text, hairline border). States: hover, pressed, focus-visible, disabled,
   loading (spinner, label kept). Renders a link when href is set.
 -->
 <script lang="ts">
@@ -62,24 +62,41 @@
 		align-items: center;
 		justify-content: center;
 		gap: var(--space-2);
-		min-height: var(--tap);
+		min-height: 40px;
 		padding: 0 var(--space-4);
-		border: 0;
+		border: 1px solid transparent;
 		border-radius: var(--radius-button);
 		font-size: var(--text-secondary);
 		font-weight: 500;
 		line-height: 1;
 		text-decoration: none;
 		cursor: pointer;
-		transition: background-color var(--motion-fast) var(--ease);
+		transition:
+			background-color var(--motion-fast) var(--ease),
+			border-color var(--motion-fast) var(--ease);
 		user-select: none;
 		white-space: nowrap;
 	}
 
+	.btn:hover {
+		text-decoration: none;
+	}
+
 	.sm {
-		min-height: 36px;
+		min-height: var(--control-sm);
 		padding: 0 var(--space-3);
 		font-size: var(--text-caption);
+	}
+
+	/* Keeps a 44 px tap area around smaller buttons on touch screens. */
+	@media (pointer: coarse) {
+		.btn {
+			min-height: var(--tap);
+		}
+
+		.sm {
+			min-height: 36px;
+		}
 	}
 
 	.full {
@@ -87,32 +104,35 @@
 	}
 
 	.primary {
-		background: var(--terracotta);
-		color: var(--on-terracotta);
-		font-weight: 600;
+		background: var(--primary);
+		color: var(--on-primary);
+		font-weight: 550;
 	}
 
-	.primary:hover:not(:disabled) {
-		background: var(--terracotta-pressed);
-	}
-
+	.primary:hover:not(:disabled),
 	.primary:active:not(:disabled) {
-		background: var(--terracotta-pressed);
+		background: var(--primary-hover);
 	}
 
 	.secondary {
-		background: var(--fill);
-		color: var(--paper);
+		border-color: var(--rule-strong);
+		background: transparent;
+		color: var(--text);
 	}
 
 	.ghost {
 		background: transparent;
-		color: var(--paper);
+		color: var(--muted);
+	}
+
+	.ghost:hover:not(:disabled) {
+		color: var(--text);
 	}
 
 	.danger {
-		background: var(--fill);
-		color: var(--clay-text);
+		border-color: var(--rule-strong);
+		background: transparent;
+		color: var(--danger-text);
 	}
 
 	.secondary:hover:not(:disabled),
@@ -135,5 +155,11 @@
 	.btn.loading:disabled {
 		cursor: progress;
 		opacity: 0.8;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.btn {
+			transition: none;
+		}
 	}
 </style>

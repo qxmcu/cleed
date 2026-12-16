@@ -108,12 +108,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<EmptyState
-				headingLevel={3}
-				illustration="empty-feed"
-				title="No discussions yet"
-				text="Be the first to start one."
-			/>
+			<EmptyState headingLevel={3} title="No discussions yet" text="Be the first to start one." />
 		{/if}
 	</section>
 </article>
@@ -138,7 +133,7 @@
 	}
 
 	.source {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 		font-weight: 600;
 	}
 
@@ -160,8 +155,8 @@
 
 	.topics li {
 		padding: 2px var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		color: var(--muted);
 		font-size: var(--text-caption);
 	}
@@ -170,8 +165,8 @@
 		margin: 0;
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
-		color: var(--ochre-text);
+		border: 1px solid var(--rule);
+		color: var(--muted);
 		font-size: var(--text-secondary);
 	}
 
@@ -179,12 +174,12 @@
 		margin: 0;
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 		font-size: var(--text-secondary);
 	}
 
 	.credit a {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.reader p {
@@ -201,7 +196,7 @@
 	.brief {
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 	}
 
 	.brief p {
@@ -209,7 +204,7 @@
 	}
 
 	.brief-label {
-		color: var(--ochre-text);
+		color: var(--muted);
 		font-size: var(--text-caption);
 		font-weight: 600;
 	}
@@ -227,14 +222,14 @@
 		min-height: var(--tap);
 		padding: 0 var(--space-5);
 		border-radius: var(--radius-button);
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		background: var(--primary);
+		color: var(--on-primary);
 		font-weight: 600;
 		text-decoration: none;
 	}
 
 	.read-source:hover {
-		background: var(--terracotta-pressed);
+		background: var(--primary-hover);
 	}
 
 	.notice {
@@ -266,8 +261,8 @@
 		gap: var(--space-1);
 		padding: var(--space-3);
 		border-radius: var(--radius-card);
-		background: var(--surface);
-		color: var(--paper);
+		border: 1px solid var(--rule);
+		color: var(--text);
 		text-decoration: none;
 	}
 

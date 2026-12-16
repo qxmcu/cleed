@@ -132,8 +132,8 @@
 		display: grid;
 		gap: var(--space-3);
 		padding: var(--space-4);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
 		justify-items: start;
 	}
 
@@ -149,9 +149,5 @@
 
 	p {
 		margin: 0;
-	}
-
-	a {
-		color: var(--terracotta-text);
 	}
 </style>

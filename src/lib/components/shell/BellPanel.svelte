@@ -87,7 +87,7 @@
 		padding: var(--space-3);
 		border-radius: var(--radius-card);
 		background: var(--raised);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	header {
@@ -123,7 +123,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: transparent;
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font: inherit;
 		font-size: var(--text-secondary);
 		cursor: pointer;

@@ -122,12 +122,12 @@
 	textarea {
 		width: 100%;
 		min-height: var(--tap);
-		padding: var(--space-3);
-		border: 0;
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
-		transition: background-color var(--motion-fast) var(--ease);
+		background: var(--well);
+		color: var(--text);
+		transition: border-color var(--motion-fast) var(--ease);
 	}
 
 	.search input {
@@ -146,17 +146,18 @@
 
 	input:hover:not(:disabled, :read-only),
 	textarea:hover:not(:disabled, :read-only) {
-		background: var(--hover);
+		border-color: var(--rule-strong);
 	}
 
 	input:focus,
 	textarea:focus {
-		background: var(--raised);
+		border-color: var(--accent-text);
+		outline: none;
 	}
 
 	.has-error input,
 	.has-error textarea {
-		background: var(--selected);
+		border-color: var(--danger-text);
 	}
 
 	input:disabled,
@@ -167,8 +168,9 @@
 
 	input:read-only,
 	textarea:read-only {
-		background: transparent;
 		padding-left: 0;
+		border-color: transparent;
+		background: transparent;
 	}
 
 	.below {
@@ -191,7 +193,7 @@
 	}
 
 	.error {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.count {
@@ -201,7 +203,7 @@
 	}
 
 	.count.over {
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-weight: 600;
 	}
 </style>

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
 	import Banner from '#lib/components/Banner.svelte';
@@ -10,7 +9,6 @@
 	import type { PostCardData, ShellUser } from '#lib/shared/view-types.ts';
 
 	let { data } = $props();
-	let theme = $state(untrack(() => data.theme));
 	const signedOut = $derived(page.url.searchParams.get('as') === 'visitor');
 
 	const user: ShellUser = {
@@ -49,7 +47,7 @@
 	<title>Shell · cleed. (dev)</title><meta name="robots" content="noindex" />
 </svelte:head>
 
-<AppShell user={signedOut ? null : user} path="/" csrfToken={data.csrfToken} showRail bind:theme>
+<AppShell user={signedOut ? null : user} path="/" csrfToken={data.csrfToken} showRail>
 	{#snippet banner()}
 		<Banner kind="terms" ondismiss={() => {}}>
 			<p>Terms updated. <a href="/legal/terms">See what changed</a>.</p>

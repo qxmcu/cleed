@@ -21,4 +21,4 @@ It never shows usernames, the content involved, the people who reported it or th
 
 ## Changelog
 
-- **1.0 (13 Dec 2026):** First draft.
+- **1.0 (13 Dec 2026):** First version.

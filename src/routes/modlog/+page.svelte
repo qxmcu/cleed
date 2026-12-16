@@ -21,9 +21,12 @@
 <section class="modlog">
 	<h1>Moderation log</h1>
 	<form method="GET">
-		<label>Month <input name="month" type="month" value={data.month} /></label>
-		<label>Action <input name="action" value={page.url.searchParams.get('action') ?? ''} /></label>
-		<Button type="submit" variant="primary">Filter</Button>
+		<label><span>Month</span> <input name="month" type="month" value={data.month} /></label>
+		<label>
+			<span>Action</span>
+			<input name="action" value={page.url.searchParams.get('action') ?? ''} />
+		</label>
+		<Button type="submit">Filter</Button>
 	</form>
 	{#if data.stats}
 		<h2>Monthly summary</h2>
@@ -50,48 +53,122 @@
 				{#if item.appeal_status}<span>Appeal · {item.appeal_status}</span>{/if}
 				{#if item.self_review}<span>Reviewed by the same moderator</span>{/if}
 			</li>
-		{:else}<li>No moderation actions found.</li>{/each}
+		{:else}<li class="none">No moderation actions found.</li>{/each}
 	</ul>
 	{#if data.cursor}<a href={nextPage}>Next page</a>{/if}
 </section>
 
 <style>
-	.modlog,
-	label,
-	ul {
+	.modlog {
 		display: grid;
+		gap: var(--space-4);
+		min-width: 0;
+		padding-top: var(--space-2);
+	}
+
+	h1 {
+		margin: 0;
+		font-size: var(--text-page-title);
+	}
+
+	h2 {
+		margin: var(--space-2) 0 0;
+		font-size: var(--text-small-heading);
+	}
+
+	form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
 		gap: var(--space-3);
 	}
 
-	form,
-	li {
-		display: flex;
-		align-items: end;
-		flex-wrap: wrap;
-		gap: var(--space-3);
+	label {
+		display: grid;
+		gap: var(--space-1);
+	}
+
+	label span {
+		color: var(--muted);
+		font-size: var(--text-caption);
+		font-weight: 550;
 	}
 
 	input {
-		min-height: 44px;
-		padding: var(--space-2);
-		border: 0;
-		color: var(--paper);
-		background: var(--raised);
+		min-height: var(--control);
+		padding: 0 var(--space-3);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-input);
+		background: var(--well);
+		color: var(--text);
+		font: inherit;
+		font-size: var(--text-secondary);
 	}
 
-	ul {
-		list-style: none;
-		padding: 0;
+	input:focus {
+		border-color: var(--accent-text);
+		outline: none;
 	}
 
-	dl,
-	li {
-		padding: var(--space-3);
-		background: var(--surface);
-		border-radius: var(--radius-card);
+	/* Three figures side by side: each term sits above its value. */
+	dl {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-auto-flow: column;
+		grid-template-rows: auto auto;
+		margin: 0;
+		border-top: 1px solid var(--rule);
+		border-bottom: 1px solid var(--rule);
+	}
+
+	dt {
+		padding: var(--space-3) var(--space-3) 0 0;
+		color: var(--muted);
+		font-size: var(--text-caption);
 	}
 
 	dd {
 		margin: 0;
+		padding: 2px var(--space-3) var(--space-3) 0;
+		font-family: var(--font-heading);
+		font-size: var(--text-card-title);
+		font-weight: 600;
+	}
+
+	ul {
+		display: grid;
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--rule);
+		list-style: none;
+	}
+
+	li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-1) var(--space-3);
+		padding: var(--space-3) 0;
+		border-bottom: 1px solid var(--rule);
+		font-size: var(--text-secondary);
+	}
+
+	li time,
+	li span {
+		color: var(--muted);
+	}
+
+	li strong {
+		font-weight: 550;
+	}
+
+	.none {
+		color: var(--muted);
+	}
+
+	@media (pointer: coarse) {
+		input {
+			min-height: var(--tap);
+		}
 	}
 </style>

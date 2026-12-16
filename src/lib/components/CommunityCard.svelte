@@ -14,11 +14,13 @@
 </script>
 
 <article class="community" aria-labelledby="c-{community.slug}">
-	<div class="banner tone-{community.banner?.color ?? 'olive'}" aria-hidden="true">
-		<span class="m1"></span><span class="m2"></span><span class="m3"></span>
-	</div>
 	<div class="body">
-		<h3 id="c-{community.slug}"><a href="/c/{community.slug}">{community.name}</a></h3>
+		<div class="title">
+			<span class="tile tone-{community.banner?.color ?? 'olive'}" aria-hidden="true">
+				{community.name.slice(0, 1).toUpperCase()}
+			</span>
+			<h3 id="c-{community.slug}"><a href="/c/{community.slug}">{community.name}</a></h3>
+		</div>
 		<p class="one">{community.oneLiner}</p>
 		<p class="stats">
 			{formatCount(community.memberCount)} members · {formatCount(community.postsThisWeek)} posts this
@@ -43,64 +45,46 @@
 <style>
 	.community {
 		display: grid;
-		overflow: hidden;
+		min-width: 0;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
 	}
 
-	.banner {
-		position: relative;
-		height: 64px;
-		overflow: hidden;
-		background: var(--raised);
+	.title {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-width: 0;
 	}
 
-	.banner span {
-		position: absolute;
-		display: block;
-		border-radius: 40% 60% 55% 45%;
+	.tile {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border-radius: var(--radius);
+		background: var(--tone-olive);
+		color: var(--text);
+		font-family: var(--font-heading);
+		font-size: var(--text-secondary);
+		font-weight: 650;
 	}
 
-	.m1 {
-		top: -12px;
-		left: 12%;
-		width: 64px;
-		height: 56px;
+	.tile.tone-terracotta {
+		background: var(--tone-terracotta);
 	}
 
-	.m2 {
-		top: 20px;
-		left: 48%;
-		width: 40px;
-		height: 40px;
-		opacity: 0.7;
+	.tile.tone-ochre {
+		background: var(--tone-ochre);
 	}
 
-	.m3 {
-		top: -8px;
-		right: 8%;
-		width: 52px;
-		height: 44px;
+	.tile.tone-dusty-blue {
+		background: var(--tone-blue);
 	}
 
-	.tone-terracotta span {
-		background: var(--terracotta);
-	}
-
-	.tone-ochre span {
-		background: var(--ochre);
-	}
-
-	.tone-olive span {
-		background: var(--olive);
-	}
-
-	.tone-dusty-blue span {
-		background: var(--dusty-blue);
-	}
-
-	.tone-clay span {
-		background: var(--clay);
+	.tile.tone-clay {
+		background: var(--tone-clay);
 	}
 
 	.body {
@@ -116,7 +100,7 @@
 	}
 
 	h3 a {
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 

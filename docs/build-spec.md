@@ -23,7 +23,7 @@ Build one screen or flow at a time. Paste its section, plus the tokens, componen
 **Definition of done (every screen)**
 
 - [ ] All 6 states designed and built
-- [ ] Works at 360 / 768 / 1200 px, in both Dark and Paper themes
+- [ ] Works at 360 / 768 / 1200 px
 - [ ] Keyboard-only usable; visible focus; screen-reader labels; contrast AA
 - [ ] Under-18, signed-out, Member, Builder, mod and admin views checked
 - [ ] Server enforces every permission the UI hides
@@ -51,7 +51,7 @@ These are all of Cleed's routes. Visibility: **Public** = anyone, including sign
 | `/c/:slug/about` | Rules, mods, modlog link | Public |
 | `/c/:slug/modlog` | Community modlog | Public |
 | `/c/:slug/mod` | Community mod queue + settings | Mod of that community |
-| `/c/new` | Create community | Builder, 100+ karma, 30+ days |
+| `/c/new` | Create community | Any member who can post (one a day, up to 3 owned) |
 | `/news`, `/news/for-you` | News list | Public (For you: Member) |
 | `/news/:id/:slug` | News item: reader (Tier A) or brief (Tier B) + discussions | Public |
 | `/stack/:tag` | Builds using a tool | Public |
@@ -71,6 +71,13 @@ These are all of Cleed's routes. Visibility: **Public** = anyone, including sign
 | `/promises`, `/about`, `/status`, `/changelog` | Trust pages | Public |
 | `/features` | Every feature, one line each, in five groups | Public |
 | `/legal/terms`, `/legal/privacy`, `/legal/guidelines`, `/legal/moderation`, `/legal/teens`, `/legal/copyright`, `/legal/grievance`, `/legal/moderators`, `/legal/brand`, `/legal/cookies`, /legal/ai-content, /legal/requests, /legal/retention, /legal/security, /legal/disclaimer, /legal/accessibility, /transparency | Legal pages | Public |
+| `/discover` | Discover builds, the product leaderboard: Today, This week, This month, All time, New | Public |
+| `/discover/new` | List a build or edit its listing, AI estimate, README badges | The build's author |
+| `/badge/top/:postId/:board.svg` | Earned top-4 README badge | Public, while the listing is up |
+| `/forms`, `/forms/new`, `/forms/:id` | Custom feedback forms: list, new, manage (share, report, answers, edit) | The build's author |
+| `/f/:slug` | Answer a custom feedback form | Public, anyone with the link (noindex) |
+| `/r/:token` | View-only feedback report | Anyone with the link, until the author turns it off (noindex) |
+| `/badge/feedback.svg` | README badge image | Public |
 | `/export/:token` | Data export download | The account owner |
 | `/rss/*.xml`, `/sitemap.xml`, `/robots.txt`, `/manifest.webmanifest`, `/sw.js` | Machine files | Public |
 | `/api/*` | JSON API (see API) | Varies |
@@ -88,10 +95,10 @@ The same shell wraps every page: a slim top bar, a centre column, and on wide sc
 **Top bar (all sizes)**
 
 - Left: `cleed.` wordmark (desktop) or `c.` icon (phone), linking to `/`.
-- Centre (desktop): search field with `/` shortcut. Phone: search icon that opens a full-screen search.
+- Centre (desktop): a search field, capped in width and set to the left of centre so it does not leave a wide gap in the middle of the bar. No keyboard shortcut. Phone: search icon that opens a full-screen search.
 - Right, signed out: **Sign in** button.
 - Right, signed in: **New** button (opens a menu: Post, Discussion, Build, Devlog), the notification bell with an unread count (shows 9+ above 9), and the avatar menu.
-- Avatar menu: Profile, Bookmarks, Settings, Theme (Dark / Paper / System), Keyboard shortcuts, Help and legal, Sign out. Admins also see Admin; community mods see Mod queues.
+- Avatar menu: Profile, Bookmarks, Settings, Help and legal, Sign out. Admins also see Admin; community mods see Mod queues. There is no theme menu and no keyboard shortcuts dialog.
 
 **Left nav (desktop) / bottom bar (phone)**
 
@@ -101,21 +108,23 @@ The same shell wraps every page: a slim top bar, a centre column, and on wide sc
 | News | ✓ | ✓ |
 | New (+) | In the top bar | ✓ (centre, terracotta) |
 | Communities | ✓, plus your joined communities listed below | ✓ |
-| Ship Friday | ✓ | Inside Home tabs |
+| Ship Friday | Hidden until Cleed has enough members (`SHOW_SHIP_FRIDAY` in `src/lib/shared/features.ts`) | Hidden |
 | Notifications | In the top bar | ✓ (bell with count) |
 | Bookmarks | ✓ | In the avatar menu |
 
 The bottom bar hides while scrolling down and reappears on scroll up. It never covers the editor's Post button.
 
+The desktop left nav can be collapsed to icons with a button at its foot, and "Your communities" under Communities can be expanded or folded away. Both choices are kept in essential cookies (`cleed_nav`, `cleed_nav_communities`, 1 year) so the page renders the same way on the next visit.
+
 **Right rail (desktop only)**
 
-- Signed out: a "What is Cleed?" card with a Sign in button, then this week's Ship Friday top 3.
-- Signed in: Ship Friday top 3, "Needs feedback" (3 builds waiting for reviews), and trending news for your interests.
-- Footer links at the bottom of the rail: About, Promises, Status, Legal, Grievance, GitHub repo.
+- Signed out: a "What is Cleed?" card with a Sign in button.
+- Signed in: "Needs feedback" (3 builds waiting for reviews) and trending news for your interests. Ship Friday top 3 joins these when Ship Friday is shown.
+- Small links at the bottom of the rail: About, Changelog, Terms, Privacy, Guidelines, Grievance, Legal.
 
 **Footer (phones and signed-out pages)**
 
-About · Promises · Status · Changelog · Terms · Privacy · Guidelines · Grievance · GitHub. No theme toggle: signed-out visitors follow their device (System) until they sign in; members pick a theme in the avatar menu or Settings › Preferences (members without a saved choice get Dark).
+Two columns. Cleed: About, Changelog, News. Legal: Terms of Service, Privacy Notice, Community Guidelines, Cookie Notice, Grievance Officer, All legal pages. A bottom line with the year and "Essential cookies only". No theme toggle: Cleed has one dark theme.
 
 **Global banners (top of the centre column, one at a time, most important first)**
 
@@ -127,53 +136,56 @@ About · Promises · Status · Changelog · Terms · Privacy · Guidelines · Gr
 
 ## Design tokens and components
 
-Build these components once, with every state, before any screen. Screens only combine them. Colours come from the Blueprint's Design system; the tokens below add the Paper theme, spacing, type and sizes.
+Build these components once, with every state, before any screen. Screens only combine them. Redesigned 16 Dec 2026 (john): a quiet, plain web-tool look. One dark theme, hairline borders, small radii, no shadows, gradients or grain. All values live in `src/lib/styles/tokens.css`; components use only these variables.
 
-**Paper theme (light), same token names**
+**Colours (one theme)**
 
-| Token | Dark | Paper |
+| Token | Value | Use |
 | --- | --- | --- |
-| `--ink` (background) | #161513 | #EDE6D6 |
-| `--surface` | #1F1D1A | #E4DCC9 |
-| `--raised` | #2A2723 | #D9CFB8 |
-| `--rule` | #3A362F | #C4B99F |
-| `--paper` (text) | #EDE6D6 | #1F1D1A |
-| `--muted` | #A89F8D | #5E574B |
-| `--terracotta` | #C1663F | #A6522F |
+| `--well` | #0E0D0C | Deepest fill: code blocks, image wells |
+| `--canvas` | #141312 | Page background |
+| `--surface` | #1D1B19 | Cards that need a fill, chat bubbles, current nav item |
+| `--raised` | #2E2B28 | Menus, dialogs, selected chips |
+| `--rule` / `--rule-strong` | #2F2C29 / #423D38 | Hairlines and control borders |
+| `--text` | #ECE8E1 | Body text |
+| `--muted` | #9A948C | Secondary text, captions |
+| `--accent` / `--accent-text` | #C65D3B / #DF8265 | Terracotta: small signals only (unread squares, current-item bars, focus ring, launched status). Never a large fill. |
+| `--primary` / `--on-primary` | #ECE8E1 / #141312 | The one primary button per screen: light fill, dark text |
+| `--danger-text` | #DF8265 | Error messages |
+| `--tone-*` | muted terracotta, ochre, olive, blue, clay | Initial tiles and community markers |
 
-Accents get darker shades in Paper to keep AA contrast; check each with a contrast tool.
+Stylelint enforces the rules: raw hex only in `tokens.css`, no `box-shadow`, no gradients, and `color` / `fill` never set to `--canvas` or `--well` (text on those would vanish).
 
 **Scales**
 
 | Scale | Values |
 | --- | --- |
 | Spacing (px) | 4, 8, 12, 16, 24, 32, 48, 64 |
-| Type | Fraunces 600: 40 / 32 / 24 / 20 (page title, section, card title, small heading). Inter: 16 body, 14 secondary, 12 captions. Line height 1.5 body, 1.2 headings. |
-| Radius | 4 px inputs, 6 px cards and buttons, 999 px chips and avatars |
-| Borders | 1 px `--rule` for dividers between content only. Buttons, chips, tabs and inputs have no borders. |
-| Interaction (Dark) | `--hover` #34302B, `--pressed` #3D3832, `--selected` cream #EDE6D6 at 12%, `--focus-ring` cream at 60% |
-| Interaction (Paper) | `--hover` #DCD2BC, `--pressed` #D1C6AD, `--selected` ink #1F1D1A at 8%, `--focus-ring` ink at 50% |
+| Type | Geist Sans (self-hosted) for headings: 28 page title (the h1 never goes above 28 px), 22 section, 19 card title, 17 small heading. Inter for everything else: 15 body, 13 secondary, 12 captions. Monospace (`--font-code`, the system monospace) only for real code. Line height 1.5 body, 1.25 headings. |
+| Radius | 2 px inputs and small items, 3 px cards and buttons; 999 px only for avatars that are photos |
+| Borders | 1 px `--rule` for dividers and list rows; 1 px `--rule-strong` around secondary buttons, inputs and chips |
+| Interaction | `--hover` text at 6%, `--pressed` text at 10%, `--selected` text at 9%, `--focus-ring` terracotta text colour |
 | Icons | Lucide, 1.5 px stroke, 20 px (16 px inline) |
-| Tap targets | At least 44 × 44 px |
-| Max widths | Text 640 px, settings forms 560 px, admin tables full width |
+| Tap targets | At least 44 × 44 px (controls can look 36 px tall on fine pointers and grow to 44 px on touch) |
+| Max widths | Text 640 px, settings forms 560 px, feed 680 px, admin tables full width |
 
-**Interaction style: tonal, never coloured outlines.** Hover, pressed and selected states change the fill to a slightly lighter (Dark) or darker (Paper) neutral tone, with selected items also getting semibold text and, for chips, a small check icon. Colour is used only for the one primary action on a screen (a solid terracotta fill, pressed state a darker terracotta) and for meaning (badges, warnings). Keyboard users see a soft 2 px focus ring in `--focus-ring` via `:focus-visible` only; it never appears on mouse clicks or taps. This ring is required for accessibility, so don't remove it.
+**Interaction style.** Buttons: primary is a light fill with dark text (one per screen); secondary is transparent with a 1 px border; ghost is text only; danger is terracotta text. Chips, tabs and segmented controls are square-cornered with a hairline border; the selected one gets the raised fill and a text-colour border. Lists are hairline rows rather than filled cards. Keyboard users see a 2 px focus ring in `--focus-ring` via `:focus-visible` only; it never appears on mouse clicks or taps. This ring is required for accessibility, so don't remove it.
 
 **Components (each needs every state listed)**
 
 | Component | Variants | States |
 | --- | --- | --- |
-| Button | Primary (solid terracotta, one per screen), Secondary (tonal fill, no border), Ghost (text only), Danger (clay text on a tonal fill) | Default, hover, pressed, focus, disabled, loading (spinner, label kept) |
+| Button | Primary (light fill, dark text, one per screen), Secondary (transparent, 1 px border), Ghost (text only), Danger (terracotta text) | Default, hover, pressed, focus, disabled, loading (spinner, label kept) |
 | Text input / textarea | Single line, multi-line with counter, search | Empty, filled, focus, error with message, disabled, read-only |
 | Select, checkbox, radio, toggle | — | Default, checked, focus, disabled, error |
 | Tag input | Stack tags, interests | Empty, suggestions open, max reached (10), invalid tag |
 | Tabs | Page tabs, segmented control | Active, inactive, focus, with count badge |
-| Avatar | 24, 32, 48, 96 px; paper-cut frame on profiles | Image, loading (blur), fallback initials on a palette colour |
+| Avatar | 24, 32, 48, 96 px; hairline frame on profile headers | Image, loading (blur), fallback initials on a muted tone |
 | Badges | Builder, Mod, Admin, OP, New here, Mature, AI-assisted, Collaborator | Plain; tooltip explaining each |
 | Flair chip | 8 flairs (Show & Tell, Devlog, Engineering, Design, AI Workflow, Discussion, Ask, News), each using one of the 5 accent colours (shared) | Default, selected, disabled |
 | Vote control | Up + down, upvote-only | Neutral, upvoted, downvoted, downvote disabled (weekly limit, with tooltip), own post (disabled), signed out (prompts sign-in) |
 | Post card | Micro-post, devlog, news share, community post | Normal, Mature blurred, held (author only), removed ("Removed by mods" stub), deleted ("Deleted by author" stub), pinned |
-| Build card | Large (featured), compact (lists) | With cover, without cover (illustrated placeholder), WIP / Launched / Idea status |
+| Build card | Large (featured), compact (lists) | With cover, without cover (plain placeholder with the build's initial), WIP / Launched / Idea status |
 | News card | Tier A, Tier B | Unread, read, "Why you see this" open |
 | Community card, person card | — | Joined / not joined, followed / not followed |
 | Feedback form | Quick (ratings only), full review | Empty, partially filled, too short (counter), submitting, submitted, already reviewed (edit) |
@@ -185,7 +197,7 @@ Accents get darker shades in Paper to keep AA contrast; check each with a contra
 | Toast | Success, error, info, undo | Auto-hide after 4 s; undo toasts stay 8 s |
 | Menu / dropdown, tooltip | — | Open, keyboard-navigated |
 | Skeleton | Card, list row, profile header | Shimmer off when reduced motion is on |
-| Empty state | Illustration + title + one sentence + one action | — |
+| Empty state | Title + one sentence + one action, in a hairline box (no illustration) | — |
 | Load more | Button, keyset-paginated | Idle, loading, no more ("You're all caught up") |
 | Report dialog | Post, comment, user, community | Pick reason → optional note → sent. Reasons: Spam or scam · Attacks a person · Harassment or threats · Sexual content · Self-harm · Personal info (doxxing) · Malware or phishing · Impersonation · Fake role or impersonation (career entries only) · Breaks community rule (pick the rule) · Something else |
 | Share sheet | Copy link, X, LinkedIn, Bluesky, WhatsApp, native share on phones | Copied (toast) |
@@ -198,24 +210,22 @@ Accents get darker shades in Paper to keep AA contrast; check each with a contra
 
 ### Landing (`/`, signed out)
 
-**Goal:** in 5 seconds a visitor knows Cleed is where builders launch projects and get real feedback.
+**Goal:** in a few seconds a visitor knows what Cleed is for, told plainly, without selling it or implying a large existing user base.
 
 Signed-out pages (the landing page, sign-in and public pages) show no left nav, bottom bar or right rail: top bar and footer only. The app navigation appears once the visitor signs in.
 
-Redesigned 15 Dec 2026 (john): short, focused, real data only. No example, seeded or made-up names, builds, reviews or numbers anywhere; visuals are real data or paper-cut illustrations. In this order, nothing else:
+Redesigned 16 Dec 2026 (john). Real data only: no example, seeded or made-up names, builds, reviews or numbers anywhere. In this order, nothing else:
 
-1. **Hero:** headline "Show what you've built.", subline "Real feedback from builders. No ads, no clout games.", primary **Join free** (to sign in) and secondary **See what's being built** (to `/discover`), with the large paper-cut collage (slow drift, static with reduced motion).
-2. **Portfolio:** one heading and one sentence beside an illustration.
-3. **Structured feedback:** one heading and one sentence beside an illustration suggesting the 4 ratings (abstract shapes, no numbers or names).
-4. **Ship Friday:** with 3 or more real entries this week, one sentence and a leaderboard of those entries; with fewer, only the heading, "Every Friday, share what you shipped." and an illustration.
-5. **Fair by design:** one short block (public log, appeals, people make the final call) linking to `/modlog`.
-6. **Promise strip:** one line: No ads. No trackers. Open source. Free.
-7. **Built on Cleed:** up to 3 builds or devlogs with at least 1 piece of feedback (a review on a build, a comment on a devlog) or 3 upvotes, or featured by an admin (post menu › Feature on the landing page). Never untitled, Mature, private-community or under-18 posts. Hidden when fewer than 3 qualify.
-8. **Final call to action:** the wordmark, "Show what you've built.", **Join free** and a small "See all features" link to `/features`.
+1. **Introduction:** the h1 "Cleed is a place to share what you're building and get feedback on it.", two short plain paragraphs (the portfolio that builds up from what you post; reviews from other builders), one large primary **Join Cleed** button (to sign in) and the line "Sign in with GitHub, Google, Discord or GitLab."
+2. **Features:** a short list of what members can do, as label and one line.
+3. **Reviews:** how a review works, beside a static picture of the review form (four 1–5 ratings and a Yes / Maybe / No answer).
+4. **Moderation:** public log, appeals, people make the final call; a link "Read the moderation log" to `/modlog`.
+5. **Ship Friday:** only when `SHOW_SHIP_FRIDAY` is on (off until Cleed has real members), and then only with 3 or more real entries this week.
+6. **Built on Cleed:** up to 3 builds or devlogs with at least 1 piece of feedback (a review on a build, a comment on a devlog) or 3 upvotes, or featured by an admin (post menu › Feature on the landing page). Never untitled, Mature, private-community or under-18 posts. Hidden when fewer than 3 qualify.
 
-Sections alternate text and picture sides on tablet and desktop and stack on phones; no section is a plain grid of identical cards. The landing does not mention AI. Motion: hero words rise, the collage drifts, sections fade up and their scenes assemble on reveal, background shapes drift with scroll. Without JavaScript all content is visible; with reduced motion nothing moves. About 5 screens tall at most at 1440 px.
+Each row is a label column and a content column on tablet and desktop, stacked on phones, separated by hairlines. No illustrations, collages, scroll reveals or animation. The landing does not mention open source or donations. The site footer carries the legal links.
 
-**`/features`:** every feature once, one line each, under Build and share, People and careers, Talk, Stay in the loop, and Safety and control. Linked from the footer and the landing's final section.
+**`/features`:** every feature once, one line each, under Build and share, People and careers, Talk, Stay in the loop, and Safety and control, ending with a **Join Cleed** button. Linked from the footer of the about page and from the landing's Features row.
 
 ### Sign in (`/signin`)
 
@@ -231,12 +241,14 @@ Sections alternate text and picture sides on tablet and desktop and stack on pho
 | Step | Screen | Details |
 | --- | --- | --- |
 | 1 | About you | Date of birth as month and year only (only the birth month and year are collected and stored, to work out the age band: 14–17 or 18+), handle (prefilled from the provider, checked for availability live, 3–20 characters, letters, numbers and underscore), display name, Terms + Privacy checkbox with versions. Under 14 → "Cleed is for ages 14+", nothing saved. 14–17 → parent email field and the teen path. |
-| 2 | Preferences | Pick 3+ interests (chips); swear masking Yes/No (adults only); theme (Dark, Paper, System). |
+| 2 | Preferences | Pick 3+ interests (chips); swear masking Yes/No (adults only). |
 | 3 | Your builds | GitHub/GitLab users see their public non-fork repos with checkboxes to import as builds (name, description, link and stack prefilled, editable). Others see "Add your first build" or "Verify as a Builder" options. |
 | 4 | Follow people | 9 suggested builders by shared interests and city, plus 3 official communities to join. "Follow all" button. |
 | 5 | First post | Launch template prefilled from an imported build, or a "Say hi" post for the welcome thread. Ends on the post page with a prompt to turn on notifications. |
 
 Onboarding state is saved per step, so closing the tab and returning resumes at the same step.
+
+Onboarding keeps the member in the flow on every width: the top bar shows the wordmark alone (not a link), with no side navigation, bottom bar, search, banners or footer. Legal links inside the steps open in a new tab. The server already sends a member who hasn't finished onboarding back to their step from any other page.
 
 **Nothing is stored before step 1 passes.** The OAuth callback doesn't create a user. It puts the verified provider identity (provider, provider ID, handle, avatar, email) in a short-lived (30 min), signed, encrypted HttpOnly cookie. Submitting step 1 with an age of 14+ creates the user, identity, session and consent rows in one batch. Under 14: the cookie is cleared and nothing is written. Age is worked out conservatively from month and year (as if born on the last day of that month).
 
@@ -307,6 +319,27 @@ States: post deleted (stub, comments stay readable), removed by mods (stub with 
 - **After submitting:** "Thanks! The builder will see it now." The author is notified.
 - **Author view of each review:** Mark helpful, Reply (one public reply), Report. Marking helpful can't be undone after 24 h.
 - **All feedback page (`/b/:id/feedback`):** sort by Most helpful / Newest / Lowest rating; filter by rating.
+
+### Discover builds, the product leaderboard (`/discover`, `/discover/new`)
+
+Builders list builds they already posted (docs/last-minute-add-ons.md, item 10): tagline (80), description (500), repo and live links (https only), optional square logo. Boards: Today, This week, This month (IST), All time, New, ranked by upvotes (one per member, accounts at least 7 days old, never your own). There is no human approval queue; admins can take a listing down.
+
+- **Prompt after publishing:** when a new build goes live, its page opens a dialog "Post this on the leaderboard?" (List it / Not now), after the push prompt if that shows. It appears once (`?published=1` from the editor) and never for a build already listed or held for review. The owner bar has a "Discover listing" button for later.
+- **AI listing check:** after the plain checks pass and before anything is saved, a small Workers AI model reads the listing with the build post (untrusted text inside `<listing>` delimiters, the post capped at 1,500 characters) and returns JSON: issues (field, one short sentence) and an estimate. Only clear problems are flagged: placeholder or gibberish text, text that doesn't describe this build or contradicts the post, a tagline that only repeats the name, a link plainly unrelated to the build. Issues return 422 `listing_needs_fixes` with `error.issues`; the form shows each under its field and focuses the first. The reply is schema-checked; when the model is unavailable, over its daily Neuron budget (1,000) or invalid, the plain checks decide and the listing is saved without an estimate. The check never hides, removes or ranks anything.
+- **AI estimate:** an integer 1–10 with a one-sentence reason, stored with the listing and shown in each row as "AI estimate N/10" (tooltip: the AI's guess from the listing, it doesn't change the rank). The builder sees the reason on the listing page. Recomputed on every save.
+- **Top-4 badges:** the hourly `discover-top` job (cleed-cron, minute 25) records who holds places 1–4 on This week (IST week) and All time, ranked as the page ranks them, counting only listings with at least 3 upvotes. A listing that keeps a top-4 place for 24 hours earns that board's badge for good; its builder gets a `discover_top` notification. Holding is sampled hourly. Badges are SVGs at `/badge/top/<postId>/all.svg` and `/badge/top/<postId>/week-<YYYY>-W<NN>.svg` ("cleed | Top 4 · all time", "cleed | Top 4 · week of 14 Dec 2026"), served with the same headers as the feedback badge (1-hour cache) only while the listing is up and the build is live; anything else is 404. The listing page lists earned badges with Markdown and HTML snippets linking to the build.
+
+### Custom feedback forms (`/forms`, `/f/:slug`, `/r/:token`)
+
+A build's author can make up to 3 forms per build (20 in all) to ask their own questions, and share the link anywhere. Separate from the structured Feedback form above: answers don't count toward the build score, karma or any queue.
+
+- **Making a form (`/forms/new`, from the owner bar's "Feedback form" button or the account menu):** pick one of the author's live builds; title (80), optional intro (500); start from a template (First impressions, What to fix, Blank); up to 15 questions, each Short answer (200), Long answer (2,000), One choice, Several choices (2–8 options of 80) or Rating 1–5, each optionally required. Questions can be moved, removed and edited until the first answer arrives; after that only the title, intro and Taking answers switch change.
+- **Answering (`/f/:slug`):** anyone with the link, signed in or out. Signed-out visitors pass Turnstile and the per-IP write limit; members answer once per form and can't answer their own. Required answers and lengths are checked in the browser and again on the server, with the error under the question. Notice beside Send: "Your answers go to the builder without your name. Don't include personal details. See the Privacy Notice." States: sent, already answered, own form, closed, full (500 answers), not found.
+- **Manage (`/forms/:id`):** Share (form link with Copy, Taking answers toggle, README badge with Markdown and HTML snippets), Report, Answers (tallies per question, then each answer without the name of who sent it, newest first, 25 a page, Remove), Edit and Delete (confirm dialog).
+- **AI report:** "Write report" needs 3 answers; "Update report" only when new answers arrived since the last one. Workers AI reads the answers as data inside delimiters (each capped at 300 characters, 12,000 in all) and returns JSON in a fixed template: Summary (≤ 90 words), What people liked, Top problems, Requested fixes (≤ 5 each), Suggested next steps (≤ 3), then the counts per question. The JSON is schema-checked; invalid output = "The report couldn't be written. Try again later." A daily Neuron budget answers 503 when spent. Labelled "AI summary, check it against the answers".
+- **Sharing the report:** a toggle makes a view-only link `/r/<24-character token>` showing the title, build, summary, lists and counts, never the answers. Turning it off ends the link; turning it on again makes a new one. "Save as PDF" uses the browser's print with a light print style.
+- **README badge:** `/badge/feedback.svg` ("cleed | Give feedback"), an SVG served with `image/svg+xml`, nosniff, `default-src 'none'; sandbox` and a 1-day cache, no cookies. Snippets link it to the form.
+- **Data:** answers from members keep the account id (for one answer each and deletion with the account) but the author never sees it; no IP address or device is stored. Answers are in the data export (sent and received). Deleting the build deletes its forms.
 
 ### Portfolio profile (`/@:handle`)
 
@@ -381,7 +414,7 @@ LinkedIn's sign-in shares only name, email and photo, so the import uses the mem
 
 ### Communities directory (`/c`)
 
-Search box, sort (Most active, Newest, A–Z), category chips, and community cards (banner, name, one-liner, member count, posts this week, Join button). A "Create a community" button shows for eligible members; others see why they can't yet ("Needs 100 karma and 30 days").
+Search box, sort (Most active, Newest, A–Z), category chips, and community cards (banner, name, one-liner, member count, posts this week, Join button). A "Create a community" button shows for eligible members; others see why they can't yet ("You can create one community a day." or "You own 3 communities already.").
 
 ### Community page (`/c/:slug`)
 
@@ -423,7 +456,7 @@ Settings has 9 pages. Phones show them as a list that opens each page; desktop s
 | Page | Route | Everything on it |
 | --- | --- | --- |
 | Profile | `/settings/profile` | Avatar upload (crop to square), display name, handle (change allowed once per 30 days; old handle redirects for 30 days), one-liner, bio, city, links (up to 8), Open to (collabs / work), career sections (experience, education, certifications, volunteering, awards, languages, skills, courses; add by hand or import from LinkedIn; per-entry visibility, header picks, show/hide toggles), accent colour, cut-out motif, side blocks to show |
-| Preferences | `/settings/preferences` | Theme (Dark / Paper / System), swear masking (adults only), show Mature posts (adults only), interests (edit chips), default feed tab, "Learn from what I read" (adults only), reduce motion |
+| Preferences | `/settings/preferences` | Swear masking (adults only), show Mature posts (adults only), interests (edit chips), default feed tab, "Learn from what I read" (adults only), reduce motion |
 | Notifications | `/settings/notifications` | A grid of event × channel (Bell, Push, Telegram, Discord) with toggles; quiet hours (default 22:00–08:00 IST); "Bundle pushes" (max 1 per 10 minutes); list of push-enabled devices with Remove; Send test notification |
 | Connections | `/settings/connections` | Telegram (Connect → opens the bot with a one-time code; Disconnect), Discord webhook URL (paste, test, remove), GitHub/GitLab repo sync (re-import, auto-draft devlogs from releases on/off) |
 | Sign-in methods | `/settings/sign-in` | Linked providers with Link / Unlink (can't unlink the last one), a tip to link 2 so you're never locked out, Builder status and how it was verified, Verify as Builder |
@@ -505,7 +538,7 @@ Tabs: **Queue** (reports and AI rule flags for this community only) · **Rules**
 
 ## System pages and global states
 
-Each system page uses the shell, a spot illustration, one plain sentence, and one way forward. Never show raw errors or stack traces.
+Each system page uses the shell, a short heading, one plain sentence, and one way forward (no illustration). Never show raw errors or stack traces.
 
 | State | When | What the person sees | Way forward |
 | --- | --- | --- | --- |
@@ -627,7 +660,7 @@ Report dialog → reason + note → weighted by reporter trust → queue (three 
 
 **9. Create a community**
 
-Eligibility check → `/c/new` form → preview → accept Moderator Agreement → created with the creator as owner → its rules added to the AI rubric for its posts.
+Eligibility check (opened to any member who can post on 16 Dec 2026, john: one new community a day, up to 3 owned, teens can't allow Mature) → `/c/new` form → preview → accept Moderator Agreement → created with the creator as owner → its rules added to the AI rubric for its posts.
 
 **10. Turn on push**
 
@@ -660,7 +693,10 @@ The server checks every row of this table on every request; the UI only hides wh
 | Give feedback | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Enter Ship Friday | — | Builder teens | — | ✓ with 2 helpful reviews that week | ✓ same rule | ✓ same rule |
 | Join communities, follow, bookmark | — | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Create a community | — | — | — | 100+ karma, 30+ days, max 3 | same | ✓ |
+| Create a community | — | ✓ no Mature communities; one a day, max 3 | one a day, max 3 | same | same | ✓ |
+| Make a custom feedback form | — | Own builds | Own builds | Own builds | Own builds | Own builds |
+| Answer a custom feedback form | ✓ with Turnstile | ✓ once | ✓ once | ✓ once | ✓ once | ✓ once |
+| See a form's answers, write and share its report | — | Author | Author | Author | Author | Author |
 | Remove posts, pin, lock, ban in a community | — | — | — | — | That community only | ✓ everywhere |
 | See AI labels on a post | — | Own posts | Own posts | Own posts | Their community | ✓ |
 | Site-wide actions (remove, warn, cool-off, ban) | — | — | — | — | — | ✓ |
@@ -711,6 +747,12 @@ One D1 database holds everything below; IDs are ULIDs (sortable by time) and eve
 | `strikes` | user\_id, action\_id, expires\_at | (user\_id, expires\_at) |
 | `ban_fingerprints` | hmac, kind, created\_at | primary(hmac) |
 | `grievances` | id, type, complainant\_email *enc*, received\_at, ack\_at, resolved\_at, deadline | (deadline) |
+| `discover_listings` | post\_id, author\_id, tagline, description, logo\_key, repo\_url, live\_url, upvotes, removed, listed\_at, ai\_score (1–10 or null), ai\_reason | (removed, listed\_at); (removed, upvotes, listed\_at); (author\_id, listed\_at) |
+| `discover_top_holders` | board (`all` or `week:YYYY-Www`), post\_id, since | primary(board, post\_id) |
+| `discover_badges` | post\_id, board, earned\_at | primary(post\_id, board) |
+| `feedback_forms` | id, slug, build\_id, owner\_id, title, intro, questions (JSON), status (`open`/`closed`), response\_count, updated\_at | unique(slug); (owner\_id, created\_at); (build\_id) |
+| `feedback_responses` | id, form\_id, user\_id (members only), answers (JSON) | (form\_id, id); unique(form\_id, user\_id) where user\_id is set; (user\_id, created\_at, id) |
+| `feedback_reports` | form\_id, body (JSON), response\_count, model, share\_token | primary(form\_id); unique(share\_token) |
 | `counters` | key (e.g. `ai_neurons:2027-03-01`), value | daily usage tracking |
 | `bookmarks`, `bookmark_folders`, `blocks`, `mutes`, `muted_words` | user\_id + target / name | (user\_id) |
 
@@ -730,6 +772,8 @@ All endpoints live under `/api` except the Auth row, return JSON, and use the se
 | Posts | `GET /feed?tab=&flair=&cursor=`, `POST /posts`, `GET/PATCH/DELETE /posts/:id`, `POST /posts/:id/vote`, `POST /posts/:id/bookmark`, `POST /posts/:id/hide` |
 | Builds and hubs | `POST /builds`, `PATCH /builds/:id`, `POST /builds/:id/collaborators`, `POST /builds/:id/collaborators/confirm`, `POST /hubs`, `PATCH /hubs/:id`, `POST /import/github` |
 | Feedback | `GET /builds/:id/feedback?sort=&cursor=`, `POST /builds/:id/feedback`, `PATCH /feedback/:id`, `POST /feedback/:id/helpful`, `POST /feedback/:id/reply` |
+| Discover builds | `GET /discover?period=&cursor=`, `POST /discover` (422 `listing_needs_fixes` with `error.issues`), `DELETE /discover/:id`, `PUT /discover/:id/upvote`, `POST /jobs/discover-top` (cleed-cron, HMAC) |
+| Custom feedback forms | `GET/POST /forms`, `GET/PATCH/DELETE /forms/:id`, `DELETE /forms/:id/responses/:rid`, `POST /forms/:id/report`, `PUT /forms/:id/report/share`, `GET /f/:slug`, `POST /f/:slug/responses`, `GET /r/:token`. Errors may name the question at fault in `error.field`. |
 | Comments | `GET /posts/:id/comments?sort=&cursor=`, `POST /posts/:id/comments`, `PATCH/DELETE /comments/:id`, `POST /comments/:id/vote` |
 | Social | `POST/DELETE /follow`, `POST/DELETE /block/:userId`, `POST/DELETE /mute/:userId`, `PUT /me/muted-words` |
 | Communities | `GET /communities`, `POST /communities`, `GET/PATCH /communities/:slug`, `POST /communities/:slug/join`, `POST /communities/:slug/leave`, `GET/PUT /communities/:slug/rules`, `POST /communities/:slug/mods`, `POST /communities/:slug/bans`, `POST /communities/:slug/actions` |
@@ -743,7 +787,7 @@ All endpoints live under `/api` except the Auth row, return JSON, and use the se
 
 **Pagination:** every list uses keyset cursors (`?cursor=` from the last item), 25 items per page, never OFFSET.
 
-## Microcopy and illustrations
+## Microcopy
 
 **Microcopy rules**
 
@@ -755,30 +799,7 @@ All endpoints live under `/api` except the Auth row, return JSON, and use the se
 - Times: relative under 7 days ("3h", "2d"), then dates ("12 Mar"); full date and time on hover. Indian number formatting for counts (1,00,000) is optional; pick one and use it everywhere.
 - Sentence case everywhere, including buttons and headings.
 
-**Illustrations (launch set of 16)**
-
-All flat cut-paper shapes with uneven edges, 2–4 palette colours on warm black, dry-brush ink lines, light risograph grain; each is a visual metaphor, never a literal UI picture.
-
-| # | Where | Scene |
-| --- | --- | --- |
-| 1 | Landing hero | A hand placing a cut-out star onto a growing paper collage |
-| 2 | How it works: import | A string pulling a row of paper boxes out of a drawer |
-| 3 | How it works: post | A paper boat setting off on a blue cut-out wave |
-| 4 | How it works: feedback | Two hands passing a folded note across a table |
-| 5 | Empty feed | A quiet room with an open window and a small sprouting plant |
-| 6 | Empty builds | An empty workbench with scattered paper shapes ready to assemble |
-| 7 | Empty notifications | A sleeping bird on a curved branch |
-| 8 | No search results | A magnifying glass over a blank sheet with one leaf |
-| 9 | 404 | A paper kite drifting off the page |
-| 10 | 500 | A torn collage with a piece of tape ready to fix it |
-| 11 | Rate limited / daily limit | An hourglass made of two paper cones |
-| 12 | Onboarding welcome | A door cut into the page, light spilling out |
-| 13 | Teen awaiting parent | A small figure waiting on a bench beneath a lamp |
-| 14 | Banned / suspended | A closed gate in a paper fence, with a path leading to a small door (the appeal) |
-| 15 | Ship Friday header | A row of rockets made from torn paper, one launching |
-| 16 | Glass-box moderation | A paper house with one transparent wall showing who's inside |
-
-Plus: 8 Mark stamps (one icon each: first boat, five boats, ten boats, star, quill, lantern, tree, seed), 6 cut-out motifs for profiles (leaf, spiral, sun, wave, comb, seed pod), and the community banner pattern generator (random arrangement of those motifs in 2 colours).
+**Illustrations:** the scene illustrations were removed in the 16 Dec 2026 redesign; empty, error and system states are text with one action. Still in use: the 8 Mark stamps (one icon each: first boat, five boats, ten boats, star, quill, lantern, tree, seed), the 6 profile cover motifs (leaf, spiral, sun, wave, comb, seed pod), drawn faintly in a single muted tone, and the community motif choice.
 
 ## Edge cases and QA checklist
 
@@ -805,7 +826,7 @@ Plus: 8 Mark stamps (one icon each: first boat, five boats, ten boats, star, qui
 
 - [ ] Every image has alt text (required in the editor); decorative illustrations have empty alt.
 - [ ] All controls reachable and usable by keyboard; skip-to-content link; logical focus order; focus returns to the trigger when a dialog closes.
-- [ ] AA contrast in both themes, including chips and disabled states.
+- [ ] AA contrast, including chips and disabled states.
 - [ ] Live regions announce toasts and "new posts"; votes announce the new count.
 - [ ] Respects `prefers-reduced-motion`; text resizes to 200% without loss.
 

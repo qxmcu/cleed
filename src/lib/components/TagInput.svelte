@@ -167,7 +167,7 @@
 		min-height: var(--tap);
 		padding: var(--space-2);
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
+		background: var(--well);
 	}
 
 	.box.invalid {
@@ -187,8 +187,8 @@
 		gap: var(--space-1);
 		height: 30px;
 		padding: 0 var(--space-1) 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--raised);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		font-size: var(--text-caption);
 	}
 
@@ -199,7 +199,7 @@
 		height: 24px;
 		padding: 0;
 		border: 0;
-		border-radius: var(--radius-full);
+		border-radius: var(--radius-sm);
 		background: transparent;
 		color: var(--muted);
 		cursor: pointer;
@@ -207,7 +207,7 @@
 
 	.x:hover {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	input {
@@ -216,7 +216,7 @@
 		min-height: 30px;
 		border: 0;
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	input::placeholder {
@@ -274,6 +274,6 @@
 	}
 
 	.status.error {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 </style>

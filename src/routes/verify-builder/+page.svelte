@@ -106,7 +106,6 @@
 
 	{#if !s}
 		<EmptyState
-			illustration="server-error"
 			title="Couldn’t load your Builder status"
 			text="Something went wrong on our side. Try again in a minute."
 		>
@@ -114,7 +113,6 @@
 		</EmptyState>
 	{:else if s.isBuilder}
 		<EmptyState
-			illustration="welcome"
 			title="You’re a Builder"
 			text={data.checked
 				? 'Your repos passed the check.'
@@ -261,7 +259,7 @@
 		gap: var(--space-3);
 		padding: var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		min-width: 0;
 	}
 
@@ -285,16 +283,16 @@
 	}
 
 	.note {
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--danger-text);
 	}
 
 	.code {
 		overflow-wrap: anywhere;
-		font-family: var(--font-mono);
+		font-family: var(--font-code);
 		padding: var(--space-3);
 		border-radius: var(--radius-card);
 		background: var(--raised);

@@ -71,16 +71,21 @@
 		width: 100%;
 		min-height: var(--tap);
 		padding: 0 calc(var(--space-3) + 24px) 0 var(--space-3);
-		border: 0;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
+		background: var(--well);
+		color: var(--text);
 		appearance: none;
 		cursor: pointer;
 	}
 
 	select:hover:not(:disabled) {
-		background: var(--hover);
+		border-color: var(--rule-strong);
+	}
+
+	select:focus {
+		border-color: var(--accent-text);
+		outline: none;
 	}
 
 	select:disabled {
@@ -89,12 +94,12 @@
 	}
 
 	select[aria-invalid='true'] {
-		background: var(--selected);
+		border-color: var(--danger-text);
 	}
 
 	.error {
 		margin: 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-size: var(--text-caption);
 	}
 </style>

@@ -5,7 +5,7 @@ import { errors, toErrorResponse } from '#lib/server/errors.ts';
 import { applySecurityHeaders } from '#lib/server/headers.ts';
 import { enforceRateLimit } from '#lib/server/ratelimit.ts';
 import { sha256Hex } from '#lib/server/keys.ts';
-import { DEFAULT_THEME, THEME_COOKIE, parseTheme } from '#lib/shared/theme.ts';
+import { DEFAULT_THEME } from '#lib/shared/theme.ts';
 import { ulid } from '#lib/shared/ulid.ts';
 import {
 	SESSION_COOKIE,
@@ -22,6 +22,7 @@ import { appealRouteAllowed } from '#lib/server/moderation/policy.ts';
 import { loadShellUser } from '#lib/server/shell.ts';
 import { legacyRedirect } from '#lib/server/legacy-host.ts';
 import { mediaPath, serveMedia } from '#lib/server/media/serve.ts';
+import { isBadgePath, serveBadge, topBadgeLookup } from '#lib/server/badges.ts';
 import { adminFresh, adminReauthUrl, reauthRequired } from '#lib/server/auth/admin-fresh.ts';
 
 // Paths a member who hasn't finished onboarding may still open.
@@ -47,6 +48,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const moved = legacyRedirect(url, request.method, env.PUBLIC_ORIGIN);
 	if (moved) return moved;
+
+	// README badges: also answered before any cookie is set (server/badges.ts).
+	if (isBadgePath(url.pathname)) return serveBadge(request, url, topBadgeLookup(env));
 
 	let token = cookies.get(CSRF_COOKIE);
 	if (!token) {
@@ -174,21 +178,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	// A visitor who never picked a theme follows their device (System); members default to Dark.
-	const savedTheme = cookies.get(THEME_COOKIE);
-	// On a new device a member gets the theme saved on their account.
-	const accountTheme = me?.theme && me.theme !== 'system' ? me.theme : null;
-	const theme = savedTheme
-		? parseTheme(savedTheme)
-		: me
-			? (accountTheme ?? DEFAULT_THEME)
-			: 'system';
-	event.locals.theme = theme;
+	// Cleed has one dark theme. The value stays on locals and in API payloads so the contract
+	// for saved theme preferences doesn't change.
+	event.locals.theme = DEFAULT_THEME;
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) =>
-			html
-				.replace('%cleed.theme%', theme)
-				.replace('%cleed.motion%', me?.prefs.reduceMotion ? 'true' : 'false')
+			html.replace('%cleed.motion%', me?.prefs.reduceMotion ? 'true' : 'false')
 	});
 	return applySecurityHeaders(response);
 };

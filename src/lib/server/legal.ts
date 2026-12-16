@@ -17,7 +17,6 @@ export type LegalDoc = {
 	summary: string;
 	html: string;
 	changelog: { version: string; date: string; text: string }[];
-	draft: boolean;
 };
 
 /** Order of the index page; Promises lives at /promises. */
@@ -77,9 +76,7 @@ export function parseLegal(slug: string, raw: string): LegalDoc {
 		effective: head.effective!,
 		summary: head.summary!,
 		html: anchorHeadings(renderMarkdown(body!.trim(), { mask: false })),
-		changelog,
-		// Every page carries the draft banner until a lawyer has reviewed it.
-		draft: head.reviewed !== 'yes'
+		changelog
 	};
 }
 

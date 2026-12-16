@@ -50,7 +50,7 @@
 		<ul class="list">
 			{#each people as p (p.id)}
 				<li>
-					<Avatar name={p.displayName} size={48} decorative />
+					<Avatar name={p.displayName} size={32} decorative />
 					<div class="who">
 						<span class="name">{p.displayName}</span>
 						<span class="sub">@{p.handle}{p.oneLiner ? ` · ${p.oneLiner}` : ''}</span>
@@ -115,26 +115,25 @@
 	}
 
 	h2 {
-		font-size: var(--text-body);
-		font-family: var(--font-body);
 		margin: 0;
+		font-size: var(--text-body);
 	}
 
 	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
 		display: grid;
-		gap: var(--space-2);
+		margin: 0 0 var(--space-3);
+		padding: 0;
+		border-top: 1px solid var(--rule);
+		list-style: none;
 	}
 
 	.list li {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		background: var(--surface);
-		border-radius: var(--radius-card);
-		padding: var(--space-3);
+		min-height: 60px;
+		padding: var(--space-2) 0;
+		border-bottom: 1px solid var(--rule);
 	}
 
 	.who {
@@ -144,7 +143,8 @@
 	}
 
 	.name {
-		font-weight: 600;
+		font-size: var(--text-secondary);
+		font-weight: 550;
 	}
 
 	.sub {
@@ -156,18 +156,22 @@
 	}
 
 	.toggle {
-		min-height: var(--tap);
-		min-width: 96px;
-		border: 0;
+		flex: none;
+		min-width: 88px;
+		min-height: var(--control-sm);
+		padding: 0 var(--space-3);
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-button);
-		background: var(--fill);
-		color: var(--paper);
+		background: transparent;
+		color: var(--text);
 		font: inherit;
+		font-size: var(--text-secondary);
+		font-weight: 550;
 		cursor: pointer;
 	}
 
 	.toggle:hover {
-		background: var(--hover);
+		border-color: var(--muted);
 	}
 
 	.toggle:active {
@@ -175,7 +179,15 @@
 	}
 
 	.toggle[aria-pressed='true'] {
-		background: var(--selected);
+		border-color: transparent;
+		background: var(--raised);
+		color: var(--muted);
+	}
+
+	@media (pointer: coarse) {
+		.toggle {
+			min-height: var(--tap);
+		}
 	}
 
 	.toggle:focus-visible {
@@ -184,7 +196,7 @@
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--danger-text);
 		margin: 0;
 	}
 </style>

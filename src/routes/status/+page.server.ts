@@ -8,6 +8,7 @@ const JOBS: Record<string, { name: string; every: number }> = {
 	'notify-flush': { name: 'Notifications', every: 10 },
 	'moderation-recheck': { name: 'Moderation checks', every: 20 },
 	'hot-scores': { name: 'Top feed scores', every: 60 },
+	'discover-top': { name: 'Discover builds badges', every: 60 },
 	'dm-compact': { name: 'Message storage', every: 15 },
 	'daily-reset': { name: 'Daily clean-up', every: 1440 },
 	// News arrives through signed /api/ingest calls, not /api/jobs; its last run is the newest

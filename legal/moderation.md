@@ -43,4 +43,4 @@ Actions are listed at [/modlog](/modlog) with usernames hidden. A monthly transp
 
 ## Changelog
 
-- **1.0 (13 Dec 2026):** First draft.
+- **1.0 (13 Dec 2026):** First version.

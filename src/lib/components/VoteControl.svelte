@@ -149,7 +149,7 @@
 
 	.btn:hover:not(:disabled) {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.btn:active:not(:disabled) {
@@ -163,29 +163,27 @@
 
 	.score {
 		min-width: 2ch;
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-secondary);
-		font-weight: 600;
+		font-weight: 550;
 		font-variant-numeric: tabular-nums;
 		text-align: center;
 	}
 
 	.up .upbtn {
-		background: var(--selected);
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.up .score {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.down .downbtn {
-		background: var(--selected);
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.down .score {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.down-wrap {
@@ -216,7 +214,7 @@
 		border: 0;
 		border-radius: var(--radius-input);
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 		text-align: left;
 		cursor: pointer;
 	}

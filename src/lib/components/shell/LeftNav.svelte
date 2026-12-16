@@ -1,30 +1,58 @@
 <!--
-  Left nav. Desktop (≥1200): 240 px with labels and joined communities.
-  Tablet (768–1199): icon-only, with a toggle that expands the labels. Hidden on phones.
+  Left nav (hidden on phones, where the bottom bar takes over).
+  ≥ 1200: labels by default, collapsible to icons. 768–1199: icons by default, expandable.
+  The choice is kept in a first-party cookie so the server renders the same width.
+  "Your communities" is a disclosure that remembers whether it was closed.
 -->
 <script lang="ts">
-	import { PanelLeftOpen, PanelLeftClose } from '@lucide/svelte';
+	import { ChevronDown, PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
+	import { onMount } from 'svelte';
 	import type { ShellUser } from '#lib/shared/view-types.ts';
+	import { NAV_COMMUNITIES_COOKIE, saveNavPref } from '#lib/shared/nav-prefs.ts';
 	import { MAIN_NAV } from './nav.ts';
 
-	type Props = { user: ShellUser | null; path: string };
-	let { user, path }: Props = $props();
-	let expanded = $state(false);
+	type Props = {
+		user: ShellUser | null;
+		path: string;
+		mode: 'auto' | 'collapsed' | 'expanded';
+		communitiesClosed?: boolean;
+		ontoggle: () => void;
+	};
+	let { user, path, mode, communitiesClosed = false, ontoggle }: Props = $props();
 	const items = $derived(MAIN_NAV.filter((i) => !('member' in i && i.member) || user));
+
+	// Whether labels show depends on the width when the mode is 'auto'.
+	let wideScreen = $state(true);
+	onMount(() => {
+		const mq = window.matchMedia('(width >= 1200px)');
+		wideScreen = mq.matches;
+		const onChange = () => (wideScreen = mq.matches);
+		mq.addEventListener('change', onChange);
+		return () => mq.removeEventListener('change', onChange);
+	});
+	const open = $derived(mode === 'expanded' || (mode === 'auto' && wideScreen));
+
+	let listOpen = $derived(!communitiesClosed);
+	function toggleList() {
+		listOpen = !listOpen;
+		saveNavPref(NAV_COMMUNITIES_COOKIE, listOpen ? 'open' : 'closed');
+	}
 </script>
 
-<nav class="leftnav" class:expanded aria-label="Main">
+<nav class="leftnav" aria-label="Main">
 	<button
 		type="button"
-		class="toggle"
-		aria-expanded={expanded}
-		aria-label={expanded ? 'Collapse menu' : 'Expand menu'}
-		onclick={() => (expanded = !expanded)}
+		class="toggle item"
+		aria-expanded={open}
+		aria-label={open ? 'Collapse sidebar' : 'Expand sidebar'}
+		title={open ? 'Collapse sidebar' : 'Expand sidebar'}
+		onclick={ontoggle}
 	>
-		{#if expanded}<PanelLeftClose size={20} strokeWidth={1.5} />{:else}<PanelLeftOpen
-				size={20}
-				strokeWidth={1.5}
-			/>{/if}
+		<span class="icon-open" aria-hidden="true"><PanelLeftClose size={20} strokeWidth={1.5} /></span>
+		<span class="icon-closed" aria-hidden="true">
+			<PanelLeftOpen size={20} strokeWidth={1.5} />
+		</span>
+		<span class="label">Collapse</span>
 	</button>
 	<ul>
 		{#each items as item (item.href)}
@@ -45,21 +73,39 @@
 	</ul>
 	{#if user?.joined.length}
 		<div class="joined">
-			<p class="heading label">Your communities</p>
-			<ul>
+			<button
+				type="button"
+				class="disclosure label"
+				aria-expanded={listOpen}
+				aria-controls="nav-communities"
+				onclick={toggleList}
+			>
+				<span>Your communities</span>
+				<span class="chev" class:closed={!listOpen} aria-hidden="true">
+					<ChevronDown size={16} strokeWidth={1.5} />
+				</span>
+			</button>
+			<ul id="nav-communities" class:hidden-list={!listOpen}>
 				{#each user.joined as c (c.slug)}
+					{@const active = path === `/c/${c.slug}`}
 					<li>
 						<a
 							href="/c/{c.slug}"
 							class="item small"
+							class:active
 							title={c.name}
-							aria-current={path === `/c/${c.slug}` ? 'page' : undefined}
+							aria-current={active ? 'page' : undefined}
 						>
-							<span class="dot tone-{c.color}" aria-hidden="true"></span>
+							<span class="tile tone-{c.color}" aria-hidden="true">
+								{c.name.slice(0, 1).toUpperCase()}
+							</span>
 							<span class="label">{c.name}</span>
 						</a>
 					</li>
 				{/each}
+				<li>
+					<a href="/c" class="item small all label">All communities</a>
+				</li>
 			</ul>
 		</div>
 	{/if}
@@ -73,37 +119,47 @@
 		display: grid;
 		gap: var(--space-2);
 		max-height: calc(100dvh - var(--topbar-height) - var(--space-5));
-		overflow-y: auto;
+		overflow: hidden auto;
+		scrollbar-width: thin;
 	}
 
 	ul {
 		display: grid;
-		gap: var(--space-1);
+		gap: 2px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
 	.item {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
 		min-height: var(--tap);
 		padding: 0 var(--space-3);
+		border: 0;
 		border-radius: var(--radius-button);
-		color: var(--paper);
+		background: transparent;
+		color: var(--muted);
+		font: inherit;
 		font-size: var(--text-secondary);
 		text-decoration: none;
 		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.item.small {
+		min-height: 36px;
 	}
 
 	.item :global(svg) {
 		flex: none;
-		color: var(--muted);
 	}
 
 	.item:hover {
 		background: var(--hover);
+		color: var(--text);
 	}
 
 	.item:active {
@@ -111,32 +167,32 @@
 	}
 
 	.item.active {
-		background: var(--selected);
-		font-weight: 600;
+		background: var(--surface);
+		color: var(--text);
+		font-weight: 550;
 	}
 
-	.item.active :global(svg) {
-		color: var(--paper);
+	.item.active::before {
+		position: absolute;
+		top: 8px;
+		bottom: 8px;
+		left: 0;
+		width: 2px;
+		background: var(--accent);
+		content: '';
 	}
 
 	.toggle {
-		display: grid;
-		place-items: center;
-		width: var(--tap);
-		height: var(--tap);
-		border: 0;
-		border-radius: var(--radius-button);
-		background: var(--fill);
-		color: var(--paper);
-		cursor: pointer;
+		width: 100%;
 	}
 
-	.toggle:hover {
-		background: var(--hover);
+	.icon-closed {
+		display: none;
 	}
 
-	.toggle:active {
-		background: var(--pressed);
+	.icon-open,
+	.icon-closed {
+		line-height: 0;
 	}
 
 	.joined {
@@ -144,58 +200,135 @@
 		border-top: 1px solid var(--rule);
 	}
 
-	.heading {
-		margin: 0 0 var(--space-2);
+	.disclosure {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		width: 100%;
+		min-height: 36px;
 		padding: 0 var(--space-3);
+		border: 0;
+		border-radius: var(--radius-button);
+		background: transparent;
+		color: var(--muted);
+		font: inherit;
+		font-size: var(--text-caption);
+		cursor: pointer;
+	}
+
+	.disclosure:hover {
+		background: var(--hover);
+		color: var(--text);
+	}
+
+	.chev {
+		line-height: 0;
+		transition: transform var(--motion-fast) var(--ease);
+	}
+
+	.chev.closed {
+		transform: rotate(-90deg);
+	}
+
+	.hidden-list {
+		display: none;
+	}
+
+	.tile {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 20px;
+		height: 20px;
+		border-radius: var(--radius-sm);
+		color: var(--text);
+		font-size: 11px;
+		font-weight: 600;
+	}
+
+	.all {
 		color: var(--muted);
 		font-size: var(--text-caption);
 	}
 
-	.dot {
-		flex: none;
-		width: 8px;
-		height: 8px;
-		margin: 0 6px;
-		border-radius: var(--radius-full);
-	}
-
 	.tone-terracotta {
-		background: var(--terracotta);
+		background: var(--tone-terracotta);
 	}
 
 	.tone-ochre {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 	}
 
 	.tone-olive {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.tone-dusty-blue {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	.tone-clay {
-		background: var(--clay);
+		background: var(--tone-clay);
 	}
 
-	/* Tablet: icon-only unless expanded; desktop always shows labels. */
+	/* Icon-only: tablets by default, or anywhere once collapsed. */
 	@media (width < 1200px) {
-		.leftnav:not(.expanded) .label,
-		.leftnav:not(.expanded) .heading {
+		:global([data-nav='auto']) .leftnav .label,
+		:global([data-nav='collapsed']) .leftnav .label {
 			display: none;
 		}
 
-		.leftnav:not(.expanded) .item {
+		:global([data-nav='auto']) .leftnav .item,
+		:global([data-nav='collapsed']) .leftnav .item {
 			justify-content: center;
 			width: var(--tap);
 			padding: 0;
 		}
+
+		:global([data-nav='auto']) .leftnav .icon-open,
+		:global([data-nav='collapsed']) .leftnav .icon-open {
+			display: none;
+		}
+
+		:global([data-nav='auto']) .leftnav .icon-closed,
+		:global([data-nav='collapsed']) .leftnav .icon-closed {
+			display: inline;
+		}
+
+		/* The communities list stays visible as tiles when there are no labels. */
+		:global([data-nav='auto']) .leftnav .hidden-list,
+		:global([data-nav='collapsed']) .leftnav .hidden-list {
+			display: grid;
+		}
 	}
 
 	@media (width >= 1200px) {
-		.toggle {
+		:global([data-nav='collapsed']) .leftnav .label {
 			display: none;
+		}
+
+		:global([data-nav='collapsed']) .leftnav .item {
+			justify-content: center;
+			width: var(--tap);
+			padding: 0;
+		}
+
+		:global([data-nav='collapsed']) .leftnav .icon-open {
+			display: none;
+		}
+
+		:global([data-nav='collapsed']) .leftnav .icon-closed {
+			display: inline;
+		}
+
+		:global([data-nav='collapsed']) .leftnav .hidden-list {
+			display: grid;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.chev {
+			transition: none;
 		}
 	}
 </style>

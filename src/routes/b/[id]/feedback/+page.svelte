@@ -52,7 +52,6 @@
 
 	{#if data.hidden && !items.length}
 		<EmptyState
-			illustration="empty-builds"
 			title="Feedback is private"
 			text="The builder keeps feedback private. Only the count is shown."
 		/>
@@ -85,7 +84,6 @@
 
 		{#if !items.length}
 			<EmptyState
-				illustration="empty-builds"
 				title={data.rating ? 'No reviews with that rating' : 'No feedback yet'}
 				text={data.rating ? 'Try another rating.' : 'Be the first to review this build.'}
 			/>

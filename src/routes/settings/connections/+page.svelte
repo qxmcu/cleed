@@ -67,7 +67,6 @@
 	<h2 id="h">Connections</h2>
 	{#if !data.connected}
 		<EmptyState
-			illustration="server-error"
 			title="Couldn’t load your connections"
 			text="Something went wrong on our side. Try again in a minute."
 		>
@@ -185,7 +184,7 @@
 
 	.error {
 		margin: 0;
-		color: var(--terracotta-text);
+		color: var(--danger-text);
 	}
 
 	p {
@@ -197,8 +196,8 @@
 		gap: var(--space-3);
 		justify-items: start;
 		padding: var(--space-4);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
 	}
 
 	form {
@@ -219,7 +218,7 @@
 	}
 
 	.ok {
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.inline {
@@ -227,7 +226,7 @@
 		padding: 0;
 		border: 0;
 		background: transparent;
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font: inherit;
 		text-decoration: underline;
 		cursor: pointer;

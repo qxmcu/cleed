@@ -139,6 +139,6 @@
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--danger-text);
 	}
 </style>

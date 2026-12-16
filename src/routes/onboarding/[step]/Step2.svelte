@@ -1,4 +1,4 @@
-<!-- Step 2, Preferences: 3+ interests, swear masking (adults), theme, and the two optional
+<!-- Step 2, Preferences: 3+ interests, swear masking (adults), and the two optional
      consents (Legal checkpoints 4 and 5), each unticked by default. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -7,7 +7,7 @@
 	import Checkbox from '#lib/components/Checkbox.svelte';
 	import Skip from './Skip.svelte';
 	import { submitStep } from './steps.ts';
-	import { applyTheme, type Theme } from '#lib/shared/theme.ts';
+	import { DEFAULT_THEME } from '#lib/shared/theme.ts';
 	import { INTEREST_GROUPS, INTERESTS_MAX } from '#lib/shared/interests.ts';
 
 	type Props = {
@@ -15,12 +15,10 @@
 		picked: string[];
 		adult: boolean;
 		prefs: { swearMask: boolean; personalise: boolean; showMature: boolean };
-		theme: string;
 	};
 	let props: Props = $props();
 	let picked = $state<string[]>(untrack(() => [...props.picked]));
 	let swear = $state(untrack(() => (props.prefs.swearMask ? 'yes' : 'no')));
-	let theme = $state(untrack(() => props.theme));
 	let personalisation = $state(untrack(() => props.prefs.personalise));
 	let matureContent = $state(untrack(() => props.prefs.showMature));
 	let busy = $state(false);
@@ -39,13 +37,13 @@
 		const res = await submitStep(2, {
 			interests: picked,
 			swearMask: props.adult ? swear === 'yes' : true,
-			theme,
+			// Cleed has one theme; the field stays in the payload for the saved-preference contract.
+			theme: DEFAULT_THEME,
 			personalisation: props.adult && personalisation,
 			matureContent: props.adult && matureContent
 		});
 		busy = false;
 		if (!res.ok) error = res.message;
-		else if (theme) applyTheme(theme as Theme);
 	}
 </script>
 
@@ -82,17 +80,6 @@
 			]}
 		/>
 	{/if}
-	<RadioGroup
-		legend="Theme"
-		name="theme"
-		inline
-		bind:value={theme}
-		options={[
-			{ value: 'dark', label: 'Dark' },
-			{ value: 'paper', label: 'Paper' },
-			{ value: 'system', label: 'System' }
-		]}
-	/>
 
 	{#if props.adult}
 		<fieldset class="optional">
@@ -122,14 +109,15 @@
 	}
 
 	legend {
+		margin-bottom: var(--space-2);
 		font-weight: 600;
-		margin-bottom: var(--space-3);
 	}
 
 	.group {
-		margin: var(--space-4) 0 var(--space-2);
+		margin: var(--space-3) 0 calc(-1 * var(--space-2));
 		color: var(--muted);
-		font-size: var(--text-secondary);
+		font-size: var(--text-caption);
+		font-weight: 550;
 	}
 
 	.chips {
@@ -139,18 +127,20 @@
 	}
 
 	.chip {
-		min-height: var(--tap);
-		padding: 0 var(--space-4);
-		border: 0;
-		border-radius: var(--radius-full);
-		background: var(--fill);
-		color: var(--paper);
+		min-height: var(--control);
+		padding: 0 var(--space-3);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-button);
+		background: transparent;
+		color: var(--muted);
 		font: inherit;
+		font-size: var(--text-secondary);
 		cursor: pointer;
 	}
 
 	.chip:hover {
-		background: var(--hover);
+		border-color: var(--muted);
+		color: var(--text);
 	}
 
 	.chip:active {
@@ -158,8 +148,16 @@
 	}
 
 	.chip[aria-pressed='true'] {
-		background: var(--selected);
-		font-weight: 600;
+		border-color: var(--text);
+		background: var(--raised);
+		color: var(--text);
+		font-weight: 550;
+	}
+
+	@media (pointer: coarse) {
+		.chip {
+			min-height: var(--tap);
+		}
 	}
 
 	.chip:focus-visible {
@@ -175,7 +173,7 @@
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--danger-text);
 		margin: 0;
 	}
 </style>

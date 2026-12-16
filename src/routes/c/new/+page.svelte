@@ -116,11 +116,7 @@
 <section class="create" aria-labelledby="create-h">
 	<h1 id="create-h">Create a community</h1>
 	{#if !data.eligibility.ok}
-		<EmptyState
-			illustration="glass-box"
-			title="You can’t create a community yet"
-			text={data.eligibility.reason ?? ''}
-		>
+		<EmptyState title="You can’t create a community yet" text={data.eligibility.reason ?? ''}>
 			{#snippet action()}<Button href="/c">Browse communities</Button>{/snippet}
 		</EmptyState>
 	{:else if step === 'edit'}
@@ -353,31 +349,31 @@
 		width: var(--tap);
 		height: var(--tap);
 		border: 0;
-		border-radius: var(--radius-full);
+		border-radius: var(--radius-sm);
 		cursor: pointer;
 		display: grid;
 		place-items: center;
-		color: var(--on-terracotta);
+		color: var(--on-accent);
 	}
 
 	.tone-terracotta {
-		background: var(--terracotta);
+		background: var(--accent);
 	}
 
 	.tone-ochre {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 	}
 
 	.tone-olive {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.tone-dusty-blue {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	.tone-clay {
-		background: var(--clay);
+		background: var(--tone-clay);
 	}
 
 	.rule {
@@ -385,7 +381,7 @@
 		gap: var(--space-2);
 		padding: var(--space-3);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 	}
 
 	.rule-list {
@@ -407,11 +403,11 @@
 	}
 
 	.notice a {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.error {
 		margin: 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 </style>

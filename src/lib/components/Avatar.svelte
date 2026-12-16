@@ -1,6 +1,6 @@
 <!--
-  Avatar: 24, 32, 48, 96 px. Image with a blurred loading state, fallback initials on a
-  palette colour picked from the name, optional paper-cut frame for profile headers.
+  Avatar: 24, 32, 48, 96 px squares. Image with a blurred loading state, fallback initials on a
+  muted tone picked from the name, optional hairline frame for profile headers.
 -->
 <script lang="ts">
 	import { imgStatus } from './img-status.ts';
@@ -66,8 +66,8 @@
 		flex: none;
 		place-items: center;
 		overflow: hidden;
-		border-radius: var(--radius-full);
-		color: var(--on-accent);
+		border-radius: var(--radius);
+		color: var(--text);
 		font-weight: 600;
 		line-height: 1;
 		user-select: none;
@@ -76,6 +76,7 @@
 	.s24 {
 		width: 24px;
 		height: 24px;
+		border-radius: var(--radius-sm);
 		font-size: 10px;
 	}
 
@@ -95,28 +96,28 @@
 		width: 96px;
 		height: 96px;
 		font-family: var(--font-heading);
-		font-size: 36px;
+		font-size: 34px;
+		letter-spacing: var(--tracking-heading);
 	}
 
 	.tone-terracotta {
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		background: var(--tone-terracotta);
 	}
 
 	.tone-ochre {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 	}
 
 	.tone-olive {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.tone-dusty-blue {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	.tone-clay {
-		background: var(--clay);
+		background: var(--tone-clay);
 	}
 
 	img {
@@ -135,78 +136,15 @@
 		transform: none;
 	}
 
-	/* Paper-cut frame: an uneven cut ring in surface tone, made with a clip-path, no shadow. */
+	/* Profile headers: a hairline ring around the square. */
 	.frame {
-		overflow: visible;
-		background: transparent;
+		outline: 1px solid var(--rule-strong);
+		outline-offset: 3px;
 	}
 
-	.frame::before {
-		content: '';
-		position: absolute;
-		inset: -6px;
-		z-index: -1;
-		background: var(--raised);
-		clip-path: polygon(
-			50% 0%,
-			63% 2%,
-			76% 6%,
-			88% 15%,
-			96% 27%,
-			100% 41%,
-			99% 56%,
-			96% 70%,
-			88% 83%,
-			77% 93%,
-			63% 99%,
-			49% 100%,
-			35% 98%,
-			22% 93%,
-			11% 84%,
-			4% 71%,
-			0% 56%,
-			1% 41%,
-			5% 27%,
-			13% 15%,
-			24% 6%,
-			37% 1%
-		);
-	}
-
-	.frame img,
-	.frame .initials {
-		display: grid;
-		place-items: center;
-		width: 100%;
-		height: 100%;
-		border-radius: var(--radius-full);
-	}
-
-	.frame.tone-terracotta .initials {
-		background: var(--terracotta);
-	}
-
-	.frame.tone-ochre .initials {
-		background: var(--ochre);
-	}
-
-	.frame.tone-olive .initials {
-		background: var(--olive);
-	}
-
-	.frame.tone-dusty-blue .initials {
-		background: var(--dusty-blue);
-	}
-
-	.frame.tone-clay .initials {
-		background: var(--clay);
-	}
-
-	.frame.tone-terracotta,
-	.frame.tone-ochre,
-	.frame.tone-olive,
-	.frame.tone-dusty-blue,
-	.frame.tone-clay {
-		background: transparent;
+	@media (prefers-reduced-motion: reduce) {
+		img {
+			transition: none;
+		}
 	}
 </style>

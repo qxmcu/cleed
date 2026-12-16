@@ -113,13 +113,11 @@
 {:else}
 	{#if props.canPost}
 		<EmptyState
-			illustration="import"
 			title="Add your first build"
 			text="Once setup is done, add a build from the editor, or verify as a Builder at /verify-builder to post builds straight away."
 		/>
 	{:else}
 		<EmptyState
-			illustration="import"
 			title="Builds come with Builder status"
 			text="Members under 18 post builds once they are verified as a Builder. Checking your repos can verify you now, or you can do it later at /verify-builder."
 		/>
@@ -164,32 +162,28 @@
 	}
 
 	.repos {
-		list-style: none;
+		display: grid;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: var(--space-2);
+		border-top: 1px solid var(--rule);
+		list-style: none;
 	}
 
 	.repos li {
-		background: var(--surface);
-		border-radius: var(--radius-card);
-		padding: var(--space-3) var(--space-4);
 		display: grid;
 		gap: var(--space-3);
-	}
-
-	.repos li.on {
-		background: var(--raised);
+		padding: var(--space-3) 0;
+		border-bottom: 1px solid var(--rule);
 	}
 
 	.edit {
 		display: grid;
 		gap: var(--space-3);
+		padding: 0 0 var(--space-2) var(--space-6);
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--danger-text);
 		margin: 0;
 	}
 </style>

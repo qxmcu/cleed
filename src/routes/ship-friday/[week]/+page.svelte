@@ -15,11 +15,7 @@
 	<p class="back"><a href="/ship-friday">Ship Friday</a></p>
 	<h1>{r.label}</h1>
 	{#if !r.entries.length}
-		<EmptyState
-			illustration="ship-friday"
-			title="No launches this week"
-			text="Nobody entered Ship Friday in this week."
-		>
+		<EmptyState title="No launches this week" text="Nobody entered Ship Friday in this week.">
 			{#snippet action()}<Button href="/ship-friday">This week’s board</Button>{/snippet}
 		</EmptyState>
 	{:else if !r.scored}

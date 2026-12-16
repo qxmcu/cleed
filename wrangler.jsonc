@@ -20,7 +20,6 @@
 		"UPLOADS_ENABLED": "true",
 		"MEDIA_ORIGIN": "https://cleed.fyi/media",
 		"TEEN_SIGNUP_ENABLED": "false",
-		"COMMUNITY_CREATE_OPEN": "false",
 		"DM_SOCKET_ORIGIN": "wss://cleed-dm.qxmcu.workers.dev",
 		"VAPID_SUBJECT": "https://cleed.fyi"
 	},

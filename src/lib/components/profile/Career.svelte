@@ -222,8 +222,8 @@
 		width: 7px;
 		height: 7px;
 		margin-top: 7px;
-		border-radius: var(--radius-full);
-		background: var(--paper);
+		border-radius: var(--radius-sm);
+		background: var(--text);
 	}
 
 	.text {
@@ -256,7 +256,7 @@
 		display: inline-flex;
 		gap: var(--space-1);
 		align-items: center;
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.desc {
@@ -277,7 +277,7 @@
 		padding: 0;
 		border: 0;
 		background: transparent;
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font: inherit;
 		cursor: pointer;
 	}
@@ -296,9 +296,9 @@
 		align-items: center;
 		min-height: 32px;
 		padding: 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--surface);
-		color: var(--paper);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		color: var(--text);
 		font-size: var(--text-secondary);
 		text-decoration: none;
 	}

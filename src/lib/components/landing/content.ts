@@ -1,6 +1,7 @@
 // Everything Cleed does, one line each, for the /features page. The landing page keeps to a few
 // sections; the full list lives here, grouped and without repeats (tests/unit/features.test.ts
 // checks that no title or line appears twice).
+import { SHOW_SHIP_FRIDAY } from '../../shared/features.ts';
 
 export type Feature = { title: string; text: string };
 export type FeatureGroup = { id: string; title: string; features: Feature[] };
@@ -31,10 +32,14 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
 				title: 'Fair voting',
 				text: 'Nobody votes on their own build, and new accounts wait a week to vote.'
 			},
-			{
-				title: 'Ship Friday',
-				text: 'The weekly launch board. The top three stay on the record and on your profile.'
-			},
+			...(SHOW_SHIP_FRIDAY
+				? [
+						{
+							title: 'Ship Friday',
+							text: 'The weekly launch board. The top three stay on the record and on your profile.'
+						}
+					]
+				: []),
 			{ title: 'Photos and GIFs', text: 'Add images to posts and comments.' }
 		]
 	},
@@ -141,8 +146,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
 				title: 'Quiet hours',
 				text: 'Nothing buzzes from 10 PM to 8 AM IST (UTC+5:30), and pushes come bundled.'
 			},
-			{ title: 'Email', text: 'Only for your account, security and legal notices.' },
-			{ title: 'Support Cleed', text: 'Star the repo, share it, or chip in by UPI.' }
+			{ title: 'Email', text: 'Only for your account, security and legal notices.' }
 		]
 	},
 	{
@@ -198,7 +202,6 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
 				title: 'Your data',
 				text: 'Never sold, never used to train AI, with no ads and no trackers.'
 			},
-			{ title: 'Dark and Paper', text: 'Two calm themes, or follow your device.' },
 			{
 				title: 'Made for every screen',
 				text: 'Works on a 360 px phone and a slow network, and with a keyboard alone.'

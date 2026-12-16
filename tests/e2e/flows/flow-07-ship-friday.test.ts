@@ -34,6 +34,11 @@ async function postBuild(page: Page, name: string) {
 	await page.getByLabel('One-liner').fill(`${name} does one small thing well`);
 	await page.getByLabel('Description').fill(`Notes on ${name}.`);
 	await page.getByRole('button', { name: 'Post build' }).click();
+	// A new build's page asks about the leaderboard (Discover builds); this flow says Not now.
+	await page
+		.getByRole('dialog', { name: 'Post this on the leaderboard?' })
+		.getByRole('button', { name: 'Not now' })
+		.click();
 	await expect(page).toHaveURL(/\/b\/[0-9A-Z]{26}\//);
 	return page.url();
 }

@@ -100,7 +100,7 @@
 
 	{#if data.screen === 'dashboard'}
 		<h2>Usage today</h2>
-		<ul class="cards">
+		<ul class="cards figures">
 			{#each data.data.usage as metric (metric.name)}
 				<li>
 					<strong>{metric.name}</strong>
@@ -124,7 +124,7 @@
 		</ul>
 		<h2>Image storage</h2>
 		{@const st = data.data.storage}
-		<ul class="cards">
+		<ul class="cards figures">
 			<li>
 				<strong>Uploads</strong>
 				<span>
@@ -203,14 +203,14 @@
 			{:else}<li>No AI labels waiting for review.</li>{/each}
 		</ul>
 	{:else if data.screen === 'users'}
-		<form method="GET" action="/admin/users">
+		<form class="search" method="GET" action="/admin/users">
 			<label>Handle <input name="q" value={data.data.query} /></label>
 			<Button type="submit">Search</Button>
 		</form>
-		<ul class="cards">
+		<ul class="rows">
 			{#each data.data.users as user (user.id)}
 				<li>
-					<a href={'/admin/users/' + user.id}>{user.handle}</a><span>
+					<a href={'/admin/users/' + user.id}>{user.handle}</a><span class="muted">
 						{user.status} · {user.role}{user.is_founder ? ' · founder' : ''}
 					</span>
 				</li>
@@ -424,23 +424,117 @@
 	summary {
 		display: flex;
 		align-items: center;
-		min-height: 44px;
-		padding-inline: var(--space-2);
+		justify-content: space-between;
+		gap: var(--space-3);
+		min-height: var(--tap);
+		font-weight: 500;
+		cursor: pointer;
+		list-style: none;
+	}
+
+	summary::-webkit-details-marker {
+		display: none;
+	}
+
+	summary::after {
+		color: var(--muted);
+		content: '+';
+	}
+
+	details[open] > summary::after {
+		content: '−';
+	}
+
+	summary:hover {
+		color: var(--text);
+	}
+
+	details {
+		border-bottom: 1px solid var(--rule);
+	}
+
+	details[open] {
+		padding-bottom: var(--space-4);
+	}
+
+	h2 {
+		margin: var(--space-4) 0 0;
+		font-size: var(--text-small-heading);
 	}
 
 	form,
 	label,
 	details,
 	.cards,
-	li,
-	dl {
+	li {
 		display: grid;
 		gap: var(--space-2);
 	}
 
+	dl {
+		display: grid;
+		grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+		gap: var(--space-1) var(--space-5);
+		font-size: var(--text-secondary);
+	}
+
+	dt::first-letter {
+		text-transform: uppercase;
+	}
+
+	.figures {
+		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	}
+
+	.figures li {
+		align-content: start;
+		gap: var(--space-1);
+	}
+
+	.figures strong {
+		color: var(--muted);
+		font-size: var(--text-caption);
+		font-weight: 500;
+	}
+
+	.figures span {
+		font-size: var(--text-body);
+		font-variant-numeric: tabular-nums;
+	}
+
+	meter {
+		width: 100%;
+		height: 4px;
+		margin-top: var(--space-1);
+		border: 0;
+		border-radius: 0;
+		background: var(--raised);
+		appearance: none;
+	}
+
+	meter::-webkit-meter-bar {
+		height: 4px;
+		border: 0;
+		border-radius: 0;
+		background: var(--raised);
+	}
+
+	meter::-webkit-meter-optimum-value {
+		background: var(--muted);
+	}
+
+	meter::-webkit-meter-suboptimum-value,
+	meter::-webkit-meter-even-less-good-value {
+		background: var(--accent);
+	}
+
+	meter::-moz-meter-bar {
+		background: var(--muted);
+	}
+
 	form {
 		padding: var(--space-3);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
 	}
 
@@ -449,10 +543,12 @@
 	textarea {
 		max-width: 100%;
 		min-height: 44px;
-		padding: var(--space-2);
-		background: var(--raised);
-		color: var(--paper);
-		border: 0;
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-input);
+		background: var(--well);
+		color: var(--text);
+		font: inherit;
 	}
 
 	label.check {
@@ -460,13 +556,38 @@
 		align-items: center;
 	}
 
-	.cards {
+	.cards,
+	.rows {
 		list-style: none;
 		padding: 0;
 	}
 
+	form.search {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+		padding: 0;
+		border: 0;
+	}
+
+	.rows {
+		margin: 0;
+		border-top: 1px solid var(--rule);
+	}
+
+	.rows > li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-1) var(--space-4);
+		padding: var(--space-3) 0;
+		border: 0;
+		border-bottom: 1px solid var(--rule);
+		border-radius: 0;
+	}
+
 	.overdue {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font-weight: 600;
 	}
 
@@ -486,8 +607,8 @@
 
 	li,
 	dl {
-		padding: var(--space-2);
-		background: var(--surface);
+		padding: var(--space-3);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
 	}
 
@@ -497,7 +618,7 @@
 	}
 
 	.high {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.timers {

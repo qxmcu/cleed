@@ -26,7 +26,7 @@
 		margin: 0;
 		padding: var(--space-2) var(--space-4);
 		background: var(--raised);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-caption);
 	}
 </style>

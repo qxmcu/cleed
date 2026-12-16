@@ -15,4 +15,4 @@ The "cleed." name, logo and paper-cut illustrations are not covered by the code 
 
 ## Changelog
 
-- **1.0 (13 Dec 2026):** First draft.
+- **1.0 (13 Dec 2026):** First version.

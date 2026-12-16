@@ -6,7 +6,7 @@ describe('systemState', () => {
 		const s = systemState({ status: 404, path: '/x' });
 		expect(s.text).toBe('This page wandered off.');
 		expect(s.actions.map((a) => a.label)).toEqual(['Home', 'Search']);
-		expect(s.illustration).toBe('not-found');
+		expect(s.key).toBe('404');
 	});
 	it('401 signs in and returns to the same page', () => {
 		const s = systemState({ status: 401, path: '/notifications' });

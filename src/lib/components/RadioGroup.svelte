@@ -84,30 +84,27 @@
 		flex: none;
 		display: grid;
 		place-items: center;
-		width: 22px;
-		height: 22px;
+		width: 18px;
+		height: 18px;
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-full);
-		background: var(--fill);
+		background: var(--well);
 	}
 
 	.radio:hover .dot {
-		background: var(--hover);
-	}
-
-	.radio:active .dot {
-		background: var(--pressed);
+		border-color: var(--muted);
 	}
 
 	input:checked + .dot {
-		background: var(--selected);
+		border-color: var(--text);
 	}
 
 	input:checked + .dot::after {
 		content: '';
-		width: 10px;
-		height: 10px;
+		width: 8px;
+		height: 8px;
 		border-radius: var(--radius-full);
-		background: var(--paper);
+		background: var(--text);
 	}
 
 	input:focus-visible + .dot {
@@ -117,7 +114,7 @@
 
 	.error {
 		margin: var(--space-1) 0 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-size: var(--text-caption);
 	}
 </style>

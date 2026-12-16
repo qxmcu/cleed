@@ -1,31 +1,27 @@
 import { expect, test } from '@playwright/test';
 
 // The dev-only gallery renders every base component in every state. It must load with no CSP
-// violations, no script errors and no horizontal overflow, in both themes.
-for (const theme of ['dark', 'paper'] as const) {
-	test(`/dev/components is clean in ${theme}`, async ({ page, context, baseURL }) => {
-		await context.addCookies([{ name: 'cleed_theme', value: theme, url: baseURL! }]);
-		const problems: string[] = [];
-		page.on('console', (m) => {
-			const t = m.text();
-			// The gallery deliberately shows two broken images (failed and fallback states).
-			if (t.includes('404') && m.type() === 'error') return;
-			if (m.type() === 'error' || t.includes('Content Security Policy')) problems.push(t);
-		});
-		page.on('pageerror', (e) => problems.push(e.message));
-
-		const res = await page.goto('/dev/components', { waitUntil: 'networkidle' });
-		expect(res?.status()).toBe(200);
-		await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-		await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
-
-		const overflow = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-		);
-		expect(overflow).toBeLessThanOrEqual(0);
-		expect(problems).toEqual([]);
+// violations, no script errors and no horizontal overflow.
+test('/dev/components is clean', async ({ page }) => {
+	const problems: string[] = [];
+	page.on('console', (m) => {
+		const t = m.text();
+		// The gallery deliberately shows two broken images (failed and fallback states).
+		if (t.includes('404') && m.type() === 'error') return;
+		if (m.type() === 'error' || t.includes('Content Security Policy')) problems.push(t);
 	});
-}
+	page.on('pageerror', (e) => problems.push(e.message));
+
+	const res = await page.goto('/dev/components', { waitUntil: 'networkidle' });
+	expect(res?.status()).toBe(200);
+	await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
+
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect(overflow).toBeLessThanOrEqual(0);
+	expect(problems).toEqual([]);
+});
 
 test('loaded images fade in and failed images offer a retry', async ({ page }) => {
 	await page.goto('/dev/components', { waitUntil: 'networkidle' });

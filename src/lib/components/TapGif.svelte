@@ -49,7 +49,7 @@
 		border: 0;
 		border-radius: var(--radius-card);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		cursor: pointer;
 	}

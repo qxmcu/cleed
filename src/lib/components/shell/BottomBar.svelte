@@ -1,5 +1,5 @@
 <!--
-  Phone bottom bar: Home, News, New (centre, terracotta), Communities, Notifications.
+  Phone bottom bar: Home, News, New (centre), Communities, Notifications.
   Hides while scrolling down, reappears on scroll up. Hidden from 768 px.
 -->
 <script lang="ts">
@@ -38,7 +38,7 @@
 			<Newspaper size={20} strokeWidth={1.5} aria-hidden="true" /><span>News</span>
 		</a>
 		<a href={newHref} class="tab new" aria-label="New post">
-			<span class="plus"><Plus size={24} strokeWidth={1.5} aria-hidden="true" /></span>
+			<span class="plus"><Plus size={22} strokeWidth={1.75} aria-hidden="true" /></span>
 		</a>
 		<a
 			href="/c"
@@ -77,8 +77,14 @@
 		height: calc(var(--bottombar-height) + env(safe-area-inset-bottom));
 		padding-bottom: env(safe-area-inset-bottom);
 		border-top: 1px solid var(--rule);
-		background: var(--ink);
+		background: var(--canvas);
 		transition: transform var(--motion-fast) var(--ease);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.bottombar {
+			transition: none;
+		}
 	}
 
 	.bottombar.tucked {
@@ -117,23 +123,23 @@
 	}
 
 	.tab[aria-current='page'] {
-		color: var(--paper);
-		font-weight: 600;
+		color: var(--text);
+		font-weight: 550;
 	}
 
 	.plus {
 		display: grid;
 		place-items: center;
-		width: 48px;
-		height: 48px;
-		border-radius: var(--radius-full);
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		width: 40px;
+		height: 40px;
+		border-radius: var(--radius-button);
+		background: var(--primary);
+		color: var(--on-primary);
 	}
 
 	.new:hover .plus,
 	.new:active .plus {
-		background: var(--terracotta-pressed);
+		background: var(--primary-hover);
 	}
 
 	.bell {
@@ -147,11 +153,11 @@
 		min-width: 16px;
 		height: 16px;
 		padding: 0 3px;
-		border-radius: var(--radius-full);
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		border-radius: var(--radius-sm);
+		background: var(--accent);
+		color: var(--on-accent);
 		font-size: 10px;
-		font-weight: 700;
+		font-weight: 650;
 		line-height: 16px;
 		text-align: center;
 	}

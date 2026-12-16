@@ -57,23 +57,24 @@
 		width: min(100%, 440px);
 		min-height: var(--tap);
 		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-card);
 		background: var(--raised);
-		color: var(--paper);
+		color: var(--text);
 		pointer-events: auto;
 	}
 
 	.toast.success :global(svg:first-child) {
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.toast.error :global(svg:first-child) {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.toast.info :global(svg:first-child),
 	.toast.undo :global(svg:first-child) {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	p {
@@ -88,7 +89,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 		cursor: pointer;
 	}
 

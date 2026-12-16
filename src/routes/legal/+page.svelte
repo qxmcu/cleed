@@ -9,9 +9,7 @@
 
 <section class="index" aria-labelledby="h">
 	<h1 id="h">Policies</h1>
-	<p class="muted">
-		Plain-English rules for Cleed. All pages are first drafts until a lawyer has reviewed them.
-	</p>
+	<p class="muted">Plain-English rules for Cleed.</p>
 	<ul>
 		{#each data.pages as p (p.slug)}
 			<li>
@@ -57,7 +55,7 @@
 	li {
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		display: grid;
 		gap: var(--space-1);
 	}

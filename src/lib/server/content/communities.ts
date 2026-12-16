@@ -1,11 +1,12 @@
 // Communities (blueprint › Cleed Communities; build-spec › Screens › communities, Key user flow
 // 9): the directory, the community page, membership (join, leave, mute, notification level)
-// and creating one behind COMMUNITY_CREATE_OPEN. Mod tools live in moderation/community.ts.
+// and creating one (any member: one a day, up to 3 owned). Mod tools live in moderation/community.ts.
 import type { SessionUser } from '../auth/session.ts';
 import { Db } from '../db.ts';
 import { ApiError, errors } from '../errors.ts';
 import { consentStatement } from '../consent.ts';
 import { requireWriter } from '../permissions.ts';
+import { enforceWriteLimit } from '../ratelimit.ts';
 import { ulid } from '../../shared/ulid.ts';
 import { canSeeCommunity } from './private-communities.ts';
 import { departGroups } from '../dm/groups.ts';
@@ -23,8 +24,6 @@ import {
 	BANNER_COLORS,
 	BANNER_MOTIFS,
 	COMMUNITY_CATEGORIES,
-	CREATE_DAYS,
-	CREATE_KARMA,
 	DESCRIPTION_MAX,
 	NAME_MAX,
 	NAME_MIN,
@@ -75,31 +74,33 @@ async function joinedOf(db: Db, me: SessionUser | null, ids: string[]) {
 	return new Set(rows.map((r) => r.community_id));
 }
 
-/** Who may create a community now, and why not (shown on /c). */
-export function createEligibility(
-	env: Env,
-	me: SessionUser | null,
-	owned: number,
-	now = Date.now()
-) {
+/** What creation eligibility depends on: live communities owned, and the newest one created. */
+export type Owned = { n: number; last: number | null };
+
+const DAY = 86_400_000;
+
+/**
+ * Who may create a community now, and why not (shown on /c). Any member who can post may create
+ * one: one a day, up to OWNED_MAX live communities. Admins are exempt.
+ */
+export function createEligibility(me: SessionUser | null, owned: Owned, now = Date.now()) {
 	if (!me) return { ok: false, reason: 'Sign in to create a community.' };
 	if (me.role === 'admin') return { ok: true, reason: null };
-	if (env.COMMUNITY_CREATE_OPEN !== 'true')
-		return { ok: false, reason: 'Only official communities for now.' };
-	if (me.ageBand !== '18+') return { ok: false, reason: 'Creating communities is for adults.' };
-	if (!me.isBuilder || me.karma < CREATE_KARMA || now - me.createdAt < CREATE_DAYS * 86_400_000)
-		return { ok: false, reason: `Needs ${CREATE_KARMA} karma and ${CREATE_DAYS} days` };
-	if (owned >= OWNED_MAX) return { ok: false, reason: `You own ${OWNED_MAX} communities already.` };
+	if (owned.n >= OWNED_MAX)
+		return { ok: false, reason: `You own ${OWNED_MAX} communities already.` };
+	if (owned.last !== null && now - owned.last < DAY)
+		return { ok: false, reason: 'You can create one community a day.', retry: true };
 	return { ok: true, reason: null };
 }
 
-async function ownedCount(db: Db, me: SessionUser | null) {
-	if (!me) return 0;
-	const r = await db.first<{ n: number }>(
-		'SELECT count(*) AS n FROM communities WHERE owner_id = ? AND archived = 0',
+/** Archived communities still count towards the one-a-day limit. Uses communities_owner. */
+export async function ownedBy(db: Db, me: SessionUser | null): Promise<Owned> {
+	if (!me) return { n: 0, last: null };
+	const r = await db.first<{ n: number | null; last: number | null }>(
+		'SELECT sum(archived = 0) AS n, max(created_at) AS last FROM communities WHERE owner_id = ?',
 		me.id
 	);
-	return r?.n ?? 0;
+	return { n: r?.n ?? 0, last: r?.last ?? null };
 }
 
 export async function listCommunities(
@@ -159,7 +160,7 @@ export async function listCommunities(
 			me,
 			page.map((r) => r.id)
 		),
-		ownedCount(db, me)
+		ownedBy(db, me)
 	]);
 	const last = page.at(-1);
 	return {
@@ -170,7 +171,7 @@ export async function listCommunities(
 					? last.slug
 					: `${opts.sort === 'newest' ? last.created_at : (last.last_post_at ?? 0)}~${last.id}`
 				: null,
-		create: createEligibility(env, me, owned, now)
+		create: createEligibility(me, owned, now)
 	};
 }
 
@@ -521,9 +522,19 @@ export async function createCommunity(
 ) {
 	const user = requireWriter(me);
 	const db = new Db(env.DB);
-	const allowed = createEligibility(env, user, await ownedCount(db, user), now);
-	if (!allowed.ok) throw new ApiError(403, 'not_eligible', allowed.reason!);
+	await enforceWriteLimit(env, user, now);
+	const allowed = createEligibility(user, await ownedBy(db, user), now);
+	if (!allowed.ok)
+		throw allowed.retry
+			? new ApiError(429, 'one_a_day', allowed.reason!)
+			: new ApiError(403, 'not_eligible', allowed.reason!);
 	const input = parseCreate(raw);
+	if (input.mature && user.ageBand !== '18+')
+		throw new ApiError(
+			400,
+			'mature_adults',
+			'Only adults can create communities that allow Mature posts.'
+		);
 	// Checkpoint 12: the Moderator Agreement, required and recorded with its version.
 	if (raw.moderatorAgreement !== true)
 		throw new ApiError(428, 'agreement_required', 'Accept the Moderator Agreement to continue.');

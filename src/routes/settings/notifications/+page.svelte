@@ -63,7 +63,6 @@
 	<h2 id="h">Notifications</h2>
 	{#if !s}
 		<EmptyState
-			illustration="server-error"
 			title="Couldn’t load your settings"
 			text="Something went wrong on our side. Try again in a minute."
 		>
@@ -206,10 +205,6 @@
 		font-size: var(--text-secondary);
 	}
 
-	.muted a {
-		color: var(--terracotta-text);
-	}
-
 	.grid-wrap {
 		overflow-x: auto;
 	}
@@ -222,18 +217,27 @@
 
 	th,
 	td {
-		padding: var(--space-2);
+		padding: var(--space-2) var(--space-1);
+		border-bottom: 1px solid var(--rule);
 		text-align: center;
+	}
+
+	thead th {
+		color: var(--muted);
+		font-size: var(--text-caption);
+		font-weight: 550;
+		white-space: nowrap;
 	}
 
 	th[scope='row'],
 	thead th:first-child {
+		padding-left: 0;
 		text-align: left;
-		font-weight: 500;
+		font-weight: 400;
 	}
 
-	tbody tr:nth-child(odd) {
-		background: var(--surface);
+	thead th:first-child {
+		font-weight: 550;
 	}
 
 	.cell {
@@ -245,14 +249,14 @@
 		gap: 0;
 	}
 
-	input[type='time']:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
+	input[type='time']:focus {
+		border-color: var(--accent-text);
+		outline: none;
 	}
 
 	.saved {
 		margin-left: var(--space-2);
-		color: var(--olive-text);
+		color: var(--text);
 		font-size: var(--text-caption);
 	}
 
@@ -285,28 +289,27 @@
 	input[type='time'] {
 		min-height: var(--tap);
 		padding: 0 var(--space-3);
-		border: 0;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
+		background: var(--well);
+		color: var(--text);
 		font: inherit;
 	}
 
 	.devices {
-		list-style: none;
+		display: grid;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: var(--space-2);
+		border-top: 1px solid var(--rule);
+		list-style: none;
 	}
 
 	.devices li {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		padding: var(--space-3);
-		border-radius: var(--radius-card);
-		background: var(--surface);
+		padding: var(--space-3) 0;
+		border-bottom: 1px solid var(--rule);
 	}
 
 	.who {

@@ -98,11 +98,7 @@
 	{/if}
 
 	{#if !data.gifs.items.length}
-		<EmptyState
-			illustration="empty-feed"
-			title="No GIFs yet."
-			text="GIFs added here show in the GIF picker."
-		/>
+		<EmptyState title="No GIFs yet." text="GIFs added here show in the GIF picker." />
 	{:else}
 		<ul class="grid" aria-label="GIF set">
 			{#each data.gifs.items as g (g.key)}
@@ -159,7 +155,7 @@
 	}
 
 	.error {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.grid {

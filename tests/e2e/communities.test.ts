@@ -1,6 +1,6 @@
 // Communities at 360, 768 and 1440 px: the directory with the ten official communities, joining
-// from a community page, posting there with the rules box, and (flow 9) an admin creating a
-// community with the Moderator Agreement.
+// from a community page, posting there with the rules box, and (flow 9) an ordinary member
+// creating a community with the Moderator Agreement.
 import { expect, test } from '@playwright/test';
 import { people, signInAs } from './seeded.ts';
 
@@ -24,7 +24,7 @@ test('browse, join, post in a community, and create one (flow 9)', async ({
 	);
 	await visitor.close();
 
-	const [member, admin] = await people(['cm', 'ca'], { roles: { ca: 'admin' } });
+	const [member, maker] = await people(['cm', 'cc']);
 	const ctx = await browser.newContext();
 	await signInAs(ctx, origin, member!);
 	const p = await ctx.newPage();
@@ -72,7 +72,7 @@ test('browse, join, post in a community, and create one (flow 9)', async ({
 	await ctx.close();
 
 	const actx = await browser.newContext();
-	await signInAs(actx, origin, admin!);
+	await signInAs(actx, origin, maker!);
 	const a = await actx.newPage();
 	await a.goto('/c');
 	await a.getByRole('link', { name: 'Create a community' }).click();

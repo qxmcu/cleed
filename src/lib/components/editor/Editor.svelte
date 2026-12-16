@@ -346,7 +346,12 @@
 				: 'Your build is waiting for a quick review.';
 		toast('success', data.editId ? 'Changes saved' : held ? heldText : 'Posted');
 		const first = !data.editId && data.firstPost;
-		await goto(res.data.url + (first ? '?welcome=1' : ''));
+		// A new build's page asks whether to list it on Discover builds (the leaderboard).
+		const params = [
+			...(first ? ['welcome=1'] : []),
+			...(!data.editId && d.type === 'build' && !held ? ['published=1'] : [])
+		];
+		await goto(res.data.url + (params.length ? `?${params.join('&')}` : ''));
 	}
 
 	function shortcut(node: HTMLElement) {
@@ -718,7 +723,7 @@
 	.community-rules {
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 		font-size: var(--text-secondary);
 	}
 
@@ -743,7 +748,7 @@
 		gap: var(--space-1);
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 	}
 
 	.link-preview {
@@ -751,7 +756,7 @@
 		gap: var(--space-1);
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		overflow-wrap: anywhere;
 	}
 
@@ -784,7 +789,7 @@
 		min-height: 120px;
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		overflow-wrap: anywhere;
 	}
 
@@ -805,6 +810,11 @@
 		align-items: center;
 		cursor: pointer;
 		color: var(--muted);
+		font-size: var(--text-secondary);
+	}
+
+	.cheats summary:hover {
+		color: var(--text);
 	}
 
 	.cheats summary:focus-visible {
@@ -838,13 +848,9 @@
 		margin: 0;
 	}
 
-	.note a {
-		color: var(--terracotta-text);
-	}
-
 	.error {
 		margin: 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	@media (width >= 768px) {

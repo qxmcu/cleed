@@ -130,7 +130,6 @@
 		<h2 id="tl-title">Timeline</h2>
 		{#if !data.timeline.items.length}
 			<EmptyState
-				illustration="empty-builds"
 				title="Nothing here yet"
 				text={data.isOwner
 					? 'Post a devlog or add an existing build to start the timeline.'
@@ -248,7 +247,7 @@
 	}
 
 	.notice {
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.stack {
@@ -265,9 +264,9 @@
 		align-items: center;
 		min-height: 32px;
 		padding: 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--surface);
-		color: var(--paper);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		color: var(--text);
 		font-size: var(--text-secondary);
 		text-decoration: none;
 	}
@@ -283,8 +282,8 @@
 		gap: var(--space-1);
 		padding: var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
-		color: var(--paper);
+		border: 1px solid var(--rule);
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -314,8 +313,8 @@
 		width: 8px;
 		height: 8px;
 		margin-top: 6px;
-		border-radius: var(--radius-full);
-		background: var(--paper);
+		border-radius: var(--radius-sm);
+		background: var(--text);
 	}
 
 	.timeline p {

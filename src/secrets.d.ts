@@ -22,7 +22,6 @@ interface __BaseEnv_Env {
 	/** "true" opens sign-up for 14–17 year olds (parent consent). Off in production until email works. */
 	TEEN_SIGNUP_ENABLED?: string;
 	/** "true" opens /c/new to Builders with 100+ karma and 30+ days (admins can always create). */
-	COMMUNITY_CREATE_OPEN?: string;
 	VAPID_SUBJECT: string;
 	/** The cleed-dm Worker's DmRoom Durable Objects (live delivery and typing for direct messages). */
 	DM_ROOM?: DurableObjectNamespace<import('../workers/dm/room.ts').DmRoom>;

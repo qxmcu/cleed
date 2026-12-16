@@ -89,7 +89,13 @@
 		bind:value={body}
 	/>
 	<p class="note">
-		Posts are checked by AI for safety; people make the final call. <a href="/modlog">Learn more</a>
+		Posts are checked by AI for safety; people make the final call. <a
+			href="/legal/moderation"
+			target="_blank"
+			rel="noopener"
+		>
+			Learn more
+		</a>
 	</p>
 	{#if humanCheck}<HumanCheck bind:this={human} config={humanCheck} />{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -113,19 +119,37 @@
 	}
 
 	.choice {
-		min-height: var(--tap);
-		padding: 0 var(--space-4);
-		border: 0;
-		border-radius: var(--radius-full);
-		background: var(--fill);
-		color: var(--paper);
+		min-height: var(--control);
+		padding: 0 var(--space-3);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-button);
+		background: transparent;
+		color: var(--muted);
 		font: inherit;
+		font-size: var(--text-secondary);
 		cursor: pointer;
 	}
 
+	.choice:hover {
+		border-color: var(--muted);
+		color: var(--text);
+	}
+
+	.choice:active {
+		background: var(--pressed);
+	}
+
 	.choice[aria-pressed='true'] {
-		background: var(--selected);
-		font-weight: 600;
+		border-color: var(--text);
+		background: var(--raised);
+		color: var(--text);
+		font-weight: 550;
+	}
+
+	@media (pointer: coarse) {
+		.choice {
+			min-height: var(--tap);
+		}
 	}
 
 	.choice:focus-visible {
@@ -144,12 +168,8 @@
 		margin: 0;
 	}
 
-	.note a {
-		color: var(--terracotta-text);
-	}
-
 	.error {
-		color: var(--terracotta-text);
+		color: var(--danger-text);
 		margin: 0;
 	}
 </style>

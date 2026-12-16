@@ -75,10 +75,9 @@
 		gap: var(--space-3);
 		min-height: var(--tap);
 		padding: 0 var(--space-3);
-		border: 0;
 		border-radius: var(--radius-button);
-		background: var(--fill);
-		color: var(--paper);
+		border: 1px solid var(--rule);
+		color: var(--text);
 		font-size: var(--text-secondary);
 		text-align: left;
 		text-decoration: none;

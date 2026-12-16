@@ -34,4 +34,4 @@ Accounts with repeated valid copyright notices are closed.
 
 ## Changelog
 
-- **1.0 (13 Dec 2026):** First draft.
+- **1.0 (13 Dec 2026):** First version.

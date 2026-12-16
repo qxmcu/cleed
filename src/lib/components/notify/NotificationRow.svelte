@@ -124,8 +124,8 @@
 	.dot {
 		width: 8px;
 		height: 8px;
-		border-radius: var(--radius-full);
-		background: var(--terracotta);
+		border-radius: var(--radius-sm);
+		background: var(--accent);
 		flex: none;
 	}
 </style>

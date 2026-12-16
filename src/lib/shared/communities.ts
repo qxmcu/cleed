@@ -30,8 +30,6 @@ export const ONE_LINER_MAX = 100;
 export const DESCRIPTION_MAX = 1000;
 export const RULES_MAX = 10;
 export const OWNED_MAX = 3;
-export const CREATE_KARMA = 100;
-export const CREATE_DAYS = 30;
 export const PINNED_MAX = 3;
 export const RESERVED_SLUGS = [
 	'new',

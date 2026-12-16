@@ -91,10 +91,6 @@
 		gap: var(--space-2);
 	}
 
-	a {
-		color: var(--terracotta-text);
-	}
-
 	.actions {
 		display: flex;
 		justify-content: flex-end;

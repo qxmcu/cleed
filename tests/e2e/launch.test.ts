@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-// Launch hardening: public pages pass axe (WCAG 2.1 A/AA) in both themes, and the SEO files exist.
+// Launch hardening: public pages pass axe (WCAG 2.1 A/AA), and the SEO files exist.
 const ROUTES = [
 	'/',
 	'/about',
@@ -13,23 +13,17 @@ const ROUTES = [
 	'/legal/privacy'
 ];
 
-for (const theme of ['dark', 'paper'] as const) {
-	for (const route of ROUTES) {
-		test(`${route} has no axe violations in ${theme}`, async ({ page, context, baseURL }) => {
-			await context.addCookies([{ name: 'cleed_theme', value: theme, url: baseURL! }]);
-			// Reduced motion shows scroll-reveal content at full opacity, so contrast is measured on
-			// the settled page rather than mid-fade.
-			await page.emulateMedia({ reducedMotion: 'reduce' });
-			const res = await page.goto(route, { waitUntil: 'networkidle' });
-			expect(res?.status()).toBe(200);
-			const { violations } = await new AxeBuilder({ page })
-				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-				.analyze();
-			expect(
-				violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
-			).toEqual([]);
-		});
-	}
+for (const route of ROUTES) {
+	test(`${route} has no axe violations`, async ({ page }) => {
+		const res = await page.goto(route, { waitUntil: 'networkidle' });
+		expect(res?.status()).toBe(200);
+		const { violations } = await new AxeBuilder({ page })
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+			.analyze();
+		expect(
+			violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+		).toEqual([]);
+	});
 }
 
 test('robots.txt points at the sitemap and keeps private areas out', async ({ request }) => {

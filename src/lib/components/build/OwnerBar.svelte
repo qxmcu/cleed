@@ -115,6 +115,8 @@
 			>Change status</Button
 		>
 		<Button size="sm" variant="ghost" onclick={() => (collabOpen = true)}>Collaborators</Button>
+		<Button size="sm" variant="ghost" href="/discover/new?build={buildId}">Discover listing</Button>
+		<Button size="sm" variant="ghost" href="/forms/new?build={buildId}">Feedback form</Button>
 		<Button size="sm" variant="danger" onclick={ondelete}>Delete</Button>
 	</div>
 	<div class="row">
@@ -166,8 +168,9 @@
 		display: grid;
 		gap: var(--space-3);
 		padding: var(--space-4);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		font-size: var(--text-secondary);
 	}
 
 	.row {
@@ -179,6 +182,11 @@
 
 	.status {
 		min-width: 8rem;
+	}
+
+	.status :global(select) {
+		min-height: var(--control-sm);
+		font-size: var(--text-caption);
 	}
 
 	.muted {

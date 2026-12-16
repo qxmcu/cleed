@@ -10,6 +10,7 @@
 	import { api } from '#lib/client/api.ts';
 	import { handleProblem } from '#lib/shared/handle.ts';
 	import { ageBand, ageFromBirthYm } from '#lib/shared/age.ts';
+	import { POLICY } from '#lib/shared/policy.ts';
 	import { submitStep } from './steps.ts';
 
 	const PROVIDER_NAMES: Record<string, string> = {
@@ -148,7 +149,6 @@
 
 {#if refusal}
 	<EmptyState
-		illustration={refusal.code === 'pending_expired' ? 'rate-limited' : 'teen-waiting'}
 		title={refusal.code === 'under_14'
 			? 'Cleed is for ages 14+'
 			: refusal.code === 'teen_closed'
@@ -233,7 +233,7 @@
 			</ul>
 			<Checkbox bind:checked={terms} required error={errors.terms}>
 				I agree to the <a href="/legal/terms" target="_blank" rel="noopener">
-					Terms of Service (v1.0)
+					Terms of Service (v{POLICY.terms.current})
 				</a>
 			</Checkbox>
 		</section>
@@ -279,10 +279,9 @@
 
 	legend,
 	h2 {
-		font-weight: 600;
+		margin: 0 0 var(--space-1);
 		font-size: var(--text-body);
-		margin: 0 0 var(--space-2);
-		font-family: var(--font-body);
+		font-weight: 600;
 	}
 
 	.pair {
@@ -300,26 +299,22 @@
 	}
 
 	.legal {
-		background: var(--surface);
-		border-radius: var(--radius-card);
-		padding: var(--space-4);
 		display: grid;
 		gap: var(--space-3);
+		padding: var(--space-4);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-card);
 	}
 
 	.legal ul {
 		margin: 0;
-		padding-left: var(--space-5);
+		padding-left: var(--space-4);
 		display: grid;
 		gap: var(--space-1);
 	}
 
-	.legal a {
-		color: var(--terracotta-text);
-	}
-
 	.form-error {
-		color: var(--terracotta-text);
+		color: var(--danger-text);
 		margin: 0;
 	}
 </style>

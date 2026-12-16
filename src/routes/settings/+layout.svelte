@@ -43,31 +43,35 @@
 	.settings {
 		display: grid;
 		gap: var(--space-5);
-		padding: var(--space-4) 0 var(--space-7);
 		min-width: 0;
+		padding: var(--space-3) 0 var(--space-7);
 	}
 
 	.nav-title {
-		font-family: var(--font-heading);
-		font-size: var(--text-page-title);
 		margin: 0 0 var(--space-3);
+		font-size: var(--text-page-title);
 	}
 
+	/* Phones: the index is a plain list of rows. */
 	ul {
-		list-style: none;
+		display: grid;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: var(--space-1);
+		border-top: 1px solid var(--rule);
+		list-style: none;
+	}
+
+	li {
+		border-bottom: 1px solid var(--rule);
 	}
 
 	a {
+		position: relative;
 		display: flex;
 		align-items: center;
 		min-height: var(--tap);
 		padding: 0 var(--space-3);
-		border-radius: var(--radius-button);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -80,12 +84,22 @@
 	}
 
 	a[aria-current='page'] {
-		background: var(--selected);
+		background: var(--surface);
+	}
+
+	a[aria-current='page']::before {
+		position: absolute;
+		top: 8px;
+		bottom: 8px;
+		left: 0;
+		width: 2px;
+		background: var(--accent);
+		content: '';
 	}
 
 	a:focus-visible {
 		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
+		outline-offset: -2px;
 	}
 
 	.content {
@@ -99,12 +113,43 @@
 
 	@media (width >= 768px) {
 		.settings {
-			grid-template-columns: 200px 1fr;
+			grid-template-columns: 180px minmax(0, 1fr);
+			gap: var(--space-6);
 			align-items: start;
 		}
 
 		.settings:not(.index) nav {
 			display: block;
+		}
+
+		.nav-title {
+			font-size: var(--text-section);
+		}
+
+		ul {
+			gap: 2px;
+			border-top: 0;
+		}
+
+		li {
+			border-bottom: 0;
+		}
+
+		a {
+			min-height: var(--control);
+			color: var(--muted);
+			font-size: var(--text-secondary);
+		}
+
+		a:hover,
+		a[aria-current='page'] {
+			color: var(--text);
+		}
+	}
+
+	@media (width >= 768px) and (pointer: coarse) {
+		a {
+			min-height: var(--tap);
 		}
 	}
 </style>

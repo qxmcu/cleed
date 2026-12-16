@@ -37,7 +37,6 @@
 
 <div class="wrap">
 	<EmptyState
-		illustration="teen-waiting"
 		headingLevel={1}
 		title="We've emailed your parent or guardian"
 		text="Until they approve, you can read everything but can't post."
@@ -111,21 +110,20 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-		justify-content: center;
 	}
 
 	.meta {
-		color: var(--muted);
-		text-align: center;
 		margin: 0;
+		color: var(--muted);
+		font-size: var(--text-secondary);
+	}
+
+	.meta:empty {
+		display: none;
 	}
 
 	.error {
-		color: var(--terracotta-text);
-		text-align: center;
-	}
-
-	a {
-		color: var(--terracotta-text);
+		margin: 0;
+		color: var(--danger-text);
 	}
 </style>

@@ -52,6 +52,11 @@ test('a Builder posts a build: it goes live, swears are masked and followers get
 	);
 	await page.getByLabel('Repo link').fill('');
 	await page.getByRole('button', { name: 'Post build' }).click();
+	// A new build's page asks about the leaderboard (Discover builds); this flow says Not now.
+	await page
+		.getByRole('dialog', { name: 'Post this on the leaderboard?' })
+		.getByRole('button', { name: 'Not now' })
+		.click();
 
 	await expect(page).toHaveURL(/\/b\/[0-9A-Z]{26}\/rain-cli$/);
 	await expect(page.getByRole('heading', { level: 1, name: 'Rain CLI' })).toBeVisible();

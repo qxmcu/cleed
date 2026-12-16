@@ -18,6 +18,7 @@ import {
 	type DiscoverPeriod
 } from '../../shared/discover.ts';
 import { uploadsEnabled } from '../media/store.ts';
+import { checkListing } from './discover-ai.ts';
 
 export const DISCOVER_PAGE = 25;
 
@@ -36,6 +37,8 @@ export type DiscoverItem = {
 	mine: boolean;
 	author: { handle: string; displayName: string };
 	listedAt: number;
+	/** The AI estimate, 1–10, or null when the AI couldn't check the listing. */
+	aiScore: number | null;
 };
 
 type Row = {
@@ -47,6 +50,7 @@ type Row = {
 	live_url: string | null;
 	upvotes: number;
 	listed_at: number;
+	ai_score: number | null;
 	author_id: string;
 	name: string;
 	slug: string;
@@ -82,7 +86,8 @@ export async function listDiscover(
 	// Mature builds stay hidden from people who can't see Mature; blocked authors are left out.
 	const rows = await db.all<Row>(
 		`SELECT d.post_id, d.tagline, d.description, m.r2_key AS logo_r2, d.repo_url, d.live_url,
-		        d.upvotes, d.listed_at, d.author_id, b.name, p.slug, p.type, u.handle, u.display_name
+		        d.upvotes, d.listed_at, d.ai_score, d.author_id, b.name, p.slug, p.type, u.handle,
+		        u.display_name
 		   FROM discover_listings d INDEXED BY ${byNew || since ? 'discover_listed' : 'discover_top'}
 		   JOIN posts p ON p.id = d.post_id
 		   JOIN builds b ON b.post_id = d.post_id
@@ -124,7 +129,8 @@ export async function listDiscover(
 		upvoted: voted.has(r.post_id),
 		mine: me?.id === r.author_id,
 		author: { handle: r.handle, displayName: r.display_name },
-		listedAt: r.listed_at
+		listedAt: r.listed_at,
+		aiScore: r.ai_score
 	}));
 	const last = page.at(-1);
 	return {
@@ -178,9 +184,13 @@ export async function listingDraft(db: Db, me: SessionUser, postId: string) {
 		repo_url: string | null;
 		live_url: string | null;
 		removed: number | null;
+		ai_score: number | null;
+		ai_reason: string | null;
+		slug: string;
+		type: string;
 	}>(
 		`SELECT p.author_id, b.name, b.one_liner, b.links, d.tagline, d.description, d.logo_key,
-		        d.repo_url, d.live_url, d.removed
+		        d.repo_url, d.live_url, d.removed, d.ai_score, d.ai_reason, p.slug, p.type
 		   FROM posts p JOIN builds b ON b.post_id = p.id
 		   LEFT JOIN discover_listings d ON d.post_id = p.id
 		  WHERE p.id = ? AND p.status = 'live'`,
@@ -189,10 +199,20 @@ export async function listingDraft(db: Db, me: SessionUser, postId: string) {
 	if (!row || row.author_id !== me.id) return null;
 	const links = JSON.parse(row.links) as { repo?: string; live?: string };
 	const listed = row.tagline !== null && row.removed === 0;
+	const badges = listed
+		? await db.all<{ board: string; earned_at: number }>(
+				'SELECT board, earned_at FROM discover_badges WHERE post_id = ? ORDER BY earned_at DESC LIMIT 60',
+				postId
+			)
+		: [];
 	return {
 		id: postId,
 		name: row.name,
+		url: postUrl({ id: postId, slug: row.slug, type: row.type }),
 		listed,
+		aiScore: listed ? row.ai_score : null,
+		aiReason: listed ? row.ai_reason : null,
+		badges: badges.map((b) => ({ board: b.board, earnedAt: b.earned_at })),
 		tagline: listed ? row.tagline! : row.one_liner,
 		description: listed ? (row.description ?? '') : '',
 		logoKey: listed ? row.logo_key : null,
@@ -216,8 +236,13 @@ export async function saveListing(
 				status: string;
 				type: string;
 				visibility: string | null;
+				name: string | null;
+				one_liner: string | null;
+				body: string;
 			}>(
-				`SELECT p.author_id, p.status, p.type, c.visibility FROM posts p
+				`SELECT p.author_id, p.status, p.type, c.visibility, b.name, b.one_liner,
+				        substr(p.body, 1, 1500) AS body
+				   FROM posts p LEFT JOIN builds b ON b.post_id = p.id
 				   LEFT JOIN communities c ON c.id = p.community_id WHERE p.id = ?`,
 				postId
 			)
@@ -282,15 +307,59 @@ export async function saveListing(
 			);
 	}
 	if (existing?.removed) throw fail('discover_removed', 'This listing was taken down.', 403);
+	// The AI check runs last, so refused saves spend nothing. Problems it finds go back to the
+	// form to fix; when it can't answer, the listing goes up on the checks above alone.
+	const check = await checkListing(
+		env,
+		{
+			name: post.name ?? '',
+			oneLiner: post.one_liner ?? '',
+			post: post.body,
+			tagline,
+			description,
+			repoUrl,
+			liveUrl
+		},
+		now
+	);
+	if (check?.issues.length)
+		throw new ApiError(
+			422,
+			'listing_needs_fixes',
+			check.issues.length === 1
+				? 'Fix the marked field, then save again.'
+				: 'Fix the marked fields, then save again.',
+			{},
+			check.issues[0]!.field,
+			check.issues
+		);
 	await env.DB.prepare(
-		`INSERT INTO discover_listings (post_id, author_id, tagline, description, logo_key, repo_url, live_url, listed_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO discover_listings (post_id, author_id, tagline, description, logo_key, repo_url, live_url,
+		                                listed_at, ai_score, ai_reason)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (post_id) DO UPDATE SET tagline = excluded.tagline, description = excluded.description,
-		   logo_key = excluded.logo_key, repo_url = excluded.repo_url, live_url = excluded.live_url`
+		   logo_key = excluded.logo_key, repo_url = excluded.repo_url, live_url = excluded.live_url,
+		   ai_score = excluded.ai_score, ai_reason = excluded.ai_reason`
 	)
-		.bind(postId, me.id, tagline, description, logoKey, repoUrl, liveUrl, now)
+		.bind(
+			postId,
+			me.id,
+			tagline,
+			description,
+			logoKey,
+			repoUrl,
+			liveUrl,
+			now,
+			check?.score ?? null,
+			check?.reason ?? null
+		)
 		.run();
-	return { id: postId, listed: true };
+	return {
+		id: postId,
+		listed: true,
+		aiScore: check?.score ?? null,
+		aiReason: check?.reason ?? null
+	};
 }
 
 /** The builder takes the listing down (upvotes go with it); admins take it down for good. */

@@ -19,4 +19,4 @@ The monthly transparency report counts the requests we received and acted on.
 
 ## Changelog
 
-- **1.0 (13 Dec 2026):** First draft.
+- **1.0 (13 Dec 2026):** First version.

@@ -752,7 +752,7 @@
 	.block {
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		min-width: 0;
 	}
 
@@ -783,7 +783,7 @@
 		gap: var(--space-1);
 		min-height: 32px;
 		margin-left: auto;
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.chip {
@@ -791,9 +791,9 @@
 		align-items: center;
 		min-height: 24px;
 		padding: 0 var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--fill);
-		color: var(--paper);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		color: var(--text);
 		font-size: var(--text-caption);
 	}
 
@@ -808,9 +808,9 @@
 		height: 20px;
 		margin-left: var(--space-1);
 		padding: 0 var(--space-1);
-		border-radius: var(--radius-full);
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		border-radius: var(--radius-sm);
+		background: var(--accent);
+		color: var(--on-accent);
 		font-size: var(--text-caption);
 	}
 
@@ -818,7 +818,7 @@
 		margin: 0 0 var(--space-2);
 		font-family: var(--font-heading);
 		font-size: var(--text-small-heading);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.body {
@@ -897,7 +897,7 @@
 		gap: var(--space-2);
 		align-items: center;
 		margin: 0;
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.toggle {
@@ -909,7 +909,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: none;
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		align-items: center;
 		cursor: pointer;
@@ -942,7 +942,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		min-height: var(--tap);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	select,
@@ -956,10 +956,10 @@
 	textarea {
 		min-height: var(--tap);
 		padding: var(--space-2) var(--space-3);
-		border: 0;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
+		background: var(--well);
+		color: var(--text);
 		font: inherit;
 		font-size: var(--text-body);
 	}
@@ -971,7 +971,7 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 		padding: var(--space-3) 0;
-		background: var(--ink);
+		background: var(--canvas);
 	}
 
 	.more {

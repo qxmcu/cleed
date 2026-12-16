@@ -1,6 +1,7 @@
 <!--
-  Build discovery: a launch directory of builds members have posted on Cleed. Leaderboards for
-  today, this week and this month (IST, UTC+5:30), all time, and the newest listings. Members
+  Build discovery, Cleed's product leaderboard: builds members have posted on Cleed. Boards for
+  today, this week and this month (IST, UTC+5:30), all time, and the newest listings, ranked by
+  upvotes, with each listing's AI estimate beside it. Members
   upvote once per build; clicking a listing opens the build. States: loading more, empty,
   error, signed out (read-only, sign in to upvote or list).
 -->
@@ -72,7 +73,10 @@
 	<header>
 		<div>
 			<h1>Discover builds</h1>
-			<p class="muted">Builds from the Cleed community, ranked by upvotes.</p>
+			<p class="muted">
+				Builds from the Cleed community, ranked by upvotes. The AI estimate beside each one is a
+				guess from its listing and never changes the rank.
+			</p>
 		</div>
 		{#if data.signedIn}
 			<Button variant="primary" href="/discover/new">List your build</Button>
@@ -85,7 +89,6 @@
 
 	{#if data.failed || !data.list}
 		<EmptyState
-			illustration="server-error"
 			title="Couldn’t load builds"
 			text="Something went wrong on our side. Try again in a moment."
 		>
@@ -93,7 +96,6 @@
 		</EmptyState>
 	{:else if !items.length}
 		<EmptyState
-			illustration="empty-feed"
 			title={data.period === 'all' || data.period === 'new'
 				? 'No builds listed yet.'
 				: 'No builds listed in this period yet.'}
@@ -126,6 +128,13 @@
 								· <a href={item.liveUrl} rel="noopener noreferrer nofollow ugc" target="_blank">
 									Live
 								</a>{/if}
+							{#if item.aiScore !== null}
+								· <span
+									class="estimate"
+									title="The AI’s guess from the listing. It doesn’t change the rank."
+								>
+									AI estimate {item.aiScore}/10
+								</span>{/if}
 						</p>
 					</div>
 					{#if data.signedIn && !item.mine}
@@ -188,8 +197,8 @@
 
 	.list {
 		display: grid;
-		gap: var(--space-2);
 		margin: 0;
+		border-bottom: 1px solid var(--rule);
 		padding: 0;
 		list-style: none;
 	}
@@ -199,15 +208,14 @@
 		grid-template-columns: 1.5rem 48px minmax(0, 1fr) auto;
 		gap: var(--space-3);
 		align-items: start;
-		padding: var(--space-3);
-		border-radius: var(--radius-card);
-		background: var(--fill);
+		padding: var(--space-4) 0;
+		border-top: 1px solid var(--rule);
 	}
 
 	.rank {
 		padding-top: var(--space-3);
-		font-family: var(--font-code);
 		font-size: var(--text-secondary);
+		font-variant-numeric: tabular-nums;
 		color: var(--muted);
 		text-align: right;
 	}
@@ -275,6 +283,10 @@
 		color: inherit;
 	}
 
+	.estimate {
+		white-space: nowrap;
+	}
+
 	.vote {
 		display: grid;
 		justify-items: center;
@@ -296,7 +308,7 @@
 	}
 
 	.vote.on {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		background: var(--pressed);
 	}
 </style>

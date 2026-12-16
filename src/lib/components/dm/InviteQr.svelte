@@ -52,24 +52,12 @@
 		width: 200px;
 		height: 200px;
 		border-radius: var(--radius-card);
-		background: var(--paper);
+		background: var(--text);
 		/* stylelint-disable-next-line declaration-property-value-disallowed-list -- the QR chip is deliberately inverted */
-		color: var(--ink);
-	}
-
-	:global([data-theme='paper']) .qr {
-		background: var(--ink);
-		color: var(--paper);
-	}
-
-	@media (prefers-color-scheme: light) {
-		:global([data-theme='system']) .qr {
-			background: var(--ink);
-			color: var(--paper);
-		}
+		color: var(--canvas);
 	}
 
 	.placeholder {
-		background: var(--fill);
+		background: var(--raised);
 	}
 </style>

@@ -78,17 +78,13 @@
 
 	{#if data.loadError}
 		<EmptyState
-			illustration="server-error"
 			title="Couldn’t load notifications"
 			text="Something went wrong on our side. Try again in a minute."
 		>
 			{#snippet action()}<Button onclick={() => location.reload()}>Try again</Button>{/snippet}
 		</EmptyState>
 	{:else if items.length === 0}
-		<EmptyState
-			illustration="empty-notifications"
-			title="Nothing yet. Post a build to get feedback."
-		>
+		<EmptyState title="Nothing yet. Post a build to get feedback.">
 			{#snippet action()}<Button href="/new?type=build">Post a build</Button>{/snippet}
 		</EmptyState>
 	{:else}

@@ -20,8 +20,16 @@ export async function loadPostRoute(id: string, url: URL, me: SessionUser | null
 	});
 	if (!page) error(404, { code: 'not_found', message: 'This page wandered off.' });
 	if (url.pathname !== page.post.url) redirect(301, page.post.url + url.search);
+	// After publishing a build, its builder is asked once whether to list it on Discover builds.
+	const offerListing =
+		url.searchParams.get('published') === '1' &&
+		page.post.isOwn &&
+		page.post.type === 'build' &&
+		page.post.status === 'live' &&
+		!(await db.first('SELECT 1 FROM discover_listings WHERE post_id = ?', page.post.id));
 	if (env.APP_ENV === 'development') console.log(`[rows_read] post ${db.rowsRead}`);
 	return {
+		offerListing,
 		...page,
 		sort,
 		thread: thread ?? null,

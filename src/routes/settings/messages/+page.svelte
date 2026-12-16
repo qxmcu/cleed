@@ -213,8 +213,8 @@
 		display: grid;
 		gap: var(--space-3);
 		padding: var(--space-4);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
 	}
 
 	.muted {
@@ -235,10 +235,10 @@
 	.link {
 		min-height: var(--tap);
 		padding: 0 var(--space-3);
-		border: 0;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
+		background: var(--well);
+		color: var(--text);
 		font: inherit;
 		font-family: var(--font-code);
 		font-size: 13px;

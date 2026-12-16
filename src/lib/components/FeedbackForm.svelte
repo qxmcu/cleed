@@ -187,7 +187,7 @@
 
 	.err {
 		margin: 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-size: var(--text-secondary);
 	}
 
@@ -195,11 +195,11 @@
 		display: flex;
 		gap: var(--space-3);
 		align-items: center;
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.done p {
 		margin: 0;
-		color: var(--paper);
+		color: var(--text);
 	}
 </style>

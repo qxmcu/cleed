@@ -12,10 +12,7 @@
 
 <article class="page" aria-labelledby="changelog-h">
 	<h1 id="changelog-h">Changelog</h1>
-	<p class="muted">
-		What changed on Cleed, newest first. Every change is in the
-		<a href="https://github.com/qxmcu/cleed/commits/main">public repository</a>.
-	</p>
+	<p class="muted">What changed on Cleed, newest first.</p>
 	<Markdown html={data.html} />
 </article>
 

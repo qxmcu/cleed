@@ -5,7 +5,7 @@
   the "Discussion" label, the "Join the discussion" box at the top and lock / top answer controls.
 -->
 <script lang="ts">
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll, replaceState } from '$app/navigation';
 	import {
 		Bookmark,
 		BookmarkCheck,
@@ -46,7 +46,6 @@
 	import type { loadPostRoute } from '#lib/server/post-route.ts';
 	import type { CommentView } from '#lib/server/content/comments.ts';
 	import type { loadBuildExtras } from '#lib/server/build-route.ts';
-	import Illustration from '../Illustration.svelte';
 	import FeedbackPanel from '../build/FeedbackPanel.svelte';
 	import OwnerBar from '../build/OwnerBar.svelte';
 	import CollabInvite from '../build/CollabInvite.svelte';
@@ -126,6 +125,24 @@
 	let moreError = $state<string | null>(null);
 	$effect(() => {
 		if (data.offerPush) pushOpen = true;
+	});
+	// After a new build is published: offer Discover builds, once the push prompt (if any) is done.
+	let listingOpen = $state(false);
+	let listingAsked = false;
+	$effect(() => {
+		if (data.offerListing && !pushOpen && !listingAsked) {
+			listingAsked = true;
+			listingOpen = true;
+			// Asked once: the link stays clean for copying and sharing.
+			const rest = location.search
+				.slice(1)
+				.split('&')
+				.filter((p) => p && p !== 'published=1');
+			replaceState(
+				location.pathname + (rest.length ? `?${rest.join('&')}` : '') + location.hash,
+				{}
+			);
+		}
 	});
 
 	let featuredOverride = $state<boolean | null>(null);
@@ -446,7 +463,7 @@
 
 		<header class="author">
 			{#if post.author}
-				<Avatar name={post.author.name} src={post.author.avatarUrl} size={48} decorative />
+				<Avatar name={post.author.name} src={post.author.avatarUrl} size={32} decorative />
 				<div class="who">
 					<p class="name">
 						{#if post.author.suspended}
@@ -468,14 +485,13 @@
 					</p>
 				</div>
 				{#if data.signedIn && !post.isOwn && !post.author.suspended}
-					<Button size="sm" variant={following ? 'secondary' : 'primary'} onclick={toggleFollow}>
+					<Button size="sm" variant={following ? 'ghost' : 'secondary'} onclick={toggleFollow}>
 						{following ? 'Following' : 'Follow'}
 					</Button>
 				{/if}
 			{/if}
 		</header>
 
-		{#if isDiscussion}<p class="kind">Discussion</p>{/if}
 		{#if post.title}<h1 id="post-title">{post.title}</h1>{:else}<h1
 				id="post-title"
 				class="visually-hidden"
@@ -483,62 +499,81 @@
 				Post by {post.author?.name}
 			</h1>{/if}
 
+		{#if post.build}<p class="one">{post.build.oneLiner}</p>{/if}
+
 		{#snippet content()}
 			{#if post.build}
 				<section class="build" aria-label="Build">
-					{#if extras}
+					{#if extras?.coverUrl}
 						<div class="cover">
-							{#if extras.coverUrl}
-								<img
-									src={extras.coverUrl}
-									alt="Cover for {post.build.name}"
-									width="1200"
-									height="630"
-								/>
-							{:else}
-								<Illustration name="empty-builds" size="sm" />
-							{/if}
+							<img
+								src={extras.coverUrl}
+								alt="Cover for {post.build.name}"
+								width="1200"
+								height="630"
+							/>
 						</div>
 					{/if}
-					<p class="one">{post.build.oneLiner}</p>
-					<p class="meta">
-						<span class="chip status {post.build.status}">
-							{STATUS_LABELS[post.build.status] ?? post.build.status}
-						</span>
-						{#if extras}<span class="muted">
-								Build score {extras.summary.buildScore.toFixed(1)}
-							</span>{/if}
-						{#if post.build.hub}<a href="/hub/{post.build.hub.slug}">
-								Hub: {post.build.hub.name}
-							</a>{/if}
-					</p>
-					{#if post.build.collaborators.length}
-						<p class="muted">
-							With
-							{#each post.build.collaborators as c, i (c.id)}{i ? ', ' : ''}<a href="/@{c.handle}">
-									{c.name}
-								</a>{/each}
-						</p>
-					{/if}
-					{#if Object.values(post.build.links).some(Boolean)}
-						<ul class="links">
-							{#each Object.entries(post.build.links).filter(([, h]) => h) as [kind, href] (kind)}
-								<li>
-									<a {href} rel="noopener nofollow ugc" target="_blank">
-										{LINK_LABELS[kind] ?? kind}
-										<ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
-									</a>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-					{#if post.build.stack.length}
-						<ul class="stack" aria-label="Stack">
-							{#each post.build.stack as tag (tag)}
-								<li><a href="/stack/{encodeURIComponent(tag)}">{tag}</a></li>
-							{/each}
-						</ul>
-					{/if}
+					<dl class="facts">
+						<div>
+							<dt>Status</dt>
+							<dd>
+								<span class="status {post.build.status}">
+									{STATUS_LABELS[post.build.status] ?? post.build.status}
+								</span>
+								{#if extras}<span class="muted">
+										Build score {extras.summary.buildScore.toFixed(1)}
+									</span>{/if}
+							</dd>
+						</div>
+						{#if post.build.hub}
+							<div>
+								<dt>Hub</dt>
+								<dd><a href="/hub/{post.build.hub.slug}">{post.build.hub.name}</a></dd>
+							</div>
+						{/if}
+						{#if Object.values(post.build.links).some(Boolean)}
+							<div>
+								<dt>Links</dt>
+								<dd>
+									<ul class="links">
+										{#each Object.entries(post.build.links).filter(([, h]) => h) as [kind, href] (kind)}
+											<li>
+												<a {href} rel="noopener nofollow ugc" target="_blank">
+													{LINK_LABELS[kind] ?? kind}
+													<ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
+												</a>
+											</li>
+										{/each}
+									</ul>
+								</dd>
+							</div>
+						{/if}
+						{#if post.build.stack.length}
+							<div>
+								<dt>Stack</dt>
+								<dd>
+									<ul class="stack" aria-label="Stack">
+										{#each post.build.stack as tag (tag)}
+											<li><a href="/stack/{encodeURIComponent(tag)}">{tag}</a></li>
+										{/each}
+									</ul>
+								</dd>
+							</div>
+						{/if}
+						{#if post.build.collaborators.length}
+							<div>
+								<dt>With</dt>
+								<dd>
+									{#each post.build.collaborators as c, i (c.id)}{i ? ', ' : ''}<a
+											href="/@{c.handle}"
+										>
+											{c.name}
+										</a>{/each}
+								</dd>
+							</div>
+						{/if}
+					</dl>
 				</section>
 			{/if}
 			<Markdown html={post.html} />
@@ -640,7 +675,8 @@
 				onvote={onVote}
 			/>
 			<a class="act" href="#comments">
-				<MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" /> Comment
+				<MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" />
+				<span class="word">Comment</span>
 			</a>
 			<span class="spacer"></span>
 			{#if data.signedIn}
@@ -651,18 +687,18 @@
 					aria-pressed={bookmarked}
 					onclick={toggleBookmark}
 				>
-					{#if bookmarked}<BookmarkCheck size={20} strokeWidth={1.5} />{:else}<Bookmark
-							size={20}
+					{#if bookmarked}<BookmarkCheck size={18} strokeWidth={1.5} />{:else}<Bookmark
+							size={18}
 							strokeWidth={1.5}
 						/>{/if}
 				</button>
 			{/if}
 			<button type="button" class="act icon" aria-label="Share" onclick={() => (shareOpen = true)}>
-				<Share2 size={20} strokeWidth={1.5} />
+				<Share2 size={18} strokeWidth={1.5} />
 			</button>
 			{#if menu.length}
 				<Menu label="More actions" items={menu} onselect={postAction}>
-					{#snippet trigger()}<Ellipsis size={20} strokeWidth={1.5} />{/snippet}
+					{#snippet trigger()}<Ellipsis size={18} strokeWidth={1.5} />{/snippet}
 				</Menu>
 			{/if}
 		</footer>
@@ -732,10 +768,23 @@
 {/if}
 
 <section class="comments" id="comments" aria-labelledby="comments-title">
-	<h2 id="comments-title">
-		{post.commentCount}
-		{post.commentCount === 1 ? 'comment' : 'comments'}
-	</h2>
+	<header class="chead">
+		<h2 id="comments-title">
+			Comments <span class="ccount">{post.commentCount}</span>
+		</h2>
+		{#if !data.thread && comments.length > 1}
+			<Tabs
+				label="Sort comments"
+				variant="segmented"
+				active={data.sort}
+				tabs={[
+					{ id: 'best', label: 'Best', href: `${post.url}?sort=best#comments` },
+					{ id: 'newest', label: 'Newest', href: `${post.url}?sort=newest#comments` },
+					{ id: 'oldest', label: 'Oldest', href: `${post.url}?sort=oldest#comments` }
+				]}
+			/>
+		{/if}
+	</header>
 
 	{#if post.isLocked}
 		<p class="notice">
@@ -758,17 +807,6 @@
 
 	{#if data.thread}
 		<a class="back" href="{post.url}#comments">← Back to all comments</a>
-	{:else if comments.length > 1}
-		<Tabs
-			label="Sort comments"
-			variant="segmented"
-			active={data.sort}
-			tabs={[
-				{ id: 'best', label: 'Best', href: `${post.url}?sort=best#comments` },
-				{ id: 'newest', label: 'Newest', href: `${post.url}?sort=newest#comments` },
-				{ id: 'oldest', label: 'Oldest', href: `${post.url}?sort=oldest#comments` }
-			]}
-		/>
 	{/if}
 
 	{#if comments.length === 0 && !gone}
@@ -833,22 +871,41 @@
 </Dialog>
 
 <PushPrompt bind:open={pushOpen} />
+{#if data.offerListing}
+	<Dialog
+		bind:open={listingOpen}
+		title="Post this on the leaderboard?"
+		variant="confirm"
+		confirmLabel="List it"
+		cancelLabel="Not now"
+		onconfirm={() => goto(`/discover/new?build=${post.id}`)}
+	>
+		<p>
+			List {post.build?.name ?? 'your build'} on Discover builds, where members upvote builds each day,
+			week, month and of all time. It takes a tagline and a short description. You can list it later from
+			the build page too.
+		</p>
+	</Dialog>
+{/if}
 
 <style>
 	.post,
 	.comments {
 		display: grid;
 		gap: var(--space-4);
-		padding: var(--space-4) 0;
 		min-width: 0;
+		padding: var(--space-2) 0;
 	}
 
 	.comments {
+		gap: var(--space-5);
+		margin-top: var(--space-6);
 		padding-bottom: var(--space-7);
 	}
 
 	.crumbs {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-2);
 		color: var(--muted);
 		font-size: var(--text-secondary);
@@ -856,20 +913,25 @@
 
 	.crumbs a {
 		color: inherit;
+		text-decoration: none;
+	}
+
+	.crumbs a:hover {
+		color: var(--text);
+		text-decoration: underline;
 	}
 
 	h1 {
-		font-family: var(--font-heading);
-		font-size: var(--text-page-title);
-		line-height: var(--leading-heading);
 		margin: 0;
+		font-size: var(--text-page-title);
+		line-height: 1.2;
+		letter-spacing: var(--tracking-title);
 		overflow-wrap: anywhere;
 	}
 
 	h2 {
-		font-family: var(--font-heading);
-		font-size: var(--text-small-heading);
 		margin: 0;
+		font-size: var(--text-small-heading);
 	}
 
 	p {
@@ -880,25 +942,16 @@
 		color: var(--muted);
 	}
 
-	.muted a,
-	.stub a,
-	.back {
-		color: var(--terracotta-text);
-	}
-
 	.stub,
 	.notice {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
 		color: var(--muted);
-	}
-
-	.notice {
-		color: var(--ochre-text);
+		font-size: var(--text-secondary);
 	}
 
 	.author {
@@ -912,80 +965,48 @@
 		min-width: 0;
 	}
 
+	.who .muted {
+		font-size: var(--text-caption);
+	}
+
 	.name {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		font-weight: 600;
+		font-size: var(--text-secondary);
+		font-weight: 550;
 	}
 
 	.name a {
 		color: inherit;
+		text-decoration: none;
 	}
 
-	.kind {
-		color: var(--dusty-blue-text);
-		font-size: var(--text-caption);
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
+	.name a:hover {
+		text-decoration: underline;
+	}
+
+	.one {
+		margin-top: calc(-1 * var(--space-2));
+		color: var(--muted);
+		font-size: 16px;
 	}
 
 	.build {
 		display: grid;
-		gap: var(--space-2);
-		padding: var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--surface);
-	}
-
-	.one {
-		font-weight: 600;
-	}
-
-	.status {
-		color: var(--olive-text);
-		text-transform: capitalize;
-	}
-
-	.links {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-
-	.links a {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-1);
-		min-height: var(--tap);
-		padding: 0 var(--space-3);
-		border-radius: var(--radius-button);
-		background: var(--fill);
-		color: var(--paper);
-		text-transform: capitalize;
-		text-decoration: none;
-	}
-
-	.links a:hover {
-		background: var(--hover);
-	}
-
-	.links a:active {
-		background: var(--pressed);
+		gap: var(--space-5);
+		margin-block: var(--space-2);
 	}
 
 	.cover {
-		aspect-ratio: 1200 / 630;
-		border-radius: var(--radius-card);
-		background: var(--surface);
-		overflow: hidden;
 		display: grid;
 		place-items: center;
+		aspect-ratio: 1200 / 630;
+		overflow: hidden;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-card);
+		background: var(--well);
 	}
 
 	.cover img {
@@ -994,78 +1015,151 @@
 		object-fit: cover;
 	}
 
-	.meta {
+	.facts {
+		display: grid;
+		margin: 0;
+		border-top: 1px solid var(--rule);
+		font-size: var(--text-secondary);
+	}
+
+	.facts > div {
+		display: grid;
+		grid-template-columns: 96px minmax(0, 1fr);
+		align-items: center;
+		gap: var(--space-3);
+		min-height: 40px;
+		padding: var(--space-2) 0;
+		border-bottom: 1px solid var(--rule);
+	}
+
+	.facts dt {
+		color: var(--muted);
+	}
+
+	.facts dd {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2) var(--space-3);
 		align-items: center;
+		gap: var(--space-1) var(--space-3);
+		min-width: 0;
 		margin: 0;
 	}
 
-	.chip {
-		padding: 2px var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--raised);
-		font-size: var(--text-caption);
+	.status {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		color: var(--text);
+		text-transform: capitalize;
+	}
+
+	.status::before {
+		width: 6px;
+		height: 6px;
+		background: var(--muted);
+		content: '';
+	}
+
+	.status.launched::before {
+		background: var(--accent);
+	}
+
+	.links,
+	.stack {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.links a {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-height: 28px;
+		color: var(--text);
+		text-transform: capitalize;
 	}
 
 	.stack {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-wrap: wrap;
 		gap: var(--space-2);
 	}
 
 	.stack a {
 		display: inline-flex;
 		align-items: center;
-		min-height: 32px;
-		padding: 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--surface);
-		color: var(--paper);
-		font-size: var(--text-secondary);
+		min-height: 26px;
+		padding: 0 var(--space-2);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		color: var(--text);
+		font-size: var(--text-caption);
 		text-decoration: none;
 	}
 
 	.stack a:hover {
-		background: var(--hover);
-	}
-
-	.stack a:active {
-		background: var(--pressed);
+		border-color: var(--muted);
 	}
 
 	.build-extras {
 		display: grid;
-		gap: var(--space-4);
+		gap: var(--space-6);
 		margin-top: var(--space-5);
 	}
 
 	.timeline {
 		display: grid;
-		gap: var(--space-2);
-	}
-
-	.timeline h2 {
-		margin: 0;
-		font-family: var(--font-heading);
-		font-size: var(--text-small-heading);
+		gap: var(--space-3);
 	}
 
 	.timeline ol,
 	.timeline ul {
-		margin: 0;
-		padding-left: var(--space-4);
 		display: grid;
-		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--rule);
+		list-style: none;
 	}
 
-	.timeline p {
-		margin: 0;
+	.timeline li {
+		display: grid;
+		grid-template-columns: 84px minmax(0, 1fr);
+		gap: 2px var(--space-4);
+		padding: var(--space-2) 0;
+		border-bottom: 1px solid var(--rule);
+		font-size: var(--text-secondary);
+	}
+
+	.timeline ol li > a {
+		grid-column: 2;
+		grid-row: 1;
+		color: var(--text);
+		font-weight: 500;
+		text-decoration: none;
+	}
+
+	.timeline ol li > a:hover {
+		text-decoration: underline;
+	}
+
+	.timeline ol li > .muted {
+		grid-column: 1;
+		grid-row: 1;
+	}
+
+	.timeline li > p {
+		grid-column: 2;
 		color: var(--muted);
+	}
+
+	.timeline ul li {
+		display: block;
+	}
+
+	.timeline > a {
+		justify-self: start;
 		font-size: var(--text-secondary);
 	}
 
@@ -1084,19 +1178,16 @@
 		display: grid;
 		gap: var(--space-1);
 		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--surface);
-		color: var(--paper);
-		text-decoration: none;
 		overflow-wrap: anywhere;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-card);
+		color: var(--text);
+		font-size: var(--text-secondary);
+		text-decoration: none;
 	}
 
 	.link-card:hover {
-		background: var(--hover);
-	}
-
-	.link-card:active {
-		background: var(--pressed);
+		border-color: var(--rule-strong);
 	}
 
 	.ai-review {
@@ -1113,33 +1204,49 @@
 	.labels {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2);
 		align-items: center;
+		gap: var(--space-2);
 	}
 
 	.mode {
-		font-size: var(--text-caption);
 		color: var(--muted);
+		font-size: var(--text-caption);
 	}
 
 	.actions {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-1);
-		flex-wrap: wrap;
+		padding: var(--space-1) 0;
+		border-block: 1px solid var(--rule);
 	}
 
 	.spacer {
 		flex: 1;
 	}
 
+	@media (width < 420px) {
+		.actions {
+			gap: 0;
+		}
+
+		.word {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+	}
+
 	.act {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-2);
-		min-height: var(--tap);
-		min-width: var(--tap);
 		justify-content: center;
+		gap: var(--space-2);
+		min-width: var(--tap);
+		min-height: var(--tap);
 		padding: 0 var(--space-2);
 		border: 0;
 		border-radius: var(--radius-button);
@@ -1153,26 +1260,43 @@
 
 	.act:hover {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.act:focus-visible,
-	.links a:focus-visible,
 	.link-card:focus-visible {
 		outline: 2px solid var(--focus-ring);
 		outline-offset: 2px;
 	}
 
+	.chead {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+
+	.chead h2 {
+		font-size: var(--text-card-title);
+	}
+
+	.ccount {
+		color: var(--muted);
+		font-weight: 400;
+	}
+
 	.thread {
+		display: grid;
+		gap: 0;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: var(--space-4);
 	}
 
 	.back {
 		display: inline-flex;
 		align-items: center;
 		min-height: var(--tap);
+		font-size: var(--text-secondary);
 	}
 </style>

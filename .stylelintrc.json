@@ -35,10 +35,10 @@
 		"declaration-property-value-disallowed-list": [
 			{
 				"/.*/": ["/#(fff|ffffff|000|000000)\\b/i", "/\\b(white|black)\\b/i"],
-				"/^(color|fill)$/": ["/var\\(--ink\\)/"]
+				"/^(color|fill)$/": ["/var\\(--(canvas|well)\\)/"]
 			},
 			{
-				"message": "Never #FFFFFF or #000000: use --paper and --ink."
+				"message": "Never #FFFFFF or #000000 (use --text and --canvas), and never a background token as text colour."
 			}
 		],
 		"selector-class-pattern": null,

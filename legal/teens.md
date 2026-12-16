@@ -42,4 +42,4 @@ You can withdraw consent or ask us to delete your teen's account at any time by 
 
 - **1.2 (13 Dec 2026):** Added group chats and GIFs for teens.
 - **1.1 (13 Dec 2026):** Added messages and Trusted colleagues.
-- **1.0 (13 Dec 2026):** First draft.
+- **1.0 (13 Dec 2026):** First version.

@@ -210,7 +210,7 @@
 	}
 
 	.bad {
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-size: var(--text-secondary);
 	}
 
@@ -236,7 +236,7 @@
 	}
 
 	.drop:has(input:focus-visible) {
-		outline: 2px solid var(--paper);
+		outline: 2px solid var(--text);
 		outline-offset: 2px;
 	}
 

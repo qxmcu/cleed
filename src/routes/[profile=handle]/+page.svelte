@@ -436,7 +436,6 @@
 					{#if data.tab === 'builds' && data.builds}
 						{#if !data.builds.items.length}
 							<EmptyState
-								illustration="empty-builds"
 								title={data.own ? 'Show what you’ve built' : 'No builds yet'}
 								text={data.own ? 'Import from GitHub or post your first build.' : undefined}
 							>
@@ -471,7 +470,7 @@
 						{/if}
 					{:else if data.tab === 'posts' && data.posts}
 						{#if !data.posts.items.length}
-							<EmptyState illustration="post" title="No posts yet" />
+							<EmptyState title="No posts yet" />
 						{:else}
 							<ul class="plain">
 								{#each [...data.posts.items, ...extraPosts] as post (post.id)}
@@ -495,7 +494,6 @@
 							<Career entries={careerEntries.filter((e) => e.kind !== 'skill')} own={data.own} />
 						{:else}
 							<EmptyState
-								illustration="empty-builds"
 								title={data.own ? 'Add your experience and education' : 'Nothing here yet'}
 								text={data.own ? 'Add entries by hand or import them from LinkedIn.' : undefined}
 							>
@@ -521,10 +519,7 @@
 								{/each}
 							</ul>
 						{:else}
-							<EmptyState
-								illustration="empty-builds"
-								title={data.own ? 'Add up to 5 skills' : 'No skills listed'}
-							>
+							<EmptyState title={data.own ? 'Add up to 5 skills' : 'No skills listed'}>
 								{#snippet action()}
 									{#if data.own}<Button href="/settings/profile#career">Add skills</Button>{/if}
 								{/snippet}
@@ -532,7 +527,7 @@
 						{/if}
 					{:else if data.tab === 'feedback' && data.feedback}
 						{#if !data.feedback.items.length}
-							<EmptyState illustration="empty-builds" title="No public feedback yet" />
+							<EmptyState title="No public feedback yet" />
 						{:else}
 							<ul class="plain">
 								{#each [...data.feedback.items, ...extraFeedback] as f (f.id)}
@@ -717,9 +712,9 @@
 	}
 
 	.avatar {
-		border-radius: var(--radius-full);
-		background: var(--ink);
-		padding: 4px;
+		padding: 3px;
+		border-radius: var(--radius);
+		background: var(--canvas);
 	}
 
 	.who {
@@ -729,14 +724,12 @@
 
 	h1 {
 		margin: 0;
-		font-family: var(--font-heading);
 		font-size: var(--text-card-title);
 		overflow-wrap: anywhere;
 	}
 
 	h2 {
 		margin: 0;
-		font-family: var(--font-heading);
 		font-size: var(--text-small-heading);
 	}
 
@@ -757,11 +750,12 @@
 	}
 
 	.rank {
-		padding: 0 var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--raised);
-		color: var(--paper);
+		padding: 0 6px;
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		color: var(--muted);
 		font-size: var(--text-caption);
+		line-height: 18px;
 	}
 
 	.one {
@@ -769,7 +763,7 @@
 	}
 
 	.pick {
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-secondary);
 	}
 
@@ -790,7 +784,7 @@
 	}
 
 	.open {
-		color: var(--olive-text);
+		color: var(--text);
 		font-size: var(--text-secondary);
 	}
 
@@ -801,8 +795,9 @@
 
 	.notice {
 		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-card);
-		background: var(--raised);
+		font-size: var(--text-secondary);
 	}
 
 	.links,
@@ -826,18 +821,18 @@
 	.tags a {
 		display: inline-flex;
 		align-items: center;
-		min-height: var(--tap);
+		min-height: var(--control-sm);
 		padding: 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--surface);
-		color: var(--paper);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-button);
+		color: var(--text);
 		font-size: var(--text-secondary);
 		text-decoration: none;
 	}
 
 	.links a:hover,
 	.tags a:hover {
-		background: var(--hover);
+		border-color: var(--muted);
 	}
 
 	.links a:active,
@@ -846,10 +841,12 @@
 	}
 
 	.skill-chips li {
-		padding: 2px var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--raised);
-		font-size: var(--text-secondary);
+		padding: 0 6px;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-sm);
+		color: var(--muted);
+		font-size: var(--text-caption);
+		line-height: 20px;
 	}
 
 	.actions,
@@ -872,7 +869,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 		cursor: pointer;
 	}
 
@@ -894,7 +891,10 @@
 		min-height: var(--tap);
 		border: 0;
 		background: transparent;
-		color: var(--terracotta-text);
+		color: var(--text);
+		text-decoration: underline;
+		text-decoration-color: var(--rule-strong);
+		text-underline-offset: 3px;
 		font: inherit;
 		cursor: pointer;
 	}
@@ -938,8 +938,8 @@
 		gap: var(--space-2);
 		align-items: center;
 		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
 		cursor: grab;
 	}
 
@@ -1000,9 +1000,8 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-2);
-		padding: var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--surface);
+		padding: 0 0 var(--space-4);
+		border-bottom: 1px solid var(--rule);
 		overflow-wrap: anywhere;
 	}
 
@@ -1019,6 +1018,7 @@
 		display: block;
 		width: 100%;
 		height: 32px;
+		border-radius: var(--radius-sm);
 	}
 
 	.stamps .t {
@@ -1026,23 +1026,23 @@
 	}
 
 	.stamps .f {
-		fill: var(--terracotta);
+		fill: var(--accent);
 	}
 
 	.accent-ochre .stamps .f {
-		fill: var(--ochre);
+		fill: var(--tone-ochre);
 	}
 
 	.accent-olive .stamps .f {
-		fill: var(--olive);
+		fill: var(--tone-olive);
 	}
 
 	.accent-dusty-blue .stamps .f {
-		fill: var(--dusty-blue);
+		fill: var(--tone-blue);
 	}
 
 	.accent-clay .stamps .f {
-		fill: var(--clay);
+		fill: var(--tone-clay);
 	}
 
 	.custom {
@@ -1073,27 +1073,27 @@
 	.swatch {
 		width: var(--tap);
 		height: var(--tap);
-		border-radius: var(--radius-full);
-		background: var(--terracotta);
+		border-radius: var(--radius);
+		background: var(--accent);
 		cursor: pointer;
 		display: grid;
 		place-items: center;
 	}
 
 	.swatch.ochre {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 	}
 
 	.swatch.olive {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.swatch.dusty-blue {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	.swatch.clay {
-		background: var(--clay);
+		background: var(--tone-clay);
 	}
 
 	.swatch input,
@@ -1107,13 +1107,12 @@
 		content: '';
 		width: 12px;
 		height: 12px;
-		border-radius: var(--radius-full);
-		background: var(--ink);
+		background: var(--canvas);
 	}
 
 	.swatch:has(input:focus-visible),
 	.motif:has(input:focus-visible) {
-		outline: 2px solid var(--paper);
+		outline: 2px solid var(--text);
 		outline-offset: 2px;
 	}
 
@@ -1122,14 +1121,17 @@
 		align-items: center;
 		min-height: var(--tap);
 		padding: 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--raised);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-button);
+		color: var(--muted);
 		text-transform: capitalize;
 		cursor: pointer;
 	}
 
 	.motif:has(input:checked) {
-		background: var(--selected);
+		border-color: var(--text);
+		background: var(--raised);
+		color: var(--text);
 	}
 
 	.print-only {

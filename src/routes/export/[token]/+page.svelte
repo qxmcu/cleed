@@ -1,7 +1,8 @@
 <!--
   Data export download (/export/:token, Key user flow 11). The owner opens the link while signed
   in; the browser fetches each section page by page and builds the ZIP itself (profile, posts and
-  builds as JSON and Markdown, comments, feedback given and received, settings and consents).
+  builds as JSON and Markdown, comments, feedback given and received, feedback form answers
+  sent, feedback forms made with their answers, settings and consents).
   Files stay on the device; nothing is stored on the server.
 -->
 <script lang="ts">
@@ -19,6 +20,8 @@
 		'comments',
 		'feedback_given',
 		'feedback_received',
+		'form_answers',
+		'forms',
 		'settings'
 	] as const;
 	let phase = $state<'idle' | 'working' | 'done' | 'error'>('idle');
@@ -79,7 +82,7 @@
 <div class="wrap">
 	<h1>Download your data</h1>
 	{#if phase === 'error'}
-		<EmptyState illustration="server-error" title="Couldn’t build the export" text={error ?? ''}>
+		<EmptyState title="Couldn’t build the export" text={error ?? ''}>
 			{#snippet action()}<Button onclick={run}>Try again</Button>{/snippet}
 		</EmptyState>
 	{:else}
@@ -125,7 +128,7 @@
 		border: 0;
 		padding: 0;
 		min-height: 44px;
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font: inherit;
 		text-decoration: underline;
 		cursor: pointer;

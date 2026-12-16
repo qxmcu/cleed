@@ -21,7 +21,8 @@ describe('cleed-cron schedule', () => {
 			'dm-compact': 4,
 			'moderation-recheck': 3,
 			'ban-sync': 1,
-			'hot-scores': 1
+			'hot-scores': 1,
+			'discover-top': 1
 		});
 	});
 

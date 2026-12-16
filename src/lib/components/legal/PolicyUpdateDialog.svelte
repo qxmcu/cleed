@@ -62,10 +62,9 @@
 	.policy {
 		width: min(100% - 2 * var(--space-4), 520px);
 		padding: var(--space-5);
-		border: 0;
 		border-radius: var(--radius-card);
-		background: var(--surface);
-		color: var(--paper);
+		border: 1px solid var(--rule);
+		color: var(--text);
 	}
 
 	.policy::backdrop {
@@ -91,16 +90,12 @@
 		padding-left: var(--space-5);
 	}
 
-	a {
-		color: var(--terracotta-text);
-	}
-
 	.muted {
 		color: var(--muted);
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--danger-text);
 	}
 
 	.actions {

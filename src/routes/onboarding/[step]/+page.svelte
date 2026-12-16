@@ -36,17 +36,16 @@
 
 <style>
 	.onboarding {
+		width: 100%;
 		max-width: var(--max-form);
 		margin: 0 auto;
-		padding: var(--space-5) var(--space-4) var(--space-7);
+		padding: var(--space-4) 0 var(--space-7);
 		display: grid;
 		gap: var(--space-5);
 	}
 
 	h1 {
-		font-family: var(--font-heading);
-		font-size: var(--text-section);
-		line-height: var(--leading-heading);
 		margin: 0;
+		font-size: var(--text-page-title);
 	}
 </style>

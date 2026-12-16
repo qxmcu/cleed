@@ -44,16 +44,11 @@
 <section class="stack" aria-labelledby="stack-h">
 	<h1 id="stack-h">Builds using <span class="tag">{data.tag}</span></h1>
 	{#if data.failed}
-		<EmptyState
-			illustration="server-error"
-			title="Builds aren’t loading"
-			text="Something broke on our side. It's been logged."
-		>
+		<EmptyState title="Builds aren’t loading" text="Something broke on our side. It's been logged.">
 			{#snippet action()}<Button onclick={() => location.reload()}>Try again</Button>{/snippet}
 		</EmptyState>
 	{:else if !items.length}
 		<EmptyState
-			illustration="empty-builds"
 			title="No builds with this tag yet"
 			text="Builds list their stack when they’re posted. Add {data.tag} to yours."
 		/>
@@ -80,7 +75,7 @@
 	}
 
 	.tag {
-		font-family: var(--font-mono);
+		color: var(--muted);
 	}
 
 	.list {

@@ -66,7 +66,7 @@
 <article class="review" aria-labelledby="fb-{item.id}">
 	<header>
 		{#if item.reviewer}
-			<Avatar name={item.reviewer.name} size={32} decorative />
+			<Avatar name={item.reviewer.name} size={24} decorative />
 			<p id="fb-{item.id}" class="who">
 				{#if item.reviewer.handle}<a href="/@{item.reviewer.handle}">{item.reviewer.name}</a
 					>{:else}{item.reviewer.name}{/if}
@@ -157,26 +157,31 @@
 	.review {
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--surface);
 		min-width: 0;
+		padding: var(--space-4) 0;
+		border-bottom: 1px solid var(--rule);
+		font-size: var(--text-secondary);
 	}
 
 	header {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2);
 		align-items: center;
+		gap: var(--space-1) var(--space-2);
 	}
 
 	.who {
 		margin: 0;
-		font-weight: 600;
+		font-weight: 550;
 	}
 
 	.who a {
 		color: inherit;
+		text-decoration: none;
+	}
+
+	.who a:hover {
+		text-decoration: underline;
 	}
 
 	.muted {
@@ -186,19 +191,17 @@
 	}
 
 	.helpful {
-		padding: 0 var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--raised);
-		color: var(--olive-text);
+		color: var(--accent-text);
 		font-size: var(--text-caption);
+		font-weight: 550;
 	}
 
 	.ratings {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2) var(--space-4);
+		gap: var(--space-1) var(--space-4);
 		margin: 0;
-		font-size: var(--text-secondary);
+		font-size: var(--text-caption);
 	}
 
 	.ratings div {
@@ -212,29 +215,44 @@
 
 	dd {
 		margin: 0;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
 	}
 
 	h4 {
 		margin: var(--space-2) 0 0;
+		font-family: var(--font-body);
 		font-size: var(--text-secondary);
+		font-weight: 600;
+		letter-spacing: 0;
 	}
 
 	.text {
 		margin: 0;
+		color: var(--text);
 		white-space: pre-line;
 		overflow-wrap: anywhere;
 	}
 
 	.reply {
+		margin-top: var(--space-1);
 		padding-left: var(--space-3);
-		border-left: 2px solid var(--rule);
+		border-left: 2px solid var(--rule-strong);
+	}
+
+	.reply h4 {
+		margin-top: 0;
 	}
 
 	footer,
 	.row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2);
+		gap: var(--space-1);
+	}
+
+	footer {
+		margin-left: calc(-1 * var(--space-3));
 	}
 
 	.reply-form {

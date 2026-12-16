@@ -6,7 +6,6 @@
 <script lang="ts">
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import Illustration from '#lib/components/Illustration.svelte';
 	import ResultsList from '#lib/components/ship/ResultsList.svelte';
 	import type { PageProps } from './$types';
 
@@ -18,7 +17,6 @@
 
 <div class="sf">
 	<header>
-		<div class="art"><Illustration name="ship-friday" size="sm" /></div>
 		<div>
 			<h1>Ship Friday</h1>
 			<p class="muted">
@@ -30,7 +28,6 @@
 
 	{#if data.failed || !b}
 		<EmptyState
-			illustration="server-error"
 			title="Couldn’t load Ship Friday"
 			text="Something went wrong on our side. Try again in a moment."
 		>
@@ -92,11 +89,7 @@
 				<p><a href="/ship-friday/{b.latest.week}">See all launches</a></p>
 			{:else}
 				<h2 id="last-title">Results</h2>
-				<EmptyState
-					illustration="ship-friday"
-					title="First Ship Friday is coming. Be on it."
-					headingLevel={3}
-				/>
+				<EmptyState title="First Ship Friday is coming. Be on it." headingLevel={3} />
 			{/if}
 		</section>
 
@@ -127,10 +120,6 @@
 		align-items: center;
 	}
 
-	.art {
-		flex: none;
-	}
-
 	h1 {
 		margin: 0;
 		font-family: var(--font-heading);
@@ -151,7 +140,7 @@
 	.how {
 		padding: var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 	}
 
 	.how ol {

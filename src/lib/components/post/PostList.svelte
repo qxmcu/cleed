@@ -96,7 +96,8 @@
 <style>
 	.posts {
 		display: grid;
-		gap: var(--space-3);
+		gap: 0;
+		border-top: 1px solid var(--rule);
 		margin: 0;
 		padding: 0;
 		list-style: none;

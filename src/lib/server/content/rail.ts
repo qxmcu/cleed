@@ -5,17 +5,24 @@ import type { SessionUser } from '../auth/session.ts';
 import type { Db } from '../db.ts';
 import { suggestions } from '../onboarding.ts';
 import { entriesOpen, helpfulThisWeek, istWeek, latestScoredWeek } from './ship-friday.ts';
+import { SHOW_SHIP_FRIDAY } from '../../shared/features.ts';
 
 const TTL_S = 600;
 const CARDS = 3;
 
 export const TIPS = [
-	{ text: 'Press / anywhere to search posts, builds and people.', href: '/search' },
 	{
 		text: 'Turn on push or connect Telegram to hear about feedback as it comes in.',
 		href: '/settings/notifications'
 	},
-	{ text: 'Give two helpful full reviews in a week to enter Ship Friday.', href: '/ship-friday' },
+	...(SHOW_SHIP_FRIDAY
+		? [
+				{
+					text: 'Give two helpful full reviews in a week to enter Ship Friday.',
+					href: '/ship-friday'
+				}
+			]
+		: []),
 	{
 		text: 'Re-import your public repos as builds from Settings › Connections.',
 		href: '/settings/connections'
@@ -29,7 +36,7 @@ export const TIPS = [
 		text: 'Add your experience and education to your profile, or import them from LinkedIn.',
 		href: '/settings/profile'
 	}
-] as const;
+];
 
 export type RailCard =
 	| { kind: 'tip'; text: string; href: string }
@@ -112,7 +119,8 @@ export async function railCards(
 	random = Math.random
 ): Promise<RailCard[]> {
 	const s = await shared(db, now, waitUntil);
-	const available: RailCard['kind'][] = ['tip', 'ship_friday', 'people'];
+	const available: RailCard['kind'][] = ['tip', 'people'];
+	if (SHOW_SHIP_FRIDAY) available.push('ship_friday');
 	if (s.trending.length) available.push('trending');
 	if (s.news.length) available.push('news');
 	const picked = pickCards(available, random);

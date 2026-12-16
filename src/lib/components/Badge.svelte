@@ -13,46 +13,32 @@
 </Tooltip>
 
 <style>
+	/* Small plain labels: a hairline box, tone carried by text colour only. */
 	.badge {
 		display: inline-flex;
 		align-items: center;
-		height: 22px;
-		padding: 0 var(--space-2);
-		border-radius: var(--radius-full);
-		font-size: var(--text-caption);
+		height: 18px;
+		padding: 0 5px;
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		color: var(--muted);
+		font-size: 11px;
 		font-weight: 500;
 		line-height: 1;
 		white-space: nowrap;
 		cursor: help;
 	}
 
-	.tone-neutral {
-		background: var(--fill);
-		color: var(--paper);
-	}
-
-	.tone-olive {
-		background: var(--olive);
-		color: var(--on-accent);
-	}
-
-	.tone-ochre {
-		background: var(--ochre);
-		color: var(--on-accent);
-	}
-
 	.tone-terracotta {
-		background: var(--fill);
-		color: var(--terracotta-text);
+		border-color: transparent;
+		background: var(--tone-terracotta);
+		color: var(--text);
 	}
 
-	.tone-dusty-blue {
-		background: var(--dusty-blue);
-		color: var(--on-accent);
-	}
-
+	.tone-olive,
+	.tone-ochre,
+	.tone-dusty-blue,
 	.tone-clay {
-		background: var(--clay);
-		color: var(--on-accent);
+		color: var(--text);
 	}
 </style>

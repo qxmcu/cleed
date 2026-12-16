@@ -27,6 +27,8 @@ export function describeNotification(type: string, actor: string | null, count: 
 			return `${who} posted in a community you follow`;
 		case 'ship_friday':
 			return 'Ship Friday results are in for your build';
+		case 'discover_top':
+			return 'Your build earned a top 4 badge on Discover builds';
 		case 'mod_action':
 			return 'A moderator made a decision on your account';
 		case 'mod_report':

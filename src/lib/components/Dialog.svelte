@@ -106,10 +106,10 @@
 		width: min(100% - 2 * var(--space-4), 480px);
 		max-height: min(100dvh - 2 * var(--space-6), 720px);
 		padding: 0;
-		border: 0;
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-card);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.sm {
@@ -159,7 +159,7 @@
 
 	.close:hover {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.body {
@@ -176,7 +176,7 @@
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
 		background: var(--selected);
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-size: var(--text-secondary);
 	}
 

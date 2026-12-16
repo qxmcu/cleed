@@ -96,7 +96,7 @@
 
 	.month {
 		padding: var(--space-4);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
 	}
 

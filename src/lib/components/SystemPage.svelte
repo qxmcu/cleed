@@ -1,8 +1,7 @@
-<!-- System page body: illustration, heading, one plain sentence, one way forward. -->
+<!-- System page body: the status code, a heading, one plain sentence, one way forward. -->
 <script lang="ts">
 	import { RotateCw } from '@lucide/svelte';
 	import type { SystemState } from '#lib/shared/system-states.ts';
-	import Illustration from './Illustration.svelte';
 	import Button from './Button.svelte';
 	import CountdownChip from './CountdownChip.svelte';
 
@@ -12,7 +11,7 @@
 </script>
 
 <section class="system" aria-labelledby="system-title" data-state={s.key}>
-	<Illustration name={s.illustration} size="md" />
+	{#if /^\d{3}$/.test(s.key)}<p class="code">Error {s.key}</p>{/if}
 	<h1 id="system-title">{s.title}</h1>
 	<p class="text">{s.text}</p>
 	{#if s.countdown}
@@ -54,19 +53,26 @@
 <style>
 	.system {
 		display: grid;
-		justify-items: center;
+		justify-items: start;
 		gap: var(--space-3);
-		padding: var(--space-7) var(--space-4);
-		text-align: center;
+		max-width: var(--max-text);
+		padding: var(--space-8) 0 var(--space-7);
+	}
+
+	.code {
+		margin: 0;
+		color: var(--muted);
+		font-size: var(--text-secondary);
+		font-variant-numeric: tabular-nums;
 	}
 
 	h1 {
-		margin: var(--space-3) 0 0;
-		font-size: var(--text-section);
+		margin: 0;
+		font-size: var(--text-page-title);
 	}
 
 	.text {
-		max-width: 420px;
+		max-width: 460px;
 		margin: 0;
 		color: var(--muted);
 		font-size: var(--text-body);
@@ -75,7 +81,6 @@
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: center;
 		gap: var(--space-2);
 		margin-top: var(--space-3);
 	}

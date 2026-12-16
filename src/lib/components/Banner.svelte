@@ -58,15 +58,15 @@
 	}
 
 	.tone-clay > :global(svg) {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.tone-ochre > :global(svg) {
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.tone-blue > :global(svg) {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.text {
@@ -97,6 +97,6 @@
 
 	.x:hover {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 </style>

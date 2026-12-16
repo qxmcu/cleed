@@ -119,7 +119,6 @@
 
 	{#if data.failed}
 		<EmptyState
-			illustration="server-error"
 			title="Communities aren’t loading"
 			text="Something broke on our side. It's been logged."
 		>
@@ -127,7 +126,6 @@
 		</EmptyState>
 	{:else if !items.length}
 		<EmptyState
-			illustration="no-results"
 			title={data.q ? `No communities match ‘${data.q}’` : 'No communities here yet'}
 			text="Try another word or category."
 		/>
@@ -181,7 +179,7 @@
 		min-height: var(--tap);
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 		color: var(--muted);
 	}
 
@@ -191,7 +189,7 @@
 		min-height: var(--tap);
 		border: 0;
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 	}
 
@@ -215,9 +213,9 @@
 		gap: var(--space-1);
 		min-height: 36px;
 		padding: 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--fill);
-		color: var(--paper);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		color: var(--text);
 		font-size: var(--text-caption);
 		font-weight: 500;
 		text-decoration: none;

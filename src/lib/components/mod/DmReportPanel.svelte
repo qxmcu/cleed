@@ -147,8 +147,8 @@
 		align-items: center;
 		gap: 4px;
 		padding: 2px var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		font-size: var(--text-caption);
 	}
 
@@ -179,7 +179,7 @@
 	.evidence li {
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 	}
 
 	.evidence li.reported {

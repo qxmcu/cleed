@@ -8,7 +8,9 @@ test('signed-out shell: sign in, search and footer', async ({ page, viewport }) 
 	await page.goto('/');
 	const w = viewport!.width;
 	await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible();
-	await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Promises' })).toBeVisible();
+	await expect(
+		page.getByRole('contentinfo').getByRole('link', { name: 'Terms of Service' })
+	).toBeVisible();
 	if (w < 768) {
 		await expect(page.getByRole('link', { name: 'Search' })).toBeVisible();
 		await expect(page.getByRole('searchbox')).toBeHidden();
@@ -37,7 +39,7 @@ test('signed-in shell matches the breakpoint layout', async ({ page, viewport })
 		await expect(bottom).toBeHidden();
 		await expect(left).toBeVisible();
 		await expect(left.getByText('News', { exact: true })).toBeHidden();
-		await left.getByRole('button', { name: 'Expand menu' }).click();
+		await left.getByRole('button', { name: 'Expand sidebar' }).click();
 		await expect(left.getByText('News', { exact: true })).toBeVisible();
 		// On tablets the rail sits below the feed, not beside it.
 		await expect(rail).toBeVisible();
@@ -50,6 +52,17 @@ test('signed-in shell matches the breakpoint layout', async ({ page, viewport })
 		await expect(left.getByText('News', { exact: true })).toBeVisible();
 		await expect(left.getByText('Kerala Builders')).toBeVisible();
 		await expect(rail).toBeVisible();
+		// "Your communities" folds away, and the whole nav collapses to icons.
+		const list = left.getByRole('button', { name: 'Your communities' });
+		await list.click();
+		await expect(list).toHaveAttribute('aria-expanded', 'false');
+		await expect(left.getByText('Kerala Builders')).toBeHidden();
+		await list.click();
+		await expect(left.getByText('Kerala Builders')).toBeVisible();
+		await left.getByRole('button', { name: 'Collapse sidebar' }).click();
+		await expect(left.getByText('News', { exact: true })).toBeHidden();
+		await left.getByRole('button', { name: 'Expand sidebar' }).click();
+		await expect(left.getByText('News', { exact: true })).toBeVisible();
 		// From 768 px the bell opens a dropdown, so it is a button.
 		await expect(page.getByRole('button', { name: /^Notifications, \d+ unread$/ })).toBeVisible();
 	}
@@ -68,12 +81,12 @@ test('skip link jumps to the main content', async ({ page }) => {
 	await expect(page).toHaveURL(/#main$/);
 });
 
-test('"/" focuses search on wide screens', async ({ page, viewport }) => {
+test('"/" does not steal focus (there is no search hotkey)', async ({ page, viewport }) => {
 	test.skip(viewport!.width < 768, 'phones open search as its own page');
 	await page.goto('/');
 	await page.locator('main').click();
 	await page.keyboard.press('/');
-	await expect(page.getByRole('searchbox', { name: 'Search Cleed' })).toBeFocused();
+	await expect(page.getByRole('searchbox', { name: 'Search Cleed' })).not.toBeFocused();
 });
 
 test('phone bottom bar hides on scroll down and returns on scroll up', async ({
@@ -96,10 +109,8 @@ test('account menu lists the spec items for an admin', async ({ page, viewport }
 	await expect(items).toHaveText([
 		'Profile',
 		'Bookmarks',
+		'Feedback forms',
 		'Settings',
-		'Theme',
-		'Support Cleed',
-		'Keyboard shortcuts',
 		'Help and legal',
 		'Admin',
 		'Mod queues',
@@ -143,7 +154,7 @@ test('taps show no blue highlight box; the bottom bar uses the tonal pressed fil
 	expect(pressed).toBe(token);
 });
 
-test('signed-in home links to Ship Friday and Discover builds on phones', async ({
+test('signed-in home links to Discover builds on phones, with Ship Friday hidden', async ({
 	context,
 	page,
 	viewport,
@@ -154,7 +165,7 @@ test('signed-in home links to Ship Friday and Discover builds on phones', async 
 	await page.goto('/');
 	const links = page.getByRole('navigation', { name: 'Explore builds' });
 	if (viewport!.width < 768) {
-		await expect(links.getByRole('link', { name: 'Ship Friday' })).toBeVisible();
+		await expect(links.getByRole('link', { name: 'Ship Friday' })).toHaveCount(0);
 		await expect(links.getByRole('link', { name: 'Discover builds' })).toBeVisible();
 		await links.getByRole('link', { name: 'Discover builds' }).click();
 		await expect(page).toHaveURL(/\/discover/);
@@ -162,30 +173,4 @@ test('signed-in home links to Ship Friday and Discover builds on phones', async 
 		// From 768 px the left nav already carries both links.
 		await expect(links).toBeHidden();
 	}
-});
-
-test('support page: UPI QR for the maintainer and free ways to help', async ({
-	page,
-	viewport
-}) => {
-	await page.goto('/support');
-	await expect(page.getByRole('heading', { name: 'Support Cleed', level: 1 })).toBeVisible();
-	await expect(
-		page.getByRole('heading', { name: 'UPI payment, directly to the maintainer' })
-	).toBeVisible();
-	await expect(page.getByRole('img', { name: /QR code for UPI payment/ })).toBeVisible();
-	await expect(page.getByText('jkoshy564@oksbi')).toBeVisible();
-	const pay = page.getByRole('link', { name: 'Pay with a UPI app' });
-	if (viewport!.width < 768) {
-		await expect(pay).toBeVisible();
-		await expect(pay).toHaveAttribute('href', /^upi:\/\/pay\?pa=jkoshy564@oksbi/);
-	} else await expect(pay).toBeHidden();
-	await expect(page.getByRole('link', { name: 'Star the repo on GitHub' })).toHaveAttribute(
-		'href',
-		'https://github.com/qxmcu/cleed'
-	);
-	const overflow = await page.evaluate(
-		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-	);
-	expect(overflow).toBeLessThanOrEqual(0);
 });

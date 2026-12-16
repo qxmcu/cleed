@@ -46,8 +46,8 @@
 		{/each}
 	</ul>
 	<p class="muted">
-		Problems and fixes are posted in the <a href="/changelog">changelog</a>. To report one, use
-		<a href="https://github.com/qxmcu/cleed/issues">GitHub issues</a>.
+		Problems and fixes are posted in the <a href="/changelog">changelog</a>. To report one, contact
+		the <a href="/legal/grievance">Grievance Officer</a>.
 	</p>
 </article>
 
@@ -91,7 +91,7 @@
 		align-items: center;
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 	}
 
 	.state {
@@ -102,12 +102,12 @@
 	}
 
 	.state.ok {
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.state.late,
 	.state.failing {
-		color: var(--terracotta-text);
+		color: var(--danger-text);
 	}
 
 	.muted {

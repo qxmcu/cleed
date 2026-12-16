@@ -2,7 +2,7 @@
 	import '#lib/styles/fonts.css';
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
 	import FeedRail from '#lib/components/shell/FeedRail.svelte';
@@ -22,12 +22,15 @@
 	});
 
 	let { children, data }: LayoutProps = $props();
-	let theme = $state(untrack(() => data.theme));
 	// The dev component gallery renders without the shell so it can use the full width.
 	// The right rail shows only on feed pages for members (home, a community feed, News).
 	const RAIL_ROUTES = ['/', '/c/[slug]', '/news'];
 	const showRail = $derived(!!data.user && RAIL_ROUTES.includes(page.route.id ?? ''));
-	const wide = $derived(page.route.id?.startsWith('/admin') ?? false);
+	// Onboarding keeps the member in the flow: no navigation, search, banners or footer.
+	const focused = $derived(page.route.id?.startsWith('/onboarding') ?? false);
+	const wide = $derived(
+		(page.route.id?.startsWith('/admin') || page.route.id?.startsWith('/messages')) ?? false
+	);
 	let rulesDismissed = $state(false);
 	const rulesReminder = $derived(data.rulesReminder && !rulesDismissed);
 	const hasBanner = $derived(
@@ -79,9 +82,10 @@
 		user={data.user}
 		path={page.url.pathname}
 		csrfToken={data.csrfToken}
-		bind:theme
+		nav={data.nav}
 		{showRail}
 		{wide}
+		{focused}
 		rail={showRail ? railCards : undefined}
 		banner={hasBanner ? banner : undefined}
 	>

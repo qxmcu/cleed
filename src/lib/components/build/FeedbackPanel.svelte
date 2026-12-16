@@ -89,8 +89,8 @@
 					<dt>{label}</dt>
 					<dd>
 						<svg class="track" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
-							<rect class="t" width="100" height="6" rx="3" />
-							<rect class="f" width={(summary.averages[k] / 5) * 100} height="6" rx="3" />
+							<rect class="t" width="100" height="6" />
+							<rect class="f" width={(summary.averages[k] / 5) * 100} height="6" />
 						</svg>
 						<span>{summary.averages[k].toFixed(1)}</span>
 					</dd>
@@ -138,23 +138,24 @@
 <style>
 	.panel {
 		display: grid;
-		gap: var(--space-3);
-		padding: var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--raised);
+		gap: var(--space-4);
 		min-width: 0;
+		padding: var(--space-4);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-card);
+		background: var(--surface);
 	}
 
 	.head {
 		display: flex;
 		align-items: baseline;
+		justify-content: space-between;
 		gap: var(--space-2);
 	}
 
 	h2 {
 		margin: 0;
-		font-family: var(--font-heading);
-		font-size: var(--text-small-heading);
+		font-size: var(--text-card-title);
 	}
 
 	.muted {
@@ -171,53 +172,61 @@
 
 	.bar {
 		display: grid;
-		grid-template-columns: 6.5rem 1fr;
-		gap: var(--space-2);
+		grid-template-columns: 6.5rem minmax(0, 1fr);
 		align-items: center;
+		gap: var(--space-3);
 	}
 
 	dt {
-		font-size: var(--text-secondary);
 		color: var(--muted);
+		font-size: var(--text-secondary);
 	}
 
 	dd {
-		margin: 0;
 		display: flex;
-		gap: var(--space-2);
 		align-items: center;
+		gap: var(--space-3);
+		margin: 0;
 		font-size: var(--text-secondary);
+		font-weight: 550;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.track {
 		flex: 1;
-		height: 6px;
 		min-width: 0;
+		height: 3px;
 	}
 
 	.t {
-		fill: var(--surface);
+		fill: var(--raised);
 	}
 
 	.f {
-		fill: var(--olive);
+		fill: var(--text);
 	}
 
 	.would {
 		margin: 0;
+		color: var(--muted);
 		font-size: var(--text-secondary);
+	}
+
+	.would strong {
+		color: var(--text);
+		font-weight: 600;
 	}
 
 	.list {
 		display: grid;
-		gap: var(--space-3);
+		border-top: 1px solid var(--rule);
 	}
 
 	.all {
 		justify-self: start;
-		min-height: var(--tap);
 		display: inline-flex;
 		align-items: center;
-		color: var(--terracotta-text);
+		min-height: var(--tap);
+		font-size: var(--text-secondary);
 	}
 </style>
