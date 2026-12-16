@@ -115,6 +115,7 @@
 			>Change status</Button
 		>
 		<Button size="sm" variant="ghost" onclick={() => (collabOpen = true)}>Collaborators</Button>
+		<Button size="sm" variant="ghost" href="/discover/new?build={buildId}">Discover listing</Button>
 		<Button size="sm" variant="ghost" href="/forms/new?build={buildId}">Feedback form</Button>
 		<Button size="sm" variant="danger" onclick={ondelete}>Delete</Button>
 	</div>

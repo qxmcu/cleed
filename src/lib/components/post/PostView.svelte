@@ -126,6 +126,15 @@
 	$effect(() => {
 		if (data.offerPush) pushOpen = true;
 	});
+	// After a new build is published: offer Discover builds, once the push prompt (if any) is done.
+	let listingOpen = $state(false);
+	let listingAsked = false;
+	$effect(() => {
+		if (data.offerListing && !pushOpen && !listingAsked) {
+			listingAsked = true;
+			listingOpen = true;
+		}
+	});
 
 	let featuredOverride = $state<boolean | null>(null);
 	const featuredOn = $derived(featuredOverride ?? data.landingFeature?.on ?? false);
@@ -853,6 +862,22 @@
 </Dialog>
 
 <PushPrompt bind:open={pushOpen} />
+{#if data.offerListing}
+	<Dialog
+		bind:open={listingOpen}
+		title="Post this on the leaderboard?"
+		variant="confirm"
+		confirmLabel="List it"
+		cancelLabel="Not now"
+		onconfirm={() => goto(`/discover/new?build=${post.id}`)}
+	>
+		<p>
+			List {post.build?.name ?? 'your build'} on Discover builds, where members upvote builds each day,
+			week, month and of all time. It takes a tagline and a short description. You can list it later from
+			the build page too.
+		</p>
+	</Dialog>
+{/if}
 
 <style>
 	.post,

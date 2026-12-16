@@ -1,11 +1,17 @@
 <!--
   Build discovery › List a build (or edit a listing). Fields: the build, a tagline (≤ 80), a
   short description (≤ 500), repo and live links (https only) and a square logo, cropped and
-  resized in the browser to 256 × 256 and kept under 200 KB. States: no builds yet, uploads
-  off (no logo field), saving, error, listed.
+  resized in the browser to 256 × 256 and kept under 200 KB. Before it goes up, the AI checks the
+  form and marks fields to fix; it also gives an estimate shown beside the listing. A listed
+  build shows its top-4 badges with README snippets. States: no builds yet, uploads off (no logo
+  field), saving, fixes needed, error, listed.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import CopyField from '#lib/components/forms/CopyField.svelte';
+	import { topBadge } from '#lib/shared/badges.ts';
+	import type { ListingField } from '#lib/shared/discover.ts';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -31,6 +37,15 @@
 	let busy = $state(false);
 	let uploading = $state(false);
 	let error = $state<string | null>(null);
+	let fixes = $state<Partial<Record<ListingField, string>>>({});
+	const origin = $derived(String(page.data.origin ?? page.url.origin));
+	const badges = $derived(
+		data.draft?.listed
+			? data.draft.badges.map((b) =>
+					topBadge(origin, data.draft!.id, b.board, data.draft!.url, data.draft!.name)
+				)
+			: []
+	);
 
 	$effect(() => {
 		const d = data.draft;
@@ -74,13 +89,25 @@
 		e.preventDefault();
 		busy = true;
 		error = null;
-		const res = await api('/discover', {
+		fixes = {};
+		const res = await api<{ aiScore: number | null }>('/discover', {
 			method: 'POST',
 			body: { postId: build, tagline, description, repoUrl, liveUrl, logoKey }
 		});
 		busy = false;
-		if (!res.ok) return void (error = res.message);
-		toast('success', data.draft?.listed ? 'Listing updated.' : 'Your build is listed.');
+		if (!res.ok) {
+			error = res.message;
+			const found = res.issues ?? (res.field ? [{ field: res.field, message: res.message }] : []);
+			fixes = Object.fromEntries(found.map((i) => [i.field, i.message]));
+			const first = found[0]?.field;
+			if (first) document.getElementById(`listing-${first}`)?.focus();
+			return;
+		}
+		const estimate = res.data.aiScore === null ? '' : ` AI estimate: ${res.data.aiScore}/10.`;
+		toast(
+			'success',
+			(data.draft?.listed ? 'Listing updated.' : 'Your build is listed.') + estimate
+		);
 		await goto('/discover?period=new');
 	}
 
@@ -115,16 +142,34 @@
 				]}
 			/>
 			<TextField
+				id="listing-tagline"
 				label={`Tagline (up to ${DISCOVER_TAGLINE_MAX} characters)`}
+				error={fixes.tagline}
 				bind:value={tagline}
 			/>
 			<TextField
+				id="listing-description"
 				label={`Description (up to ${DISCOVER_DESCRIPTION_MAX} characters)`}
 				kind="multiline"
+				error={fixes.description}
 				bind:value={description}
 			/>
-			<TextField label="Repo link" kind="url" placeholder="https://" bind:value={repoUrl} />
-			<TextField label="Live link" kind="url" placeholder="https://" bind:value={liveUrl} />
+			<TextField
+				id="listing-repoUrl"
+				label="Repo link"
+				kind="url"
+				placeholder="https://"
+				error={fixes.repoUrl}
+				bind:value={repoUrl}
+			/>
+			<TextField
+				id="listing-liveUrl"
+				label="Live link"
+				kind="url"
+				placeholder="https://"
+				error={fixes.liveUrl}
+				bind:value={liveUrl}
+			/>
 			{#if data.uploads}
 				<div class="logo-field">
 					{#if logoPreview}
@@ -152,6 +197,10 @@
 			{:else}
 				<p class="note">Logos can be added once image uploads are switched on.</p>
 			{/if}
+			<p class="note">
+				Before your listing goes up, Cleed’s AI checks that the form is filled in properly and gives
+				an estimate shown beside it. Upvotes decide the rank.
+			</p>
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 			<div class="actions">
 				<Button
@@ -168,6 +217,34 @@
 				{/if}
 			</div>
 		</form>
+		{#if data.draft?.listed}
+			<section class="block" aria-labelledby="estimate-title">
+				<h2 id="estimate-title">AI estimate</h2>
+				{#if data.draft.aiScore !== null}
+					<p><strong>{data.draft.aiScore}/10</strong> · {data.draft.aiReason}</p>
+				{:else}
+					<p class="note">No estimate: the AI couldn’t check the last save.</p>
+				{/if}
+			</section>
+			<section class="block" aria-labelledby="badges-title">
+				<h2 id="badges-title">README badges</h2>
+				{#if badges.length}
+					{#each badges as b (b.board)}
+						<div class="badge">
+							<h3>{b.label}</h3>
+							<img src={b.image} alt={b.alt} height={b.height} />
+							<CopyField label={`Markdown, ${b.label}`} value={b.markdown} multiline />
+							<CopyField label={`HTML, ${b.label}`} value={b.html} multiline />
+						</div>
+					{/each}
+				{:else}
+					<p class="note">
+						Hold a top 4 spot on This week or All time for 24 hours to earn a badge for your README.
+						Listings need at least 3 upvotes to place.
+					</p>
+				{/if}
+			</section>
+		{/if}
 	{/if}
 </div>
 
@@ -217,6 +294,41 @@
 
 	.file input:focus-visible {
 		outline: var(--focus-ring);
+	}
+
+	.block {
+		display: grid;
+		gap: var(--space-3);
+		padding-top: var(--space-5);
+		border-top: 1px solid var(--rule);
+	}
+
+	.block p {
+		margin: 0;
+	}
+
+	h2,
+	h3 {
+		margin: 0;
+		font-family: var(--font-heading);
+	}
+
+	h2 {
+		font-size: var(--text-section);
+	}
+
+	h3 {
+		font-size: var(--text-body);
+	}
+
+	.badge {
+		display: grid;
+		gap: var(--space-2);
+		justify-items: start;
+	}
+
+	.badge :global(.copy) {
+		justify-self: stretch;
 	}
 
 	.note,

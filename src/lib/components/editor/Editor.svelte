@@ -346,7 +346,12 @@
 				: 'Your build is waiting for a quick review.';
 		toast('success', data.editId ? 'Changes saved' : held ? heldText : 'Posted');
 		const first = !data.editId && data.firstPost;
-		await goto(res.data.url + (first ? '?welcome=1' : ''));
+		// A new build's page asks whether to list it on Discover builds (the leaderboard).
+		const params = [
+			...(first ? ['welcome=1'] : []),
+			...(!data.editId && d.type === 'build' && !held ? ['published=1'] : [])
+		];
+		await goto(res.data.url + (params.length ? `?${params.join('&')}` : ''));
 	}
 
 	function shortcut(node: HTMLElement) {
