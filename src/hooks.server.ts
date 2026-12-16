@@ -22,6 +22,7 @@ import { appealRouteAllowed } from '#lib/server/moderation/policy.ts';
 import { loadShellUser } from '#lib/server/shell.ts';
 import { legacyRedirect } from '#lib/server/legacy-host.ts';
 import { mediaPath, serveMedia } from '#lib/server/media/serve.ts';
+import { isBadgePath, serveBadge } from '#lib/server/badges.ts';
 import { adminFresh, adminReauthUrl, reauthRequired } from '#lib/server/auth/admin-fresh.ts';
 
 // Paths a member who hasn't finished onboarding may still open.
@@ -47,6 +48,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const moved = legacyRedirect(url, request.method, env.PUBLIC_ORIGIN);
 	if (moved) return moved;
+
+	// README badges: also answered before any cookie is set (server/badges.ts).
+	if (isBadgePath(url.pathname)) return serveBadge(request, url);
 
 	let token = cookies.get(CSRF_COOKIE);
 	if (!token) {
