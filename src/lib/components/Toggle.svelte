@@ -106,7 +106,7 @@
 	}
 
 	.switch[aria-checked='true'] {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.switch:disabled {
@@ -131,7 +131,7 @@
 
 	.error {
 		margin: 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-size: var(--text-caption);
 	}
 </style>

@@ -114,7 +114,7 @@
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		margin: 0;
 	}
 </style>

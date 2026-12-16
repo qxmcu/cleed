@@ -373,7 +373,7 @@
 		min-height: 44px;
 		max-width: 100%;
 		padding: var(--space-2);
-		color: var(--paper);
+		color: var(--text);
 		background: var(--raised);
 		border: 0;
 	}

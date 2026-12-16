@@ -92,7 +92,7 @@
 	input,
 	textarea {
 		min-height: 44px;
-		color: var(--paper);
+		color: var(--text);
 		background: var(--raised);
 		border: 0;
 		padding: var(--space-2);

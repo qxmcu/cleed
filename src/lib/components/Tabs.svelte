@@ -79,7 +79,7 @@
 
 	.tab:hover {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.tab:active {
@@ -88,7 +88,7 @@
 
 	.tab.active {
 		background: var(--selected);
-		color: var(--paper);
+		color: var(--text);
 		font-weight: 600;
 	}
 
@@ -114,7 +114,7 @@
 		padding: 0 var(--space-1);
 		border-radius: var(--radius-full);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-caption);
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;

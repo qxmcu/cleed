@@ -408,7 +408,7 @@
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-full);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 		font-size: 14px;
 		font-weight: 600;
 		text-decoration: none;
@@ -464,15 +464,15 @@
 		padding: 0 var(--space-4);
 		border: 0;
 		border-radius: var(--radius-full);
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		background: var(--accent);
+		color: var(--on-accent);
 		font: inherit;
 		font-weight: 600;
 		cursor: pointer;
 	}
 
 	.pill:hover {
-		background: var(--terracotta-pressed);
+		background: var(--accent-pressed);
 	}
 
 	.pill:focus-visible {

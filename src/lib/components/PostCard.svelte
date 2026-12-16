@@ -264,7 +264,7 @@
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius-input);
 		background: var(--fill);
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.layout {
@@ -299,7 +299,7 @@
 	}
 
 	.meta a:hover {
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: underline;
 	}
 
@@ -307,12 +307,12 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		color: var(--paper) !important;
+		color: var(--text) !important;
 		font-weight: 600;
 	}
 
 	.source {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.when {
@@ -335,7 +335,7 @@
 	}
 
 	.title a {
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -362,7 +362,7 @@
 	}
 
 	.brief-label {
-		color: var(--ochre-text);
+		color: var(--muted);
 		font-size: var(--text-caption);
 		font-weight: 600;
 	}
@@ -424,10 +424,10 @@
 
 	.act:hover {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.act[aria-pressed='true'] {
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 </style>

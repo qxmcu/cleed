@@ -621,7 +621,7 @@
 	}
 
 	.error {
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-size: var(--text-secondary);
 	}
 
@@ -647,7 +647,7 @@
 		display: inline-flex;
 		gap: var(--space-1);
 		align-items: center;
-		color: var(--olive-text);
+		color: var(--text);
 		font-size: var(--text-secondary);
 	}
 
@@ -710,7 +710,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 		cursor: pointer;
 	}
 

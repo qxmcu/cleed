@@ -52,7 +52,7 @@ export function startHumanCheck(
 			widget = ts.render(el, {
 				sitekey: cfg.siteKey,
 				appearance: 'interaction-only',
-				theme: 'auto',
+				theme: 'dark',
 				callback: (t: string) => {
 					token = t;
 					set('ready');

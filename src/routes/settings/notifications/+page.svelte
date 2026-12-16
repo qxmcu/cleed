@@ -207,7 +207,7 @@
 	}
 
 	.muted a {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.grid-wrap {
@@ -252,7 +252,7 @@
 
 	.saved {
 		margin-left: var(--space-2);
-		color: var(--olive-text);
+		color: var(--text);
 		font-size: var(--text-caption);
 	}
 
@@ -287,8 +287,8 @@
 		padding: 0 var(--space-3);
 		border: 0;
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
+		background: var(--well);
+		color: var(--text);
 		font: inherit;
 	}
 

@@ -237,8 +237,8 @@
 		padding: 0 var(--space-3);
 		border: 0;
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
+		background: var(--well);
+		color: var(--text);
 		font: inherit;
 		font-family: var(--font-code);
 		font-size: 13px;

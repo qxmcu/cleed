@@ -167,7 +167,7 @@
 		min-height: var(--tap);
 		padding: var(--space-2);
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
+		background: var(--well);
 	}
 
 	.box.invalid {
@@ -207,7 +207,7 @@
 
 	.x:hover {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	input {
@@ -216,7 +216,7 @@
 		min-height: 30px;
 		border: 0;
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	input::placeholder {
@@ -274,6 +274,6 @@
 	}
 
 	.status.error {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 </style>

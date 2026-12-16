@@ -203,6 +203,6 @@
 	}
 
 	a {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 </style>

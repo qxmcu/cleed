@@ -28,31 +28,31 @@
 
 	.tone-neutral {
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.tone-olive {
-		background: var(--olive);
+		background: var(--tone-olive);
 		color: var(--on-accent);
 	}
 
 	.tone-ochre {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 		color: var(--on-accent);
 	}
 
 	.tone-terracotta {
 		background: var(--fill);
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.tone-dusty-blue {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 		color: var(--on-accent);
 	}
 
 	.tone-clay {
-		background: var(--clay);
+		background: var(--tone-clay);
 		color: var(--on-accent);
 	}
 </style>

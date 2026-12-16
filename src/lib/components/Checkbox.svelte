@@ -78,7 +78,7 @@
 		margin-top: 1px;
 		border-radius: var(--radius-input);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		transition: background-color var(--motion-fast) var(--ease);
 	}
 
@@ -109,7 +109,7 @@
 
 	.error {
 		margin: 0 0 0 calc(22px + var(--space-3));
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-size: var(--text-caption);
 	}
 </style>

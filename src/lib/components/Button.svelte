@@ -87,32 +87,32 @@
 	}
 
 	.primary {
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		background: var(--accent);
+		color: var(--on-accent);
 		font-weight: 600;
 	}
 
 	.primary:hover:not(:disabled) {
-		background: var(--terracotta-pressed);
+		background: var(--accent-pressed);
 	}
 
 	.primary:active:not(:disabled) {
-		background: var(--terracotta-pressed);
+		background: var(--accent-pressed);
 	}
 
 	.secondary {
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.ghost {
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.danger {
 		background: var(--fill);
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.secondary:hover:not(:disabled),

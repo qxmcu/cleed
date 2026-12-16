@@ -15,26 +15,16 @@ html {
 body {
 	margin: 0;
 	min-height: 100dvh;
-	background: var(--ink);
-	color: var(--paper);
+	background: var(--canvas);
+	color: var(--text);
 	font-family: var(--font-body);
 	font-size: var(--text-body);
 	line-height: var(--leading-body);
 	overflow-wrap: anywhere;
 	-webkit-font-smoothing: antialiased;
-}
-
-/* Gouache / risograph grain: one tiny tiled SVG, never blocks clicks */
-body::before {
-	content: '';
-	position: fixed;
-	inset: 0;
-	z-index: var(--z-grain);
-	pointer-events: none;
-	background-image: url('/grain.svg');
-	background-size: 160px 160px;
-	opacity: var(--grain-opacity);
-	mix-blend-mode: var(--grain-blend);
+	font-feature-settings:
+		'cv11' 1,
+		'ss01' 1;
 }
 
 h1,
@@ -44,29 +34,29 @@ h4 {
 	font-family: var(--font-heading);
 	font-weight: 600;
 	line-height: var(--leading-heading);
+	letter-spacing: var(--tracking-heading);
 	margin: 0 0 var(--space-3);
 	text-wrap: balance;
 }
 
 h1 {
-	font-size: var(--text-section);
-	letter-spacing: -0.25px;
+	font-size: var(--text-page-title);
+	letter-spacing: var(--tracking-title);
 }
 
 h2 {
-	font-size: var(--text-card-title);
-	letter-spacing: -0.2px;
-}
-
-h3 {
 	font-size: var(--text-small-heading);
 }
 
-@media (width >= 768px) {
-	h1 {
-		font-size: var(--text-page-title);
-		letter-spacing: -0.4px;
-	}
+h3 {
+	font-size: var(--text-body);
+	letter-spacing: -0.01em;
+}
+
+h4 {
+	font-family: var(--font-body);
+	font-size: var(--text-secondary);
+	letter-spacing: 0;
 }
 
 p {
@@ -74,9 +64,15 @@ p {
 }
 
 a {
-	color: var(--dusty-blue-text);
+	color: var(--text);
+	text-decoration-line: underline;
+	text-decoration-color: var(--rule-strong);
 	text-decoration-thickness: 1px;
-	text-underline-offset: 2px;
+	text-underline-offset: 3px;
+}
+
+a:hover {
+	text-decoration-color: var(--accent-text);
 }
 
 code,
@@ -84,7 +80,7 @@ kbd,
 pre,
 samp {
 	font-family: var(--font-code);
-	font-size: 13px;
+	font-size: 0.875em;
 }
 
 img,

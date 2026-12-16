@@ -65,7 +65,7 @@
 		border: 0;
 		border-radius: var(--radius-card);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.policy::backdrop {
@@ -92,7 +92,7 @@
 	}
 
 	a {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.muted {
@@ -100,7 +100,7 @@
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.actions {

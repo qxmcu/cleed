@@ -84,23 +84,23 @@
 	}
 
 	.tone-terracotta span {
-		background: var(--terracotta);
+		background: var(--accent);
 	}
 
 	.tone-ochre span {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 	}
 
 	.tone-olive span {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.tone-dusty-blue span {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	.tone-clay span {
-		background: var(--clay);
+		background: var(--tone-clay);
 	}
 
 	.body {
@@ -116,7 +116,7 @@
 	}
 
 	h3 a {
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 

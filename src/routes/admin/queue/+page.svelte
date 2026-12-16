@@ -375,7 +375,7 @@
 		padding: 0 var(--space-4);
 		border-radius: var(--radius-full);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 		white-space: nowrap;
 	}
@@ -425,7 +425,7 @@
 		width: 20px;
 		height: 20px;
 		margin-top: var(--space-4);
-		accent-color: var(--terracotta);
+		accent-color: var(--accent);
 	}
 
 	.row {
@@ -436,7 +436,7 @@
 		border: 0;
 		border-radius: var(--radius-card);
 		background: none;
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		text-align: left;
 		cursor: pointer;
@@ -465,8 +465,8 @@
 	}
 
 	.tag.urgent {
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 
 	.text {
@@ -499,8 +499,8 @@
 		min-height: 36px;
 		border: 0;
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
+		background: var(--well);
+		color: var(--text);
 		font: inherit;
 	}
 
@@ -514,7 +514,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		cursor: pointer;
 	}

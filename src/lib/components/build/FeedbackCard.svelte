@@ -189,7 +189,7 @@
 		padding: 0 var(--space-2);
 		border-radius: var(--radius-full);
 		background: var(--raised);
-		color: var(--olive-text);
+		color: var(--text);
 		font-size: var(--text-caption);
 	}
 

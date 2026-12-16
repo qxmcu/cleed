@@ -159,7 +159,7 @@
 	}
 
 	.error {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.grid {

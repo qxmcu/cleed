@@ -111,7 +111,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-caption);
 		cursor: pointer;
 	}
@@ -123,7 +123,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-secondary);
 		cursor: pointer;
 	}
@@ -137,19 +137,19 @@
 	}
 
 	.md :global(.tok-kw) {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.md :global(.tok-str) {
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.md :global(.tok-num) {
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.md :global(.tok-fn) {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.md :global(.tok-com) {
@@ -170,7 +170,7 @@
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -194,19 +194,19 @@
 
 	/* Syntax colours from the palette tokens (highlight.js classes). */
 	.md :global(:where(.hljs-keyword, .hljs-built_in, .hljs-selector-tag)) {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.md :global(:where(.hljs-string, .hljs-attr, .hljs-regexp)) {
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.md :global(:where(.hljs-number, .hljs-literal, .hljs-type)) {
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.md :global(:where(.hljs-title, .hljs-function, .hljs-name)) {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.md :global(:where(.hljs-comment, .hljs-meta)) {

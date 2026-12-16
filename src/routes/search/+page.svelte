@@ -295,8 +295,8 @@
 		padding: 0 var(--space-3) 0 calc(var(--space-3) * 2 + 20px);
 		border: 0;
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
+		background: var(--well);
+		color: var(--text);
 		font: inherit;
 		font-size: var(--text-body);
 	}
@@ -320,7 +320,7 @@
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-button);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -330,7 +330,7 @@
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 		overflow-wrap: anywhere;
 	}

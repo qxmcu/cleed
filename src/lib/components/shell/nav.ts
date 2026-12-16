@@ -1,5 +1,8 @@
 // Shell navigation (spec: Layout and navigation).
 import { House, Newspaper, Users, Rocket, Bookmark, Trophy } from '@lucide/svelte';
+import { SHOW_SHIP_FRIDAY } from '#lib/shared/features.ts';
+
+export { SHOW_SHIP_FRIDAY };
 
 export const MAIN_NAV = [
 	{
@@ -15,12 +18,16 @@ export const MAIN_NAV = [
 		icon: Users,
 		match: (p: string) => p === '/c' || p.startsWith('/c/')
 	},
-	{
-		href: '/ship-friday',
-		label: 'Ship Friday',
-		icon: Rocket,
-		match: (p: string) => p.startsWith('/ship-friday')
-	},
+	...(SHOW_SHIP_FRIDAY
+		? [
+				{
+					href: '/ship-friday',
+					label: 'Ship Friday',
+					icon: Rocket,
+					match: (p: string) => p.startsWith('/ship-friday')
+				}
+			]
+		: []),
 	{
 		href: '/discover',
 		label: 'Discover builds',
@@ -34,7 +41,7 @@ export const MAIN_NAV = [
 		match: (p: string) => p.startsWith('/bookmarks'),
 		member: true
 	}
-] as const;
+];
 
 export const NEW_ITEMS = [
 	{ id: 'post', label: 'Post', href: '/new?type=post' },
@@ -43,28 +50,38 @@ export const NEW_ITEMS = [
 	{ id: 'devlog', label: 'Devlog', href: '/new?type=devlog' }
 ] as const;
 
-export const FOOTER_LINKS = [
+/** Footer columns (signed-out pages and phones). */
+export const FOOTER_COLUMNS = [
+	{
+		title: 'Cleed',
+		links: [
+			{ href: '/about', label: 'About' },
+			{ href: '/changelog', label: 'Changelog' },
+			{ href: '/news', label: 'News' }
+		]
+	},
+	{
+		title: 'Legal',
+		links: [
+			{ href: '/legal/terms', label: 'Terms of Service' },
+			{ href: '/legal/privacy', label: 'Privacy Notice' },
+			{ href: '/legal/guidelines', label: 'Community Guidelines' },
+			{ href: '/legal/cookies', label: 'Cookie Notice' },
+			{ href: '/legal/grievance', label: 'Grievance Officer' },
+			{ href: '/legal', label: 'All legal pages' }
+		]
+	}
+] as const;
+
+/** Small links under the right rail. */
+export const RAIL_LINKS = [
 	{ href: '/about', label: 'About' },
-	{ href: '/features', label: 'Features' },
-	{ href: '/promises', label: 'Promises' },
-	{ href: '/modlog', label: 'Modlog' },
-	{ href: '/status', label: 'Status' },
 	{ href: '/changelog', label: 'Changelog' },
-	{ href: '/support', label: 'Support' },
 	{ href: '/legal/terms', label: 'Terms' },
 	{ href: '/legal/privacy', label: 'Privacy' },
 	{ href: '/legal/guidelines', label: 'Guidelines' },
 	{ href: '/legal/grievance', label: 'Grievance' },
-	{ href: 'https://github.com/qxmcu/cleed', label: 'GitHub' }
-] as const;
-
-export const RAIL_LINKS = [
-	{ href: '/about', label: 'About' },
-	{ href: '/promises', label: 'Promises' },
-	{ href: '/status', label: 'Status' },
-	{ href: '/legal', label: 'Legal' },
-	{ href: '/legal/grievance', label: 'Grievance' },
-	{ href: 'https://github.com/qxmcu/cleed', label: 'GitHub repo' }
+	{ href: '/legal', label: 'Legal' }
 ] as const;
 
 /** Sign-in link that brings the visitor back (relative paths only). */

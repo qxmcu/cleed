@@ -2,7 +2,7 @@
 	import '#lib/styles/fonts.css';
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
 	import FeedRail from '#lib/components/shell/FeedRail.svelte';
@@ -22,7 +22,6 @@
 	});
 
 	let { children, data }: LayoutProps = $props();
-	let theme = $state(untrack(() => data.theme));
 	// The dev component gallery renders without the shell so it can use the full width.
 	// The right rail shows only on feed pages for members (home, a community feed, News).
 	const RAIL_ROUTES = ['/', '/c/[slug]', '/news'];
@@ -79,7 +78,7 @@
 		user={data.user}
 		path={page.url.pathname}
 		csrfToken={data.csrfToken}
-		bind:theme
+		nav={data.nav}
 		{showRail}
 		{wide}
 		rail={showRail ? railCards : undefined}

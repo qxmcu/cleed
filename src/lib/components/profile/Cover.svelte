@@ -65,7 +65,7 @@
 	}
 
 	g {
-		fill: var(--terracotta);
+		fill: var(--accent);
 	}
 
 	g.alt {
@@ -77,19 +77,19 @@
 	}
 
 	.ochre g {
-		fill: var(--ochre);
+		fill: var(--tone-ochre);
 	}
 
 	.olive g {
-		fill: var(--olive);
+		fill: var(--tone-olive);
 	}
 
 	.dusty-blue g {
-		fill: var(--dusty-blue);
+		fill: var(--tone-blue);
 	}
 
 	.clay g {
-		fill: var(--clay);
+		fill: var(--tone-clay);
 	}
 
 	@media (width >= 768px) {

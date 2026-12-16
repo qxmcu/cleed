@@ -1,52 +1,70 @@
-<!-- Footer (phones and signed-out pages): trust and legal links. The theme lives in the
-     avatar menu and Settings › Preferences; signed-out visitors follow their device. -->
+<!-- Site footer (phones and signed-out pages): site and legal links. -->
 <script lang="ts">
 	import Logo from '../Logo.svelte';
-	import { FOOTER_LINKS } from './nav.ts';
+	import { FOOTER_COLUMNS } from './nav.ts';
 </script>
 
 <footer class="footer">
-	<div class="brand">
-		<Logo variant="wordmark" height={22} />
-		<span>Build in the open, together</span>
-	</div>
-	<nav aria-label="Footer">
-		<ul>
-			{#each FOOTER_LINKS as l (l.href)}
-				<li>
-					<a href={l.href} rel={l.href.startsWith('http') ? 'noopener' : undefined}>{l.label}</a>
-				</li>
+	<div class="inner">
+		<div class="brand">
+			<Logo variant="wordmark" height={18} />
+		</div>
+		<nav class="cols" aria-label="Footer">
+			{#each FOOTER_COLUMNS as col (col.title)}
+				<div class="col">
+					<h2>{col.title}</h2>
+					<ul>
+						{#each col.links as l (l.href)}
+							<li><a href={l.href}>{l.label}</a></li>
+						{/each}
+					</ul>
+				</div>
 			{/each}
-		</ul>
-	</nav>
+		</nav>
+		<div class="bottom">
+			<span>© {new Date().getFullYear()} Cleed</span>
+			<span>Essential cookies only</span>
+		</div>
+	</div>
 </footer>
 
 <style>
 	.footer {
-		display: grid;
-		gap: var(--space-4);
-		padding: var(--space-6) var(--space-4) var(--space-6);
 		border-top: 1px solid var(--rule);
 		color: var(--muted);
-		font-size: var(--text-caption);
+		font-size: var(--text-secondary);
+	}
+
+	.inner {
+		display: grid;
+		gap: var(--space-5);
+		max-width: calc(1080px + 2 * var(--space-6));
+		margin: 0 auto;
+		padding: var(--space-6) var(--space-4);
 	}
 
 	.brand {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-3);
-		color: var(--paper);
+		color: var(--text);
+		line-height: 0;
 	}
 
-	.brand span {
-		color: var(--muted);
+	.cols {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-5);
+	}
+
+	h2 {
+		margin: 0 0 var(--space-2);
+		color: var(--text);
+		font-family: var(--font-body);
+		font-size: var(--text-caption);
+		font-weight: 600;
+		letter-spacing: 0;
 	}
 
 	ul {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 var(--space-1);
+		display: grid;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -55,22 +73,39 @@
 	a {
 		display: inline-flex;
 		align-items: center;
-		min-height: var(--tap);
-		padding: 0 var(--space-2);
+		min-height: 32px;
 		color: var(--muted);
 		text-decoration: none;
 	}
 
 	a:hover {
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: underline;
 	}
 
+	.bottom {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-4);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--rule);
+		font-size: var(--text-caption);
+	}
+
 	@media (width >= 768px) {
-		.footer {
-			grid-template-columns: auto 1fr auto;
-			align-items: center;
-			padding: var(--space-5) var(--space-6);
+		.inner {
+			grid-template-columns: minmax(0, 1fr) auto;
+			padding: var(--space-7) var(--space-6) var(--space-5);
+		}
+
+		.cols {
+			grid-template-columns: repeat(2, minmax(160px, auto));
+			gap: var(--space-7);
+		}
+
+		.bottom {
+			grid-column: 1 / -1;
 		}
 	}
 </style>

@@ -125,7 +125,7 @@
 	}
 
 	.news a {
-		color: var(--paper);
+		color: var(--text);
 		font-weight: 600;
 	}
 

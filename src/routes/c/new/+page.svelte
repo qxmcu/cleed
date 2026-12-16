@@ -357,27 +357,27 @@
 		cursor: pointer;
 		display: grid;
 		place-items: center;
-		color: var(--on-terracotta);
+		color: var(--on-accent);
 	}
 
 	.tone-terracotta {
-		background: var(--terracotta);
+		background: var(--accent);
 	}
 
 	.tone-ochre {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 	}
 
 	.tone-olive {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.tone-dusty-blue {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	.tone-clay {
-		background: var(--clay);
+		background: var(--tone-clay);
 	}
 
 	.rule {
@@ -407,11 +407,11 @@
 	}
 
 	.notice a {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.error {
 		margin: 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 </style>

@@ -105,7 +105,7 @@
 	}
 
 	h3 a {
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -123,15 +123,15 @@
 	}
 
 	.status.launched {
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.status.wip {
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.status.idea {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.one {
@@ -153,7 +153,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 

@@ -296,7 +296,7 @@
 	}
 
 	.vote.on {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		background: var(--pressed);
 	}
 </style>

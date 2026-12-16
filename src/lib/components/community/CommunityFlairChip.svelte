@@ -24,7 +24,7 @@
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-full);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-caption);
 		font-weight: 500;
 		white-space: nowrap;
@@ -45,22 +45,22 @@
 	}
 
 	.c-terracotta {
-		--dot: var(--terracotta);
+		--dot: var(--accent);
 	}
 
 	.c-ochre {
-		--dot: var(--ochre);
+		--dot: var(--tone-ochre);
 	}
 
 	.c-olive {
-		--dot: var(--olive);
+		--dot: var(--tone-olive);
 	}
 
 	.c-dusty-blue {
-		--dot: var(--dusty-blue);
+		--dot: var(--tone-blue);
 	}
 
 	.c-clay {
-		--dot: var(--clay);
+		--dot: var(--tone-clay);
 	}
 </style>

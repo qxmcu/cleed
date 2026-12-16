@@ -163,27 +163,27 @@
 	}
 
 	.terracotta {
-		fill: var(--terracotta);
+		fill: var(--accent);
 	}
 
 	.ochre {
-		fill: var(--ochre);
+		fill: var(--tone-ochre);
 	}
 
 	.olive {
-		fill: var(--olive);
+		fill: var(--tone-olive);
 	}
 
 	.blue {
-		fill: var(--dusty-blue);
+		fill: var(--tone-blue);
 	}
 
 	.clay {
-		fill: var(--clay);
+		fill: var(--tone-clay);
 	}
 
 	.paper-soft {
-		fill: var(--paper);
+		fill: var(--text);
 		opacity: 0.75;
 	}
 
@@ -193,13 +193,13 @@
 	}
 
 	.ink-fill {
-		fill: var(--on-terracotta);
+		fill: var(--on-accent);
 		opacity: 0.7;
 	}
 
 	.ink {
 		fill: none;
-		stroke: var(--paper);
+		stroke: var(--text);
 		stroke-width: 3;
 		stroke-linecap: round;
 		stroke-linejoin: round;

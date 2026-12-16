@@ -125,8 +125,8 @@
 		padding: var(--space-3);
 		border: 0;
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
+		background: var(--well);
+		color: var(--text);
 		transition: background-color var(--motion-fast) var(--ease);
 	}
 
@@ -191,7 +191,7 @@
 	}
 
 	.error {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.count {
@@ -201,7 +201,7 @@
 	}
 
 	.count.over {
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-weight: 600;
 	}
 </style>

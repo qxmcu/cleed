@@ -451,7 +451,7 @@
 		min-height: 44px;
 		padding: var(--space-2);
 		background: var(--raised);
-		color: var(--paper);
+		color: var(--text);
 		border: 0;
 	}
 
@@ -466,7 +466,7 @@
 	}
 
 	.overdue {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font-weight: 600;
 	}
 
@@ -497,7 +497,7 @@
 	}
 
 	.high {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.timers {

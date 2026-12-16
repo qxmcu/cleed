@@ -1,11 +1,10 @@
 <!--
   Rotating cards for the right rail on feed pages (members only): a different mix of a feature
-  tip, Ship Friday status, trending posts, latest news and suggested people on each visit.
-  Plain tonal cards, no ads, no tracking. Not fetched on phones, where the rail is hidden.
+  tip, trending posts, latest news and suggested people on each visit.
+  Plain text blocks, no ads, no tracking. Not fetched on phones, where the rail is hidden.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Lightbulb, Rocket, TrendingUp, Newspaper, Users } from '@lucide/svelte';
 	import Skeleton from '../Skeleton.svelte';
 	import { api } from '#lib/client/api.ts';
 	import type { RailCard } from '#lib/server/content/rail.ts';
@@ -38,11 +37,11 @@
 							: 'People to follow'}
 		>
 			{#if card.kind === 'tip'}
-				<h2><Lightbulb size={16} strokeWidth={1.5} aria-hidden="true" /> Tip</h2>
+				<h2>Tip</h2>
 				<p>{card.text}</p>
 				<a href={card.href}>Show me</a>
 			{:else if card.kind === 'ship_friday'}
-				<h2><Rocket size={16} strokeWidth={1.5} aria-hidden="true" /> Ship Friday</h2>
+				<h2>Ship Friday</h2>
 				{#if card.open}
 					<p>Entries are open until Sunday 23:59 IST (UTC+5:30).</p>
 				{:else}
@@ -53,7 +52,7 @@
 					{card.lastWeek ? 'See this week and past winners' : 'How it works'}
 				</a>
 			{:else if card.kind === 'trending'}
-				<h2><TrendingUp size={16} strokeWidth={1.5} aria-hidden="true" /> Trending this week</h2>
+				<h2>Trending this week</h2>
 				<ul>
 					{#each card.posts as p (p.id)}
 						<li>
@@ -63,7 +62,7 @@
 					{/each}
 				</ul>
 			{:else if card.kind === 'news'}
-				<h2><Newspaper size={16} strokeWidth={1.5} aria-hidden="true" /> Latest news</h2>
+				<h2>Latest news</h2>
 				<ul>
 					{#each card.items as n (n.id)}
 						<li>
@@ -74,11 +73,13 @@
 				</ul>
 				<a href="/news">All news</a>
 			{:else if card.kind === 'people'}
-				<h2><Users size={16} strokeWidth={1.5} aria-hidden="true" /> Builders you might like</h2>
+				<h2>Builders you might like</h2>
 				<ul>
 					{#each card.people as p (p.id)}
 						<li>
-							<a href="/@{p.handle}">{p.name}</a> <span class="muted">@{p.handle}</span>
+							<span>
+								<a href="/@{p.handle}">{p.name}</a> <span class="muted">@{p.handle}</span>
+							</span>
 							{#if p.oneLiner}<span class="one">{p.oneLiner}</span>{/if}
 						</li>
 					{/each}
@@ -92,52 +93,60 @@
 	.card {
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--surface);
 		overflow-wrap: anywhere;
 	}
 
+	.card + .card {
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--rule);
+	}
+
 	h2 {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
 		margin: 0;
+		color: var(--text);
 		font-family: var(--font-body);
 		font-size: var(--text-secondary);
 		font-weight: 600;
-		color: var(--muted);
+		letter-spacing: 0;
 	}
 
 	p {
 		margin: 0;
+		color: var(--muted);
 		font-size: var(--text-secondary);
 	}
 
 	ul {
 		display: grid;
-		gap: var(--space-2);
+		gap: var(--space-3);
 		margin: 0;
 		padding: 0;
 		list-style: none;
 		font-size: var(--text-secondary);
 	}
 
+	li {
+		display: grid;
+		gap: 2px;
+	}
+
 	a {
-		color: var(--paper);
+		color: var(--text);
+		text-decoration: none;
 	}
 
 	a:hover {
-		color: var(--terracotta-text);
+		text-decoration: underline;
+	}
+
+	.card > a {
+		color: var(--muted);
+		font-size: var(--text-caption);
 	}
 
 	.muted,
 	.one {
 		color: var(--muted);
 		font-size: var(--text-caption);
-	}
-
-	.one {
-		display: block;
 	}
 </style>

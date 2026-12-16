@@ -99,7 +99,7 @@
 	}
 
 	.source {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 		font-weight: 600;
 	}
 
@@ -108,7 +108,7 @@
 		height: 8px;
 		margin-left: auto;
 		border-radius: var(--radius-full);
-		background: var(--terracotta);
+		background: var(--accent);
 	}
 
 	h3 {
@@ -118,7 +118,7 @@
 	}
 
 	h3 a {
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -148,7 +148,7 @@
 	}
 
 	.brief-label {
-		color: var(--ochre-text);
+		color: var(--muted);
 		font-size: var(--text-caption);
 		font-weight: 600;
 	}
@@ -189,7 +189,7 @@
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-button);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-caption);
 		font-weight: 500;
 		text-decoration: none;
@@ -218,11 +218,11 @@
 	.icon:hover,
 	.icon[aria-expanded='true'] {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.icon[aria-pressed='true'] {
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.why {

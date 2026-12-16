@@ -185,7 +185,7 @@
 
 	.error {
 		margin: 0;
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	p {
@@ -219,7 +219,7 @@
 	}
 
 	.ok {
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.inline {
@@ -227,7 +227,7 @@
 		padding: 0;
 		border: 0;
 		background: transparent;
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font: inherit;
 		text-decoration: underline;
 		cursor: pointer;

@@ -67,7 +67,7 @@
 		min-height: var(--tap);
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-button);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 

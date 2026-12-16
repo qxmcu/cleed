@@ -718,7 +718,7 @@
 
 	.avatar {
 		border-radius: var(--radius-full);
-		background: var(--ink);
+		background: var(--canvas);
 		padding: 4px;
 	}
 
@@ -760,7 +760,7 @@
 		padding: 0 var(--space-2);
 		border-radius: var(--radius-full);
 		background: var(--raised);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-caption);
 	}
 
@@ -769,7 +769,7 @@
 	}
 
 	.pick {
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-secondary);
 	}
 
@@ -790,7 +790,7 @@
 	}
 
 	.open {
-		color: var(--olive-text);
+		color: var(--text);
 		font-size: var(--text-secondary);
 	}
 
@@ -830,7 +830,7 @@
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-full);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-secondary);
 		text-decoration: none;
 	}
@@ -872,7 +872,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 		cursor: pointer;
 	}
 
@@ -894,7 +894,7 @@
 		min-height: var(--tap);
 		border: 0;
 		background: transparent;
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font: inherit;
 		cursor: pointer;
 	}
@@ -1026,23 +1026,23 @@
 	}
 
 	.stamps .f {
-		fill: var(--terracotta);
+		fill: var(--accent);
 	}
 
 	.accent-ochre .stamps .f {
-		fill: var(--ochre);
+		fill: var(--tone-ochre);
 	}
 
 	.accent-olive .stamps .f {
-		fill: var(--olive);
+		fill: var(--tone-olive);
 	}
 
 	.accent-dusty-blue .stamps .f {
-		fill: var(--dusty-blue);
+		fill: var(--tone-blue);
 	}
 
 	.accent-clay .stamps .f {
-		fill: var(--clay);
+		fill: var(--tone-clay);
 	}
 
 	.custom {
@@ -1074,26 +1074,26 @@
 		width: var(--tap);
 		height: var(--tap);
 		border-radius: var(--radius-full);
-		background: var(--terracotta);
+		background: var(--accent);
 		cursor: pointer;
 		display: grid;
 		place-items: center;
 	}
 
 	.swatch.ochre {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 	}
 
 	.swatch.olive {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.swatch.dusty-blue {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	.swatch.clay {
-		background: var(--clay);
+		background: var(--tone-clay);
 	}
 
 	.swatch input,
@@ -1108,12 +1108,12 @@
 		width: 12px;
 		height: 12px;
 		border-radius: var(--radius-full);
-		background: var(--ink);
+		background: var(--canvas);
 	}
 
 	.swatch:has(input:focus-visible),
 	.motif:has(input:focus-visible) {
-		outline: 2px solid var(--paper);
+		outline: 2px solid var(--text);
 		outline-offset: 2px;
 	}
 

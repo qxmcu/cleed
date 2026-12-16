@@ -248,7 +248,7 @@
 	}
 
 	.list a {
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -259,6 +259,6 @@
 
 	.error {
 		margin: 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 </style>

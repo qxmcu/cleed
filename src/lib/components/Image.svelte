@@ -173,7 +173,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		cursor: pointer;
 	}
 
@@ -192,7 +192,7 @@
 		padding: var(--space-1) var(--space-2);
 		border-radius: var(--radius-full);
 		background: var(--scrim);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-caption);
 		font-weight: 600;
 	}

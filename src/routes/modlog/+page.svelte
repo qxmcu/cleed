@@ -75,7 +75,7 @@
 		min-height: 44px;
 		padding: var(--space-2);
 		border: 0;
-		color: var(--paper);
+		color: var(--text);
 		background: var(--raised);
 	}
 

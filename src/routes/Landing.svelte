@@ -287,7 +287,7 @@
 	}
 
 	.kicker {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font-size: var(--text-secondary);
 		font-weight: 600;
 		letter-spacing: 0.04em;
@@ -301,7 +301,7 @@
 		align-items: center;
 		gap: var(--space-1);
 		min-height: var(--tap);
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	/* ---------- reveal on scroll (only once hydrated) ---------- */
@@ -337,7 +337,7 @@
 		left: -20px;
 		width: 44px;
 		height: 44px;
-		background: var(--ochre);
+		background: var(--tone-ochre);
 		clip-path: polygon(
 			50% 0%,
 			61% 35%,
@@ -359,7 +359,7 @@
 		width: 60px;
 		height: 60px;
 		border-radius: var(--radius-full);
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 		transform: translateY(calc(var(--sy) * -0.18px));
 		animation-duration: 11s;
 	}
@@ -369,7 +369,7 @@
 		left: 2%;
 		width: 36px;
 		height: 36px;
-		background: var(--clay);
+		background: var(--tone-clay);
 		clip-path: polygon(0% 10%, 100% 0%, 60% 100%);
 		transform: translateY(calc(var(--sy) * -0.22px));
 		animation-direction: alternate-reverse;
@@ -380,7 +380,7 @@
 		right: 4%;
 		width: 40px;
 		height: 40px;
-		background: var(--olive);
+		background: var(--tone-olive);
 		clip-path: polygon(10% 0%, 100% 12%, 88% 100%, 0% 86%);
 		transform: translateY(calc(var(--sy) * -0.12px));
 	}
@@ -429,7 +429,7 @@
 	}
 
 	.accent {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.sub {
@@ -521,18 +521,18 @@
 		width: 36px;
 		height: 36px;
 		border-radius: var(--radius-full);
-		background: var(--ochre);
+		background: var(--tone-ochre);
 		color: var(--on-accent);
 		font-family: var(--font-heading);
 		font-weight: 700;
 	}
 
 	.leaderboard li:nth-child(2) .pos {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.leaderboard li:nth-child(3) .pos {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	.entry {
@@ -542,7 +542,7 @@
 
 	.entry a {
 		font-weight: 600;
-		color: var(--paper);
+		color: var(--text);
 		overflow-wrap: anywhere;
 	}
 
@@ -588,19 +588,19 @@
 	}
 
 	.p0::before {
-		background: var(--terracotta);
+		background: var(--accent);
 	}
 
 	.p1::before {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 	}
 
 	.p2::before {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.p3::before {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	/* ---------- Built on Cleed: one lead piece, two beside it ---------- */
@@ -636,7 +636,7 @@
 		right: calc(-1 * var(--space-3));
 		width: 120px;
 		height: 96px;
-		background: var(--ochre);
+		background: var(--tone-ochre);
 		opacity: 0.85;
 		clip-path: polygon(14% 0%, 100% 0%, 100% 100%, 0% 62%);
 	}
@@ -653,11 +653,11 @@
 	}
 
 	.item h3 a {
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.type {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font-size: var(--text-caption);
 		font-weight: 600;
 		letter-spacing: 0.04em;

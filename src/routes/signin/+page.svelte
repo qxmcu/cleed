@@ -101,7 +101,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		font-weight: 600;
 		cursor: pointer;
@@ -132,15 +132,15 @@
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
 		background: var(--raised);
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.alert.danger {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.fine a,
 	.alert a {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 </style>

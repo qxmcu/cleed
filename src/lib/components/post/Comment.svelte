@@ -274,13 +274,13 @@
 	.held,
 	.top-tag {
 		margin: 0;
-		color: var(--ochre-text);
+		color: var(--muted);
 		font-size: var(--text-caption);
 		font-weight: 600;
 	}
 
 	.top-tag {
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.actions {
@@ -303,7 +303,7 @@
 
 	.act:hover {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.act:focus-visible,
@@ -323,7 +323,7 @@
 		display: inline-flex;
 		align-items: center;
 		min-height: var(--tap);
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font-size: var(--text-secondary);
 	}
 </style>

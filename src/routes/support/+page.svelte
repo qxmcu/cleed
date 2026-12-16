@@ -109,11 +109,11 @@
 	header {
 		display: grid;
 		gap: var(--space-2);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	header :global(svg) {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	h1,
@@ -216,7 +216,7 @@
 		padding: 0;
 		border: 0;
 		background: none;
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		font-weight: 600;
 		text-align: left;

@@ -121,11 +121,11 @@
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		text-align: center;
 	}
 
 	a {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 </style>

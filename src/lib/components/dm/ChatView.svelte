@@ -738,7 +738,7 @@
 
 	.name {
 		font-weight: 600;
-		color: var(--paper);
+		color: var(--text);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -782,7 +782,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
-		color: var(--olive-text);
+		color: var(--text);
 		font-size: var(--text-caption);
 	}
 
@@ -931,7 +931,7 @@
 		padding: var(--space-2);
 		border-radius: var(--radius-input);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -986,7 +986,7 @@
 		gap: var(--space-2);
 		align-items: center;
 		margin: 0;
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font-size: var(--text-caption);
 	}
 
@@ -1082,8 +1082,8 @@
 		padding: 10px var(--space-3);
 		border: 0;
 		border-radius: var(--radius-input);
-		background: var(--fill-input);
-		color: var(--paper);
+		background: var(--well);
+		color: var(--text);
 		font: inherit;
 		font-size: 16px;
 		line-height: 24px;
@@ -1106,7 +1106,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 		cursor: pointer;
 	}
 

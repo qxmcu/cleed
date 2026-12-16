@@ -529,23 +529,23 @@
 	}
 
 	.tone-terracotta span {
-		background: var(--terracotta);
+		background: var(--accent);
 	}
 
 	.tone-ochre span {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 	}
 
 	.tone-olive span {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.tone-dusty-blue span {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	.tone-clay span {
-		background: var(--clay);
+		background: var(--tone-clay);
 	}
 
 	.title {
@@ -588,7 +588,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: var(--selected);
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		font-weight: 600;
 		cursor: pointer;
@@ -602,7 +602,7 @@
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
 		background: var(--fill);
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.notice a {
@@ -645,7 +645,7 @@
 	}
 
 	a {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.compose {
@@ -690,7 +690,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		cursor: pointer;
 	}

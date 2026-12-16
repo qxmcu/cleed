@@ -69,7 +69,7 @@
 	}
 
 	.earned svg {
-		color: var(--ochre);
+		color: var(--tone-ochre);
 		transform: rotate(-4deg);
 	}
 

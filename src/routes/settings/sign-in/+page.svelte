@@ -177,11 +177,11 @@
 	}
 
 	.ok {
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.alert {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.list {
@@ -220,7 +220,7 @@
 		min-height: var(--tap);
 		border-radius: var(--radius-button);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font-weight: 600;
 		text-decoration: none;
 	}

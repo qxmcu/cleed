@@ -46,7 +46,7 @@
 		border: 0;
 		border-radius: var(--radius-full);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-caption);
 		font-weight: 500;
 		white-space: nowrap;

@@ -1,16 +1,12 @@
-<!-- Settings › Preferences: theme (Dark, Paper or System), applied at once and saved to the
-     account; interests (at least 3) that rank the News For you tab; the Home tab that opens first;
+<!-- Settings › Preferences: interests (at least 3) that rank the News For you tab; the Home tab that opens first;
      Reduce motion; GIFs on tap; for adults, Mask swear words, Show Mature posts and Learn from
      what I read (Legal checkpoints 4 and 5, each recorded when turned on or off). -->
 <script lang="ts">
-	import { page } from '$app/state';
 	import { invalidateAll } from '$app/navigation';
 	import RadioGroup from '#lib/components/RadioGroup.svelte';
-	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
 	import Toggle from '#lib/components/Toggle.svelte';
 	import { api } from '#lib/client/api.ts';
 	import { toast } from '#lib/components/toast.svelte.ts';
-	import { parseTheme, type Theme } from '#lib/shared/theme.ts';
 	import { INTEREST_GROUPS, INTEREST_TOPICS, INTERESTS_MAX } from '#lib/shared/interests.ts';
 	import { Check } from '@lucide/svelte';
 	import type { PageProps } from './$types';
@@ -94,37 +90,12 @@
 			toast('error', res.message);
 		} else toast('success', 'Saved');
 	}
-
-	// The avatar menu may have changed it since the page loaded: read what is applied now.
-	let theme = $state<Theme>(
-		parseTheme(
-			typeof document !== 'undefined'
-				? document.documentElement.dataset.theme
-				: (page.data.theme as string)
-		)
-	);
-	// svelte-ignore state_referenced_locally
-	let saved: Theme = theme;
-
-	$effect(() => {
-		if (theme === saved) return;
-		const next = theme;
-		saved = next;
-		void api('/me/prefs', { method: 'PATCH', body: { theme: next } }).then((res) => {
-			if (!res.ok) toast('error', res.message);
-		});
-	});
 </script>
 
 <svelte:head><title>Preferences · cleed.</title></svelte:head>
 
 <section class="page" aria-labelledby="h">
 	<h2 id="h">Preferences</h2>
-	<div class="card">
-		<h3 id="theme-h">Theme</h3>
-		<p class="muted">System follows your device’s light or dark setting.</p>
-		<ThemeSwitch bind:theme />
-	</div>
 	<div class="card">
 		<h3 id="interests-h">Interests</h3>
 		<p class="muted">They rank your News For you tab. Pick 3 to {INTERESTS_MAX}.</p>
@@ -270,7 +241,7 @@
 		border: 0;
 		border-radius: var(--radius-full);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		font-size: var(--text-caption);
 		font-weight: 500;

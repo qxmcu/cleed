@@ -248,7 +248,7 @@
 	}
 
 	.notice {
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.stack {
@@ -267,7 +267,7 @@
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-full);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-secondary);
 		text-decoration: none;
 	}
@@ -284,7 +284,7 @@
 		padding: var(--space-4);
 		border-radius: var(--radius-card);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -315,7 +315,7 @@
 		height: 8px;
 		margin-top: 6px;
 		border-radius: var(--radius-full);
-		background: var(--paper);
+		background: var(--text);
 	}
 
 	.timeline p {

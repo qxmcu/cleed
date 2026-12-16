@@ -285,11 +285,11 @@
 	}
 
 	.note {
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.code {

@@ -182,7 +182,7 @@
 		min-height: 64px;
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius-card);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -241,7 +241,7 @@
 	}
 
 	.preview.unread {
-		color: var(--paper);
+		color: var(--text);
 		font-weight: 600;
 	}
 
@@ -252,14 +252,14 @@
 		display: grid;
 		place-items: center;
 		border-radius: var(--radius-full);
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		background: var(--accent);
+		color: var(--on-accent);
 		font-size: 11px;
 		font-weight: 700;
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		margin: 0;
 	}
 </style>

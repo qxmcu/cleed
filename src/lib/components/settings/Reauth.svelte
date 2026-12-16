@@ -49,7 +49,7 @@
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.list {
@@ -65,7 +65,7 @@
 		padding: 0 var(--space-4);
 		border-radius: var(--radius-button);
 		background: var(--raised);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 

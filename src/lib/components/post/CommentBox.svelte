@@ -267,7 +267,7 @@
 
 	.attach:hover {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.attach:focus-within {

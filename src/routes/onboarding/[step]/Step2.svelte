@@ -1,4 +1,4 @@
-<!-- Step 2, Preferences: 3+ interests, swear masking (adults), theme, and the two optional
+<!-- Step 2, Preferences: 3+ interests, swear masking (adults), and the two optional
      consents (Legal checkpoints 4 and 5), each unticked by default. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -7,7 +7,7 @@
 	import Checkbox from '#lib/components/Checkbox.svelte';
 	import Skip from './Skip.svelte';
 	import { submitStep } from './steps.ts';
-	import { applyTheme, type Theme } from '#lib/shared/theme.ts';
+	import { DEFAULT_THEME } from '#lib/shared/theme.ts';
 	import { INTEREST_GROUPS, INTERESTS_MAX } from '#lib/shared/interests.ts';
 
 	type Props = {
@@ -15,12 +15,10 @@
 		picked: string[];
 		adult: boolean;
 		prefs: { swearMask: boolean; personalise: boolean; showMature: boolean };
-		theme: string;
 	};
 	let props: Props = $props();
 	let picked = $state<string[]>(untrack(() => [...props.picked]));
 	let swear = $state(untrack(() => (props.prefs.swearMask ? 'yes' : 'no')));
-	let theme = $state(untrack(() => props.theme));
 	let personalisation = $state(untrack(() => props.prefs.personalise));
 	let matureContent = $state(untrack(() => props.prefs.showMature));
 	let busy = $state(false);
@@ -39,13 +37,13 @@
 		const res = await submitStep(2, {
 			interests: picked,
 			swearMask: props.adult ? swear === 'yes' : true,
-			theme,
+			// Cleed has one theme; the field stays in the payload for the saved-preference contract.
+			theme: DEFAULT_THEME,
 			personalisation: props.adult && personalisation,
 			matureContent: props.adult && matureContent
 		});
 		busy = false;
 		if (!res.ok) error = res.message;
-		else if (theme) applyTheme(theme as Theme);
 	}
 </script>
 
@@ -82,17 +80,6 @@
 			]}
 		/>
 	{/if}
-	<RadioGroup
-		legend="Theme"
-		name="theme"
-		inline
-		bind:value={theme}
-		options={[
-			{ value: 'dark', label: 'Dark' },
-			{ value: 'paper', label: 'Paper' },
-			{ value: 'system', label: 'System' }
-		]}
-	/>
 
 	{#if props.adult}
 		<fieldset class="optional">
@@ -144,7 +131,7 @@
 		border: 0;
 		border-radius: var(--radius-full);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		cursor: pointer;
 	}
@@ -175,7 +162,7 @@
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		margin: 0;
 	}
 </style>

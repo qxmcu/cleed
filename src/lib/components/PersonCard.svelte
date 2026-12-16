@@ -65,7 +65,7 @@
 	}
 
 	h3 a {
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 

@@ -183,7 +183,7 @@
 	.trigger:hover,
 	.trigger[aria-expanded='true'] {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.menu {
@@ -214,7 +214,7 @@
 		border: 0;
 		border-radius: var(--radius-input);
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-secondary);
 		text-align: left;
 		text-decoration: none;
@@ -232,7 +232,7 @@
 	}
 
 	.item.danger {
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	.item[aria-disabled='true'] {

@@ -5,7 +5,7 @@ import { errors, toErrorResponse } from '#lib/server/errors.ts';
 import { applySecurityHeaders } from '#lib/server/headers.ts';
 import { enforceRateLimit } from '#lib/server/ratelimit.ts';
 import { sha256Hex } from '#lib/server/keys.ts';
-import { DEFAULT_THEME, THEME_COOKIE, parseTheme } from '#lib/shared/theme.ts';
+import { DEFAULT_THEME } from '#lib/shared/theme.ts';
 import { ulid } from '#lib/shared/ulid.ts';
 import {
 	SESSION_COOKIE,
@@ -174,21 +174,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	// A visitor who never picked a theme follows their device (System); members default to Dark.
-	const savedTheme = cookies.get(THEME_COOKIE);
-	// On a new device a member gets the theme saved on their account.
-	const accountTheme = me?.theme && me.theme !== 'system' ? me.theme : null;
-	const theme = savedTheme
-		? parseTheme(savedTheme)
-		: me
-			? (accountTheme ?? DEFAULT_THEME)
-			: 'system';
-	event.locals.theme = theme;
+	// Cleed has one dark theme. The value stays on locals and in API payloads so the contract
+	// for saved theme preferences doesn't change.
+	event.locals.theme = DEFAULT_THEME;
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) =>
-			html
-				.replace('%cleed.theme%', theme)
-				.replace('%cleed.motion%', me?.prefs.reduceMotion ? 'true' : 'false')
+			html.replace('%cleed.motion%', me?.prefs.reduceMotion ? 'true' : 'false')
 	});
 	return applySecurityHeaders(response);
 };

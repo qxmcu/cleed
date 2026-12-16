@@ -125,7 +125,7 @@
 		width: 8px;
 		height: 8px;
 		border-radius: var(--radius-full);
-		background: var(--terracotta);
+		background: var(--accent);
 		flex: none;
 	}
 </style>

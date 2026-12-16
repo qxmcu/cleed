@@ -82,7 +82,7 @@
 		border: 0;
 		border-radius: var(--radius-full);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		font-size: var(--text-caption);
 		font-weight: 500;
@@ -115,28 +115,28 @@
 	}
 
 	.c-terracotta {
-		--dot: var(--terracotta);
+		--dot: var(--accent);
 	}
 
 	.c-ochre {
-		--dot: var(--ochre);
+		--dot: var(--tone-ochre);
 	}
 
 	.c-olive {
-		--dot: var(--olive);
+		--dot: var(--tone-olive);
 	}
 
 	.c-dusty-blue {
-		--dot: var(--dusty-blue);
+		--dot: var(--tone-blue);
 	}
 
 	.c-clay {
-		--dot: var(--clay);
+		--dot: var(--tone-clay);
 	}
 
 	.error {
 		margin: 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-size: var(--text-caption);
 	}
 </style>

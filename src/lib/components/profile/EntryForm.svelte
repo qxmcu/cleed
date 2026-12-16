@@ -450,7 +450,7 @@
 		border: 0;
 		border-radius: var(--radius-full);
 		background: var(--raised);
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		cursor: pointer;
 	}

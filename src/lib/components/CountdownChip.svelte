@@ -38,13 +38,13 @@
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-full);
 		background: var(--fill);
-		color: var(--ochre-text);
+		color: var(--muted);
 		font-size: var(--text-caption);
 		font-weight: 500;
 	}
 
 	.chip.done {
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.time {

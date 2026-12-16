@@ -131,7 +131,7 @@
 		min-height: 88px;
 		border: 0;
 		border-radius: var(--radius-card);
-		background: var(--fill-input);
+		background: var(--well);
 		color: var(--muted);
 		font: inherit;
 		cursor: pointer;
@@ -159,7 +159,7 @@
 
 	.error {
 		margin: 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-size: var(--text-secondary);
 	}
 

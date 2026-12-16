@@ -78,7 +78,7 @@
 		border: 0;
 		border-radius: var(--radius-button);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-secondary);
 		text-align: left;
 		text-decoration: none;

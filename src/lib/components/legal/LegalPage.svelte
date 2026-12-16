@@ -70,7 +70,7 @@
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
 		background: var(--raised);
-		color: var(--ochre-text);
+		color: var(--muted);
 		font-weight: 600;
 	}
 

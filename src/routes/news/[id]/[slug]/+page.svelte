@@ -138,7 +138,7 @@
 	}
 
 	.source {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 		font-weight: 600;
 	}
 
@@ -171,7 +171,7 @@
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
 		background: var(--fill);
-		color: var(--ochre-text);
+		color: var(--muted);
 		font-size: var(--text-secondary);
 	}
 
@@ -184,7 +184,7 @@
 	}
 
 	.credit a {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 	}
 
 	.reader p {
@@ -209,7 +209,7 @@
 	}
 
 	.brief-label {
-		color: var(--ochre-text);
+		color: var(--muted);
 		font-size: var(--text-caption);
 		font-weight: 600;
 	}
@@ -227,14 +227,14 @@
 		min-height: var(--tap);
 		padding: 0 var(--space-5);
 		border-radius: var(--radius-button);
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		background: var(--accent);
+		color: var(--on-accent);
 		font-weight: 600;
 		text-decoration: none;
 	}
 
 	.read-source:hover {
-		background: var(--terracotta-pressed);
+		background: var(--accent-pressed);
 	}
 
 	.notice {
@@ -267,7 +267,7 @@
 		padding: var(--space-3);
 		border-radius: var(--radius-card);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 

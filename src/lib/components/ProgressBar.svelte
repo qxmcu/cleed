@@ -45,6 +45,6 @@
 	}
 
 	.seg.done {
-		background: var(--terracotta);
+		background: var(--accent);
 	}
 </style>

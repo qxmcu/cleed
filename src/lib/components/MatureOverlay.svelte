@@ -50,7 +50,7 @@
 		gap: var(--space-2);
 		border: 0;
 		background: var(--scrim);
-		color: var(--paper);
+		color: var(--text);
 		font-weight: 600;
 		cursor: pointer;
 	}

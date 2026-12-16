@@ -200,7 +200,7 @@
 	}
 
 	.f {
-		fill: var(--olive);
+		fill: var(--tone-olive);
 	}
 
 	.would {
@@ -218,6 +218,6 @@
 		min-height: var(--tap);
 		display: inline-flex;
 		align-items: center;
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 </style>

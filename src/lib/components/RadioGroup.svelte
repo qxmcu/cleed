@@ -107,7 +107,7 @@
 		width: 10px;
 		height: 10px;
 		border-radius: var(--radius-full);
-		background: var(--paper);
+		background: var(--text);
 	}
 
 	input:focus-visible + .dot {
@@ -117,7 +117,7 @@
 
 	.error {
 		margin: var(--space-1) 0 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 		font-size: var(--text-caption);
 	}
 </style>

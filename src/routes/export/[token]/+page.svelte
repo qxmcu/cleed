@@ -125,7 +125,7 @@
 		border: 0;
 		padding: 0;
 		min-height: 44px;
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		font: inherit;
 		text-decoration: underline;
 		cursor: pointer;

@@ -99,24 +99,24 @@
 	}
 
 	.tone-terracotta {
-		background: var(--terracotta);
-		color: var(--on-terracotta);
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 
 	.tone-ochre {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 	}
 
 	.tone-olive {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.tone-dusty-blue {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	.tone-clay {
-		background: var(--clay);
+		background: var(--tone-clay);
 	}
 
 	img {
@@ -183,23 +183,23 @@
 	}
 
 	.frame.tone-terracotta .initials {
-		background: var(--terracotta);
+		background: var(--accent);
 	}
 
 	.frame.tone-ochre .initials {
-		background: var(--ochre);
+		background: var(--tone-ochre);
 	}
 
 	.frame.tone-olive .initials {
-		background: var(--olive);
+		background: var(--tone-olive);
 	}
 
 	.frame.tone-dusty-blue .initials {
-		background: var(--dusty-blue);
+		background: var(--tone-blue);
 	}
 
 	.frame.tone-clay .initials {
-		background: var(--clay);
+		background: var(--tone-clay);
 	}
 
 	.frame.tone-terracotta,

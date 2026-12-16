@@ -118,7 +118,7 @@
 		border: 0;
 		border-radius: var(--radius-full);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 		cursor: pointer;
 	}
@@ -145,11 +145,11 @@
 	}
 
 	.note a {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.error {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		margin: 0;
 	}
 </style>

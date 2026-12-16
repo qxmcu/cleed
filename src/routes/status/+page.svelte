@@ -102,12 +102,12 @@
 	}
 
 	.state.ok {
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.state.late,
 	.state.failing {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.muted {

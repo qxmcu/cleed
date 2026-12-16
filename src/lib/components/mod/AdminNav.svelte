@@ -44,12 +44,12 @@
 
 	a:hover {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	a[aria-current='page'] {
 		background: var(--selected);
-		color: var(--paper);
+		color: var(--text);
 		font-weight: 600;
 	}
 </style>

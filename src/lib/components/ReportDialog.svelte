@@ -122,11 +122,11 @@
 	.sent {
 		display: flex;
 		gap: var(--space-3);
-		color: var(--olive-text);
+		color: var(--text);
 	}
 
 	.sent p {
 		margin: 0;
-		color: var(--paper);
+		color: var(--text);
 	}
 </style>

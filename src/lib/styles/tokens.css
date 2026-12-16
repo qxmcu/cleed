@@ -2,15 +2,15 @@
  * Cleed design tokens (docs/build-spec.md › Design tokens and components).
  * The ONLY file allowed to contain raw colour values (Stylelint enforces this).
  *
- * Themes: Dark (default), Paper, and System (follows prefers-color-scheme).
- * <html data-theme="dark|paper|system"> is set on the server from the theme cookie.
- *
- * Accents: Dark uses the spec palette for fills (ink text on top, >= 4.5:1) and a lighter
- * "-text" shade for coloured text (>= 4.5:1 on every Dark surface). Paper uses darker
- * shades that pass 4.5:1 both as text on every Paper surface and as fills under cream text.
+ * One dark palette with tonal depth, from deepest to highest:
+ *   well (inputs, code)  →  canvas (page)  →  surface (cards, panels)  →  raised (active)
+ * Hairline 1px rules separate things; terracotta is kept for small signals only
+ * (active nav bar, unread counts, a status dot, focus).
  */
 
 :root {
+	color-scheme: dark;
+
 	/* Spacing scale (px) */
 	--space-1: 4px;
 	--space-2: 8px;
@@ -21,183 +21,102 @@
 	--space-7: 48px;
 	--space-8: 64px;
 
-	/* Type */
-	--font-heading: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', georgia, serif;
+	/* Type: Geist for headings, Inter for everything else. Monospace only for code. */
+	--font-heading: 'Geist', 'Inter', system-ui, -apple-system, 'Segoe UI', roboto, sans-serif;
 	--font-body:
 		'Inter', system-ui, -apple-system, 'Segoe UI', roboto, 'Noto Sans', 'Noto Sans Malayalam',
 		'Noto Sans Devanagari', sans-serif;
-	--font-code: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', menlo, consolas, monospace;
-	--text-page-title: 40px;
-	--text-section: 32px;
-	--text-card-title: 24px;
-	--text-small-heading: 20px;
-	--text-body: 16px;
-	--text-secondary: 14px;
+	--font-code: ui-monospace, 'SFMono-Regular', menlo, consolas, monospace;
+	--text-page-title: 28px;
+	--text-section: 22px;
+	--text-card-title: 19px;
+	--text-small-heading: 17px;
+	--text-body: 15px;
+	--text-secondary: 13px;
 	--text-caption: 12px;
 	--leading-body: 1.5;
-	--leading-heading: 1.2;
+	--leading-heading: 1.25;
+	--tracking-title: -0.025em;
+	--tracking-heading: -0.015em;
 
-	/* Radius */
-	--radius-input: 4px;
-	--radius-card: 6px;
-	--radius-button: 6px;
+	/* Radius: sharp everywhere. --radius-full is only for true circles (radios, spinners). */
+	--radius-sm: 2px;
+	--radius: 3px;
+	--radius-input: 2px;
+	--radius-card: 3px;
+	--radius-button: 3px;
 	--radius-full: 999px;
 
 	/* Sizes */
 	--tap: 44px;
+	--control: 36px;
+	--control-sm: 30px;
 	--icon: 20px;
 	--icon-inline: 16px;
 	--max-text: 640px;
 	--max-form: 560px;
-	--nav-width: 240px;
-	--rail-width: 300px;
-	--topbar-height: 64px;
-	--bottombar-height: 64px;
+	--max-feed: 680px;
+	--nav-width: 208px;
+	--nav-collapsed: 56px;
+	--rail-width: 280px;
+	--topbar-height: 56px;
+	--bottombar-height: 56px;
 
 	/* Motion */
 	--motion-fast: 150ms;
 	--ease: cubic-bezier(0.2, 0, 0, 1);
 
 	/* Layering */
-	--z-grain: 1;
 	--z-sticky: 10;
 	--z-menu: 20;
 	--z-dialog: 30;
 	--z-toast: 40;
-}
 
-/* ── Dark (default) ───────────────────────────────────────────── */
-:root,
-[data-theme='dark'] {
-	color-scheme: dark;
+	/* ── Colour: depth blacks ── */
+	--well: #0e0d0c;
+	--canvas: #141312;
+	--surface: #1d1b19;
+	--raised: #2e2b28;
+	--raised-hover: #36322e;
 
-	--ink: #161513;
+	/* Hairlines */
+	--rule: #2f2c29;
+	--rule-strong: #423d38;
 
-	/* QR codes stay dark-on-light in every theme so scanners read them. */
-	--qr-light: #ede6d6;
-	--qr-dark: #161513;
-	--surface: #1f1d1a;
-	--raised: #2a2723;
-	--rule: #3a362f;
-	--paper: #ede6d6;
-	--muted: #a89f8d;
+	/* Text */
+	--text: #ece8e1;
+	--muted: #9a948c;
 
-	--terracotta: #c1663f;
-	--terracotta-pressed: #a6522f;
-	--on-terracotta: #161513;
-	--ochre: #c9a24b;
-	--olive: #7c8455;
-	--dusty-blue: #6e8ca0;
-	--clay: #c48a7a;
-	--on-accent: #161513;
+	/* Terracotta: small signals only */
+	--accent: #c65d3b;
+	--accent-pressed: #b0502f;
+	--accent-text: #df8265;
+	--on-accent: #0e0d0c;
 
-	--terracotta-text: #ce8667;
-	--ochre-text: #c9a24b;
-	--olive-text: #969c77;
-	--dusty-blue-text: #829cad;
-	--clay-text: #c48a7a;
+	/* Errors use the accent text shade (AA on every surface). */
+	--danger-text: #df8265;
 
-	/* Tonal interaction (no outlines). Fills are translucent text-tone so they read on
-	   ink, surface and dialogs alike (AA-checked for every *-text token on ink and surface). */
-	--fill: rgb(237 230 214 / 8%);
-	--fill-input: rgb(237 230 214 / 5%);
-	--hover: #34302b;
-	--pressed: #3d3832;
-	--selected: rgb(237 230 214 / 12%);
-	--focus-ring: rgb(237 230 214 / 60%);
-	--scrim: rgb(22 21 19 / 72%);
-	--grain-opacity: 0.05;
-	--grain-blend: screen;
-}
+	/* Primary button: light fill, dark text. One per screen. */
+	--primary: #ece8e1;
+	--primary-hover: #d9d4cb;
+	--on-primary: #141312;
 
-/* ── Paper ────────────────────────────────────────────────────── */
-[data-theme='paper'] {
-	color-scheme: light;
+	/* Quiet identity tints for avatars and community marks (text on them is --text). */
+	--tone-terracotta: #5e3a2d;
+	--tone-ochre: #574c39;
+	--tone-olive: #474a39;
+	--tone-blue: #3c464d;
+	--tone-clay: #574440;
 
-	--ink: #ede6d6;
-	--qr-light: #ede6d6;
-	--qr-dark: #1f1d1a;
-	--surface: #e4dcc9;
-	--raised: #d9cfb8;
-	--rule: #c4b99f;
-	--paper: #1f1d1a;
-	--muted: #5e574b;
+	/* Interaction: translucent text-tone overlays, so they read on any surface. */
+	--fill: rgb(236 232 225 / 6%);
+	--hover: rgb(236 232 225 / 6%);
+	--pressed: rgb(236 232 225 / 10%);
+	--selected: rgb(236 232 225 / 9%);
+	--focus-ring: #df8265;
+	--scrim: rgb(14 13 12 / 78%);
 
-	--terracotta: #a6522f;
-	--terracotta-pressed: #87472c;
-	--on-terracotta: #f0eadc;
-	--ochre: #6a5527;
-	--olive: #565c3b;
-	--dusty-blue: #485c69;
-	--clay: #735147;
-	--on-accent: #ede6d6;
-
-	--terracotta-text: #87472c;
-	--ochre-text: #6a5527;
-	--olive-text: #565c3b;
-	--dusty-blue-text: #485c69;
-	--clay-text: #735147;
-
-	--fill: rgb(31 29 26 / 6%);
-	--fill-input: rgb(31 29 26 / 4%);
-	--hover: #dcd2bc;
-	--pressed: #d1c6ad;
-	--selected: rgb(31 29 26 / 8%);
-	--focus-ring: rgb(31 29 26 / 50%);
-	--scrim: rgb(31 29 26 / 40%);
-	--grain-opacity: 0.06;
-	--grain-blend: multiply;
-}
-
-/* ── System: follow the OS, Dark when it can't tell ───────────── */
-@media (prefers-color-scheme: light) {
-	[data-theme='system'] {
-		color-scheme: light;
-
-		--ink: #ede6d6;
-		--qr-light: #ede6d6;
-		--qr-dark: #1f1d1a;
-		--surface: #e4dcc9;
-		--raised: #d9cfb8;
-		--rule: #c4b99f;
-		--paper: #1f1d1a;
-		--muted: #5e574b;
-
-		--terracotta: #a6522f;
-		--terracotta-pressed: #87472c;
-		--on-terracotta: #f0eadc;
-		--ochre: #6a5527;
-		--olive: #565c3b;
-		--dusty-blue: #485c69;
-		--clay: #735147;
-		--on-accent: #ede6d6;
-
-		--terracotta-text: #87472c;
-		--ochre-text: #6a5527;
-		--olive-text: #565c3b;
-		--dusty-blue-text: #485c69;
-		--clay-text: #735147;
-
-		--fill: rgb(31 29 26 / 6%);
-		--fill-input: rgb(31 29 26 / 4%);
-		--hover: #dcd2bc;
-		--pressed: #d1c6ad;
-		--selected: rgb(31 29 26 / 8%);
-		--focus-ring: rgb(31 29 26 / 50%);
-		--scrim: rgb(31 29 26 / 40%);
-		--grain-opacity: 0.06;
-		--grain-blend: multiply;
-	}
-}
-
-/* Flair colours: 8 flairs share the 5 accents */
-html {
-	--flair-show-and-tell: var(--terracotta);
-	--flair-devlog: var(--ochre);
-	--flair-engineering: var(--dusty-blue);
-	--flair-design: var(--clay);
-	--flair-ai-workflow: var(--olive);
-	--flair-discussion: var(--ochre);
-	--flair-ask: var(--olive);
-	--flair-news: var(--dusty-blue);
+	/* QR codes stay dark-on-light so scanners read them. */
+	--qr-light: #ece8e1;
+	--qr-dark: #141312;
 }

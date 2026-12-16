@@ -883,7 +883,7 @@
 	.muted a,
 	.stub a,
 	.back {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.stub,
@@ -898,7 +898,7 @@
 	}
 
 	.notice {
-		color: var(--ochre-text);
+		color: var(--muted);
 	}
 
 	.author {
@@ -925,7 +925,7 @@
 	}
 
 	.kind {
-		color: var(--dusty-blue-text);
+		color: var(--text);
 		font-size: var(--text-caption);
 		font-weight: 600;
 		text-transform: uppercase;
@@ -945,7 +945,7 @@
 	}
 
 	.status {
-		color: var(--olive-text);
+		color: var(--text);
 		text-transform: capitalize;
 	}
 
@@ -966,7 +966,7 @@
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-button);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		text-transform: capitalize;
 		text-decoration: none;
 	}
@@ -1025,7 +1025,7 @@
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-full);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-secondary);
 		text-decoration: none;
 	}
@@ -1086,7 +1086,7 @@
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
 		background: var(--surface);
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 		overflow-wrap: anywhere;
 	}
@@ -1153,7 +1153,7 @@
 
 	.act:hover {
 		background: var(--hover);
-		color: var(--paper);
+		color: var(--text);
 	}
 
 	.act:focus-visible,

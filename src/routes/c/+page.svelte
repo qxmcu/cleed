@@ -191,7 +191,7 @@
 		min-height: var(--tap);
 		border: 0;
 		background: transparent;
-		color: var(--paper);
+		color: var(--text);
 		font: inherit;
 	}
 
@@ -217,7 +217,7 @@
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-full);
 		background: var(--fill);
-		color: var(--paper);
+		color: var(--text);
 		font-size: var(--text-caption);
 		font-weight: 500;
 		text-decoration: none;

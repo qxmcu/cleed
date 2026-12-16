@@ -156,27 +156,27 @@
 	}
 
 	.t {
-		fill: var(--terracotta);
+		fill: var(--accent);
 	}
 
 	.o {
-		fill: var(--ochre);
+		fill: var(--tone-ochre);
 	}
 
 	.v {
-		fill: var(--olive);
+		fill: var(--tone-olive);
 	}
 
 	.b {
-		fill: var(--dusty-blue);
+		fill: var(--tone-blue);
 	}
 
 	.c {
-		fill: var(--clay);
+		fill: var(--tone-clay);
 	}
 
 	.p {
-		fill: var(--paper);
+		fill: var(--text);
 	}
 
 	.glass {
@@ -185,13 +185,13 @@
 
 	.ink {
 		fill: none;
-		stroke: var(--paper);
+		stroke: var(--text);
 		stroke-width: 2;
 		stroke-linecap: round;
 		opacity: 0.8;
 	}
 
 	.ink-dot {
-		fill: var(--paper);
+		fill: var(--text);
 	}
 </style>

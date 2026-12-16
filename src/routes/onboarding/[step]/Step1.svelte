@@ -315,11 +315,11 @@
 	}
 
 	.legal a {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.form-error {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 		margin: 0;
 	}
 </style>

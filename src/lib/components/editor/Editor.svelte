@@ -839,12 +839,12 @@
 	}
 
 	.note a {
-		color: var(--terracotta-text);
+		color: var(--accent-text);
 	}
 
 	.error {
 		margin: 0;
-		color: var(--clay-text);
+		color: var(--danger-text);
 	}
 
 	@media (width >= 768px) {

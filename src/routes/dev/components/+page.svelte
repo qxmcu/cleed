@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import { Plus, Bell } from '@lucide/svelte';
 	import Button from '#lib/components/Button.svelte';
 	import TextField from '#lib/components/TextField.svelte';
@@ -37,14 +36,10 @@
 	import CountdownChip from '#lib/components/CountdownChip.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import Banner from '#lib/components/Banner.svelte';
-	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
 	import SuspendedPage from '#lib/components/SuspendedPage.svelte';
 	import Illustration, { type IllustrationName } from '#lib/components/Illustration.svelte';
 	import { BADGES, FLAIRS, MARKS, type BadgeKind } from '#lib/shared/catalog.ts';
 	import type { PostCardData } from '#lib/shared/view-types.ts';
-
-	let { data } = $props();
-	let theme = $state(untrack(() => data.theme));
 
 	const NOW = Date.now();
 	const H = 3_600_000;
@@ -59,7 +54,7 @@
 	let sel = $state('wip');
 	let cb1 = $state(false);
 	let cb2 = $state(true);
-	let radio = $state('dark');
+	let radio = $state('public');
 	let tg1 = $state(false);
 	let tg2 = $state(true);
 	let tags = $state(['Rust', 'SvelteKit']);
@@ -230,11 +225,7 @@
 <main class="gallery">
 	<header class="top">
 		<h1>Components</h1>
-		<p>
-			Dev only. Every component with every state from the spec's component table. Switch themes to
-			check both.
-		</p>
-		<ThemeSwitch bind:theme />
+		<p>Dev only. Every component with every state from the spec's component table.</p>
 	</header>
 
 	<section aria-labelledby="h-button">
@@ -312,13 +303,13 @@
 				</Checkbox>
 			</div>
 			<RadioGroup
-				legend="Theme"
-				name="r-theme"
+				legend="Visibility"
+				name="r-visibility"
 				bind:value={radio}
 				options={[
-					{ value: 'dark', label: 'Dark' },
-					{ value: 'paper', label: 'Paper' },
-					{ value: 'system', label: 'System', disabled: true }
+					{ value: 'public', label: 'Public' },
+					{ value: 'followers', label: 'Followers' },
+					{ value: 'private', label: 'Private', disabled: true }
 				]}
 			/>
 			<RadioGroup
