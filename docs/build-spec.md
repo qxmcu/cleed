@@ -71,6 +71,9 @@ These are all of Cleed's routes. Visibility: **Public** = anyone, including sign
 | `/promises`, `/about`, `/status`, `/changelog` | Trust pages | Public |
 | `/features` | Every feature, one line each, in five groups | Public |
 | `/legal/terms`, `/legal/privacy`, `/legal/guidelines`, `/legal/moderation`, `/legal/teens`, `/legal/copyright`, `/legal/grievance`, `/legal/moderators`, `/legal/brand`, `/legal/cookies`, /legal/ai-content, /legal/requests, /legal/retention, /legal/security, /legal/disclaimer, /legal/accessibility, /transparency | Legal pages | Public |
+| `/discover` | Discover builds, the product leaderboard: Today, This week, This month, All time, New | Public |
+| `/discover/new` | List a build or edit its listing, AI estimate, README badges | The build's author |
+| `/badge/top/:postId/:board.svg` | Earned top-4 README badge | Public, while the listing is up |
 | `/forms`, `/forms/new`, `/forms/:id` | Custom feedback forms: list, new, manage (share, report, answers, edit) | The build's author |
 | `/f/:slug` | Answer a custom feedback form | Public, anyone with the link (noindex) |
 | `/r/:token` | View-only feedback report | Anyone with the link, until the author turns it off (noindex) |
@@ -316,6 +319,15 @@ States: post deleted (stub, comments stay readable), removed by mods (stub with 
 - **After submitting:** "Thanks! The builder will see it now." The author is notified.
 - **Author view of each review:** Mark helpful, Reply (one public reply), Report. Marking helpful can't be undone after 24 h.
 - **All feedback page (`/b/:id/feedback`):** sort by Most helpful / Newest / Lowest rating; filter by rating.
+
+### Discover builds, the product leaderboard (`/discover`, `/discover/new`)
+
+Builders list builds they already posted (docs/last-minute-add-ons.md, item 10): tagline (80), description (500), repo and live links (https only), optional square logo. Boards: Today, This week, This month (IST), All time, New, ranked by upvotes (one per member, accounts at least 7 days old, never your own). There is no human approval queue; admins can take a listing down.
+
+- **Prompt after publishing:** when a new build goes live, its page opens a dialog "Post this on the leaderboard?" (List it / Not now), after the push prompt if that shows. It appears once (`?published=1` from the editor) and never for a build already listed or held for review. The owner bar has a "Discover listing" button for later.
+- **AI listing check:** after the plain checks pass and before anything is saved, a small Workers AI model reads the listing with the build post (untrusted text inside `<listing>` delimiters, the post capped at 1,500 characters) and returns JSON: issues (field, one short sentence) and an estimate. Only clear problems are flagged: placeholder or gibberish text, text that doesn't describe this build or contradicts the post, a tagline that only repeats the name, a link plainly unrelated to the build. Issues return 422 `listing_needs_fixes` with `error.issues`; the form shows each under its field and focuses the first. The reply is schema-checked; when the model is unavailable, over its daily Neuron budget (1,000) or invalid, the plain checks decide and the listing is saved without an estimate. The check never hides, removes or ranks anything.
+- **AI estimate:** an integer 1–10 with a one-sentence reason, stored with the listing and shown in each row as "AI estimate N/10" (tooltip: the AI's guess from the listing, it doesn't change the rank). The builder sees the reason on the listing page. Recomputed on every save.
+- **Top-4 badges:** the hourly `discover-top` job (cleed-cron, minute 25) records who holds places 1–4 on This week (IST week) and All time, ranked as the page ranks them, counting only listings with at least 3 upvotes. A listing that keeps a top-4 place for 24 hours earns that board's badge for good; its builder gets a `discover_top` notification. Holding is sampled hourly. Badges are SVGs at `/badge/top/<postId>/all.svg` and `/badge/top/<postId>/week-<YYYY>-W<NN>.svg` ("cleed | Top 4 · all time", "cleed | Top 4 · week of 14 Dec 2026"), served with the same headers as the feedback badge (1-hour cache) only while the listing is up and the build is live; anything else is 404. The listing page lists earned badges with Markdown and HTML snippets linking to the build.
 
 ### Custom feedback forms (`/forms`, `/f/:slug`, `/r/:token`)
 
@@ -735,6 +747,9 @@ One D1 database holds everything below; IDs are ULIDs (sortable by time) and eve
 | `strikes` | user\_id, action\_id, expires\_at | (user\_id, expires\_at) |
 | `ban_fingerprints` | hmac, kind, created\_at | primary(hmac) |
 | `grievances` | id, type, complainant\_email *enc*, received\_at, ack\_at, resolved\_at, deadline | (deadline) |
+| `discover_listings` | post\_id, author\_id, tagline, description, logo\_key, repo\_url, live\_url, upvotes, removed, listed\_at, ai\_score (1–10 or null), ai\_reason | (removed, listed\_at); (removed, upvotes, listed\_at); (author\_id, listed\_at) |
+| `discover_top_holders` | board (`all` or `week:YYYY-Www`), post\_id, since | primary(board, post\_id) |
+| `discover_badges` | post\_id, board, earned\_at | primary(post\_id, board) |
 | `feedback_forms` | id, slug, build\_id, owner\_id, title, intro, questions (JSON), status (`open`/`closed`), response\_count, updated\_at | unique(slug); (owner\_id, created\_at); (build\_id) |
 | `feedback_responses` | id, form\_id, user\_id (members only), answers (JSON) | (form\_id, id); unique(form\_id, user\_id) where user\_id is set; (user\_id, created\_at, id) |
 | `feedback_reports` | form\_id, body (JSON), response\_count, model, share\_token | primary(form\_id); unique(share\_token) |
@@ -757,6 +772,7 @@ All endpoints live under `/api` except the Auth row, return JSON, and use the se
 | Posts | `GET /feed?tab=&flair=&cursor=`, `POST /posts`, `GET/PATCH/DELETE /posts/:id`, `POST /posts/:id/vote`, `POST /posts/:id/bookmark`, `POST /posts/:id/hide` |
 | Builds and hubs | `POST /builds`, `PATCH /builds/:id`, `POST /builds/:id/collaborators`, `POST /builds/:id/collaborators/confirm`, `POST /hubs`, `PATCH /hubs/:id`, `POST /import/github` |
 | Feedback | `GET /builds/:id/feedback?sort=&cursor=`, `POST /builds/:id/feedback`, `PATCH /feedback/:id`, `POST /feedback/:id/helpful`, `POST /feedback/:id/reply` |
+| Discover builds | `GET /discover?period=&cursor=`, `POST /discover` (422 `listing_needs_fixes` with `error.issues`), `DELETE /discover/:id`, `PUT /discover/:id/upvote`, `POST /jobs/discover-top` (cleed-cron, HMAC) |
 | Custom feedback forms | `GET/POST /forms`, `GET/PATCH/DELETE /forms/:id`, `DELETE /forms/:id/responses/:rid`, `POST /forms/:id/report`, `PUT /forms/:id/report/share`, `GET /f/:slug`, `POST /f/:slug/responses`, `GET /r/:token`. Errors may name the question at fault in `error.field`. |
 | Comments | `GET /posts/:id/comments?sort=&cursor=`, `POST /posts/:id/comments`, `PATCH/DELETE /comments/:id`, `POST /comments/:id/vote` |
 | Social | `POST/DELETE /follow`, `POST/DELETE /block/:userId`, `POST/DELETE /mute/:userId`, `PUT /me/muted-words` |

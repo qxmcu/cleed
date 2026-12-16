@@ -1,6 +1,6 @@
 ---
 title: Privacy Notice
-version: 1.7
+version: 1.8
 effective: 2026-12-16
 summary: What Cleed collects, why, who processes it, how long it's kept, and your rights.
 ---
@@ -72,7 +72,7 @@ If a breach affects your personal data, we'll tell you without delay: what happe
 
 - **Reposts and quote posts:** when you repost, your followers see it in Following, and the author is told. A quote post is a normal post that shows the original.
 - **"AI slop" marks:** we store who marked which post. Marks are never shown by name. After 15 members mark a post, the label shows only to its author and moderators until a moderator confirms it; then everyone sees it. For authors under 18 the label is the gentler "Used AI, needs improvement".
-- **Build discovery:** when you list a build we store the tagline, description, links and logo you give, and who upvoted it. Upvote counts are public; who voted is not.
+- **Build discovery:** when you list a build we store the tagline, description, links and logo you give, and who upvoted it. Upvote counts are public; who voted is not. Before a listing goes up, Cleed's AI (Workers AI, run by Cloudflare) reads it with the build post to point out fields to fix, and gives an estimate shown beside the listing. The estimate doesn't change the ranking. We also record when a listing holds a top 4 place, to award README badges.
 - **Private communities:** posts in a private community are shown only to its members, and are left out of search, profiles and the public feeds. Invite links are stored as a one-way hash.
 
 ## Feedback forms
@@ -94,6 +94,7 @@ We'll tell you before material changes and show what changed.
 
 ## Changelog
 
+- **1.8 (16 Dec 2026):** Build discovery: the AI listing check and estimate, and top 4 badges.
 - **1.7 (16 Dec 2026):** Added feedback forms: what is stored when you answer, who sees answers, AI reports, shared report links and retention. Turnstile also checks signed-out answers.
 - **1.6 (16 Dec 2026):** Security data is processed on consent and to meet legal duties, not as a "legitimate use". Added what happens if there's a data breach. Refers to the DPDP Rules, 2025.
 - **1.5 (15 Dec 2026):** Uploaded images are stored with Backblaze (B2) and served from cleed.fyi. Deleted images are permanently removed from storage within 7 days.

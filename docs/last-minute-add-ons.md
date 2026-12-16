@@ -72,6 +72,8 @@ A new page where members list builds they have already posted on Cleed, in the s
 
 State: built at `/discover` (linked in the main navigation as "Discover builds"). Builders list their own live builds with a tagline (80 characters), description (500), repo and live links (https only) and an optional square logo: the browser crops and resizes it to 256 × 256 and keeps it under 200 KB (the server accepts squares of 64–512 px). Leaderboards: Today, This week, This month (India time), All time, and New. One upvote per member, not on your own build, and only from accounts at least 7 days old. Up to 3 new listings per member per day. Builds in private communities can't be listed; admins can take listings down. Clicking a listing opens the build page. The requested 1 MB logo limit stays at the 200 KB upload cap.
 
+Update (16 Dec 2026): Discover builds is also the product leaderboard: a prompt after publishing a build, an AI check of the listing form with an AI estimate, and top-4 README badges. See `docs/build-spec.md` › Discover builds.
+
 ## 11. "AI slop" marking
 
 Members can mark a build or post as "AI slop". The label becomes visible to others only after 15 members have marked it.
