@@ -261,8 +261,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 .search {
 	display: none;
 	align-items: center; gap: var(--space-2);
-	width: 100%; max-width: 300px; height: 32px;
-	margin-left: var(--space-3);
+	width: 100%; max-width: 560px; height: 36px;
 	padding: 0 var(--space-3);
 	border: 1px solid transparent; border-radius: var(--radius);
 	background: var(--surface); color: var(--muted);
@@ -369,7 +368,8 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 .footer nav a:hover { color: var(--text); }
 
 @container app (min-width: 768px) {
-	.topbar { padding: 0 var(--space-5); }
+	.topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-5); padding: 0 var(--space-5); }
+	.topbar .right { margin-left: 0; }
 	.search { display: flex; }
 	.topbar .new { display: inline-flex; }
 	.topbar .search-narrow { display: none; }
@@ -383,6 +383,10 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 	.footer { padding: var(--space-5); }
 }
 @container app (min-width: 1200px) {
+	/* The top bar uses the shell's columns, so search starts where the content starts. */
+	.topbar { grid-template-columns: 208px minmax(0, 1fr) 280px; gap: var(--space-6); padding: 0 var(--space-6); }
+	.topbar .right { justify-content: flex-end; }
+	.search { max-width: 680px; }
 	.shell { --nav-w: 208px; grid-template-columns: var(--nav-w) minmax(0, 1fr) 280px; gap: var(--space-6); padding-inline: var(--space-6); }
 	.shell.no-rail { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
 	.shell[data-nav='closed'] { --nav-w: 56px; }
@@ -859,7 +863,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 <div class="screen" data-screen="landing" data-quiet="true">
 	<header class="topbar">
 		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
-		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search builds, people and communities" aria-label="Search Cleed" /></form>
 		<div class="right">
 			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
 			<a class="btn sm ghost" href="#">Sign in</a>
@@ -868,14 +872,14 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 
 	<main class="landing">
 		<section class="intro" aria-labelledby="intro-title">
-			<h1 id="intro-title">Cleed is a new site for sharing what you’re building and getting feedback on it.</h1>
+			<h1 id="intro-title">Cleed is a place to share what you’re building and get feedback on it.</h1>
 			<p>
-				Post a build, keep a devlog while you work on it, and ask other builders for reviews.
-				What you post adds up to a portfolio you can share.
+				Post a project and other builders can rate it and say what they’d change. Your profile
+				keeps everything you’ve posted, so you can send it to people as a portfolio.
 			</p>
 			<p>
-				It’s free, has no ads, and is open to builders anywhere aged 14 and up. Under‑18 accounts
-				need a parent’s consent.
+				It’s free and there are no ads. You need to be 14 or older, and if you’re under 18 a
+				parent has to say yes.
 			</p>
 			<div class="actions">
 				<a class="btn primary join" href="#">Join Cleed</a>
@@ -989,7 +993,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 <div class="screen" data-screen="feed" hidden>
 	<header class="topbar">
 		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
-		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search builds, people and communities" aria-label="Search Cleed" /></form>
 		<div class="right">
 			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
 			<a class="btn sm new" href="#"><i data-i="plus"></i>New</a>
@@ -1202,7 +1206,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 <div class="screen" data-screen="build" hidden>
 	<header class="topbar">
 		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
-		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search builds, people and communities" aria-label="Search Cleed" /></form>
 		<div class="right">
 			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
 			<a class="btn sm new" href="#"><i data-i="plus"></i>New</a>
@@ -1509,7 +1513,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 <div class="screen" data-screen="messages" hidden>
 	<header class="topbar">
 		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
-		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search builds, people and communities" aria-label="Search Cleed" /></form>
 		<div class="right">
 			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
 			<a class="btn sm new" href="#"><i data-i="plus"></i>New</a>
@@ -1592,7 +1596,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 <div class="screen" data-screen="community" hidden>
 	<header class="topbar">
 		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
-		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search builds, people and communities" aria-label="Search Cleed" /></form>
 		<div class="right">
 			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
 			<a class="btn sm new" href="#"><i data-i="plus"></i>New</a>
@@ -1755,7 +1759,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 <div class="screen" data-screen="error" data-err="404" hidden>
 	<header class="topbar">
 		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
-		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search builds, people and communities" aria-label="Search Cleed" /></form>
 		<div class="right">
 			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
 			<a class="btn sm ghost" href="#">Sign in</a>
