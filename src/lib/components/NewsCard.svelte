@@ -45,7 +45,7 @@
 		{/if}
 		<Button size="sm" variant="ghost" onclick={() => onaction?.('discuss')}>
 			{#snippet icon()}<MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" />{/snippet}
-			Discuss ({item.discussionCount})
+			<span class="dword">Discuss (</span>{item.discussionCount}<span class="dword">)</span>
 		</Button>
 		<span class="spacer"></span>
 		<button
@@ -85,9 +85,9 @@
 	.news {
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--surface);
+		min-width: 0;
+		padding: var(--space-4) 0;
+		border-bottom: 1px solid var(--rule);
 	}
 
 	.meta {
@@ -100,14 +100,13 @@
 
 	.source {
 		color: var(--text);
-		font-weight: 600;
+		font-weight: 550;
 	}
 
 	.unread {
-		width: 8px;
-		height: 8px;
+		width: 6px;
+		height: 6px;
 		margin-left: auto;
-		border-radius: var(--radius-full);
 		background: var(--accent);
 	}
 
@@ -136,21 +135,20 @@
 	}
 
 	.brief {
-		padding: var(--space-3);
-		border-radius: var(--radius-input);
-		background: var(--fill);
+		padding: 0 0 0 var(--space-3);
+		border-left: 2px solid var(--rule-strong);
 		font-size: var(--text-secondary);
 	}
 
 	.brief p {
-		margin: var(--space-1) 0 0;
+		margin: 2px 0 0;
 		color: var(--muted);
 	}
 
 	.brief-label {
 		color: var(--muted);
 		font-size: var(--text-caption);
-		font-weight: 600;
+		font-weight: 550;
 	}
 
 	.topics {
@@ -163,18 +161,31 @@
 	}
 
 	.topics li {
-		padding: 2px var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		padding: 0 6px;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-sm);
 		color: var(--muted);
 		font-size: var(--text-caption);
+		line-height: 18px;
 	}
 
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2);
+		gap: var(--space-1);
+	}
+
+	/* Narrow phones: the Discuss button shows its icon and count; the word stays for screen readers. */
+	@media (width < 420px) {
+		.dword {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
 	}
 
 	.spacer {
@@ -185,18 +196,22 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		min-height: 36px;
+		min-height: var(--control-sm);
 		padding: 0 var(--space-3);
+		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-button);
-		background: var(--fill);
 		color: var(--text);
-		font-size: var(--text-caption);
-		font-weight: 500;
+		font-size: var(--text-secondary);
+		font-weight: 550;
 		text-decoration: none;
 	}
 
+	.ext :global(svg) {
+		color: var(--muted);
+	}
+
 	.ext:hover {
-		background: var(--hover);
+		border-color: var(--muted);
 	}
 
 	.ext:active {
@@ -206,8 +221,8 @@
 	.icon {
 		display: grid;
 		place-items: center;
-		width: var(--tap);
-		height: var(--tap);
+		width: 36px;
+		height: 36px;
 		border: 0;
 		border-radius: var(--radius-button);
 		background: transparent;
@@ -232,12 +247,24 @@
 		justify-content: space-between;
 		gap: var(--space-2);
 		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		color: var(--muted);
 		font-size: var(--text-secondary);
 	}
 
 	.why p {
 		margin: 0;
+	}
+
+	@media (pointer: coarse) {
+		.ext {
+			min-height: var(--tap);
+		}
+
+		.icon {
+			width: var(--tap);
+			height: var(--tap);
+		}
 	}
 </style>

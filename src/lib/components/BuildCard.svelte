@@ -133,10 +133,19 @@
 		font-weight: 500;
 	}
 
+	/* Launched gets the one terracotta signal on the card: a small square before the word. */
 	.status.launched {
-		border-color: transparent;
-		background: var(--tone-terracotta);
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
 		color: var(--text);
+	}
+
+	.status.launched::before {
+		width: 6px;
+		height: 6px;
+		background: var(--accent);
+		content: '';
 	}
 
 	.status.wip {

@@ -115,7 +115,7 @@
 		gap: var(--space-1);
 		padding: var(--space-3);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 	}
 
 	.news a {

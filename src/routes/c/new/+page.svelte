@@ -381,7 +381,7 @@
 		gap: var(--space-2);
 		padding: var(--space-3);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 	}
 
 	.rule-list {

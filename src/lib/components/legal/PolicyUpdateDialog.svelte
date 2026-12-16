@@ -62,9 +62,8 @@
 	.policy {
 		width: min(100% - 2 * var(--space-4), 520px);
 		padding: var(--space-5);
-		border: 0;
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		color: var(--text);
 	}
 

@@ -447,9 +447,8 @@
 	.suggest button {
 		min-height: var(--tap);
 		padding: 0 var(--space-3);
-		border: 0;
-		border-radius: var(--radius-full);
-		background: var(--raised);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		color: var(--text);
 		font: inherit;
 		cursor: pointer;

@@ -264,8 +264,8 @@
 		align-items: center;
 		min-height: 32px;
 		padding: 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--surface);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		color: var(--text);
 		font-size: var(--text-secondary);
 		text-decoration: none;
@@ -282,7 +282,7 @@
 		gap: var(--space-1);
 		padding: var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		color: var(--text);
 		text-decoration: none;
 	}

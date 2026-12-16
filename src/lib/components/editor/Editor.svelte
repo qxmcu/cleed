@@ -718,7 +718,7 @@
 	.community-rules {
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 		font-size: var(--text-secondary);
 	}
 
@@ -743,7 +743,7 @@
 		gap: var(--space-1);
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 	}
 
 	.link-preview {
@@ -751,7 +751,7 @@
 		gap: var(--space-1);
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		overflow-wrap: anywhere;
 	}
 
@@ -784,7 +784,7 @@
 		min-height: 120px;
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		overflow-wrap: anywhere;
 	}
 

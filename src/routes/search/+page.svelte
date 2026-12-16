@@ -256,7 +256,9 @@
 <style>
 	.search-page {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
+		min-width: 0;
 	}
 
 	h1 {
@@ -287,8 +289,8 @@
 		flex: 1;
 		min-width: 0;
 		min-height: var(--tap);
-		padding: 0 var(--space-3) 0 calc(var(--space-3) * 2 + 20px);
-		border: 0;
+		padding: 0 var(--space-3) 0 calc(var(--space-3) * 2 + 18px);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-input);
 		background: var(--well);
 		color: var(--text);
@@ -296,14 +298,29 @@
 		font-size: var(--text-body);
 	}
 
+	input:focus {
+		border-color: var(--accent-text);
+		outline: none;
+	}
+
+	.box :global(button) {
+		flex: none;
+	}
+
 	.suggest,
 	.hits,
 	.recent ul {
 		display: grid;
-		gap: var(--space-1);
 		margin: 0;
 		padding: 0;
+		border-top: 1px solid var(--rule);
 		list-style: none;
+	}
+
+	.suggest li,
+	.hits li,
+	.recent li {
+		border-bottom: 1px solid var(--rule);
 	}
 
 	.suggest a,
@@ -312,9 +329,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		min-height: var(--tap);
-		padding: 0 var(--space-3);
-		border-radius: var(--radius-button);
-		background: var(--surface);
+		padding: 0 var(--space-2);
 		color: var(--text);
 		text-decoration: none;
 	}
@@ -322,9 +337,7 @@
 	.hit {
 		display: grid;
 		gap: var(--space-1);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--surface);
+		padding: var(--space-3) var(--space-2);
 		color: var(--text);
 		text-decoration: none;
 		overflow-wrap: anywhere;

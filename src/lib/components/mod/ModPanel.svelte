@@ -752,7 +752,7 @@
 	.block {
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		min-width: 0;
 	}
 
@@ -791,8 +791,8 @@
 		align-items: center;
 		min-height: 24px;
 		padding: 0 var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		color: var(--text);
 		font-size: var(--text-caption);
 	}
@@ -956,7 +956,7 @@
 	textarea {
 		min-height: var(--tap);
 		padding: var(--space-2) var(--space-3);
-		border: 0;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-input);
 		background: var(--well);
 		color: var(--text);

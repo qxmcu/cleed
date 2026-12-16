@@ -36,8 +36,8 @@
 		gap: var(--space-2);
 		min-height: 30px;
 		padding: 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		color: var(--muted);
 		font-size: var(--text-caption);
 		font-weight: 500;

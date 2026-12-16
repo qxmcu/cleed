@@ -199,7 +199,7 @@
 		align-items: start;
 		padding: var(--space-3);
 		border-radius: var(--radius-card);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 	}
 
 	.rank {

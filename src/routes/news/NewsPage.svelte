@@ -175,7 +175,7 @@
 
 	h1 {
 		margin: 0;
-		font-family: var(--font-heading);
+		font-size: var(--text-page-title);
 	}
 
 	.chips {
@@ -192,11 +192,11 @@
 		flex: none;
 		align-items: center;
 		gap: var(--space-1);
-		min-height: 36px;
+		min-height: var(--control-sm);
 		padding: 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--fill);
-		color: var(--text);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-button);
+		color: var(--muted);
 		font-size: var(--text-caption);
 		font-weight: 500;
 		text-decoration: none;
@@ -206,11 +206,12 @@
 	.chip::before {
 		content: '';
 		position: absolute;
-		inset: -4px 0;
+		inset: -7px 0;
 	}
 
 	.chip:hover {
-		background: var(--hover);
+		border-color: var(--muted);
+		color: var(--text);
 	}
 
 	.chip:active {
@@ -218,15 +219,17 @@
 	}
 
 	.chip.selected {
-		background: var(--selected);
-		font-weight: 600;
+		border-color: var(--text);
+		background: var(--raised);
+		color: var(--text);
+		font-weight: 550;
 	}
 
 	.list {
 		display: grid;
-		gap: var(--space-3);
 		margin: 0;
 		padding: 0;
+		border-top: 1px solid var(--rule);
 		list-style: none;
 	}
 </style>

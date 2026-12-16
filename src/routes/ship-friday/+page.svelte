@@ -140,7 +140,7 @@
 	.how {
 		padding: var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 	}
 
 	.how ol {

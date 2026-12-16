@@ -31,7 +31,7 @@
 		margin-top: var(--space-3);
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 		color: var(--text);
 		text-decoration: none;
 	}

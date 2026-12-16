@@ -1147,7 +1147,6 @@
 		overflow-wrap: anywhere;
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
-		background: var(--surface);
 		color: var(--text);
 		font-size: var(--text-secondary);
 		text-decoration: none;

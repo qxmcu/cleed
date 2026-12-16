@@ -129,7 +129,7 @@
 		justify-content: center;
 		gap: var(--space-2);
 		min-height: 88px;
-		border: 0;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
 		background: var(--well);
 		color: var(--muted);

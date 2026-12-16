@@ -179,7 +179,7 @@
 		min-height: var(--tap);
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 		color: var(--muted);
 	}
 
@@ -213,8 +213,8 @@
 		gap: var(--space-1);
 		min-height: 36px;
 		padding: 0 var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		color: var(--text);
 		font-size: var(--text-caption);
 		font-weight: 500;

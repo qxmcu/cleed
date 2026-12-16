@@ -372,8 +372,8 @@
 		align-items: center;
 		min-height: var(--tap);
 		padding: 0 var(--space-4);
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		color: var(--text);
 		text-decoration: none;
 		white-space: nowrap;
@@ -411,7 +411,7 @@
 		grid-template-columns: var(--tap) 1fr;
 		align-items: start;
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 	}
 
 	.list li.current {
@@ -458,8 +458,8 @@
 
 	.tag {
 		padding: 0 var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		font-size: var(--text-caption);
 	}
 
@@ -496,7 +496,7 @@
 
 	.rule select {
 		min-height: 36px;
-		border: 0;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-input);
 		background: var(--well);
 		color: var(--text);

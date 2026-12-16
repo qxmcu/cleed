@@ -61,7 +61,7 @@
 	li {
 		padding: var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		display: grid;
 		gap: var(--space-2);
 	}

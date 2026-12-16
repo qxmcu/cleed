@@ -64,12 +64,14 @@
 		fill: var(--surface);
 	}
 
+	/* The member's motif, kept quiet so the cover reads as texture, not decoration. */
 	g {
 		fill: var(--accent);
+		opacity: 0.4;
 	}
 
 	g.alt {
-		opacity: 0.6;
+		opacity: 0.22;
 	}
 
 	.hole {

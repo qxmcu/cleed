@@ -235,7 +235,7 @@
 	.link {
 		min-height: var(--tap);
 		padding: 0 var(--space-3);
-		border: 0;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-input);
 		background: var(--well);
 		color: var(--text);

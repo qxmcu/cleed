@@ -50,7 +50,7 @@
 		min-height: 20px;
 		padding: 0 6px;
 		border-radius: var(--radius-sm);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 		font-size: var(--text-caption);
 		cursor: default;
 	}

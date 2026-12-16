@@ -127,7 +127,7 @@
 	.form {
 		margin-top: var(--space-6);
 		padding: var(--space-4);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
 	}
 

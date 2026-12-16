@@ -363,7 +363,7 @@
 
 	form {
 		padding: var(--space-3);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-card);
 	}
 

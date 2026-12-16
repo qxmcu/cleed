@@ -155,8 +155,8 @@
 
 	.topics li {
 		padding: 2px var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--fill);
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
 		color: var(--muted);
 		font-size: var(--text-caption);
 	}
@@ -165,7 +165,7 @@
 		margin: 0;
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 		color: var(--muted);
 		font-size: var(--text-secondary);
 	}
@@ -174,7 +174,7 @@
 		margin: 0;
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 		font-size: var(--text-secondary);
 	}
 
@@ -196,7 +196,7 @@
 	.brief {
 		padding: var(--space-3);
 		border-radius: var(--radius-input);
-		background: var(--fill);
+		border: 1px solid var(--rule);
 	}
 
 	.brief p {
@@ -261,7 +261,7 @@
 		gap: var(--space-1);
 		padding: var(--space-3);
 		border-radius: var(--radius-card);
-		background: var(--surface);
+		border: 1px solid var(--rule);
 		color: var(--text);
 		text-decoration: none;
 	}
