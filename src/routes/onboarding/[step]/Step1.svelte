@@ -10,6 +10,7 @@
 	import { api } from '#lib/client/api.ts';
 	import { handleProblem } from '#lib/shared/handle.ts';
 	import { ageBand, ageFromBirthYm } from '#lib/shared/age.ts';
+	import { POLICY } from '#lib/shared/policy.ts';
 	import { submitStep } from './steps.ts';
 
 	const PROVIDER_NAMES: Record<string, string> = {
@@ -232,7 +233,7 @@
 			</ul>
 			<Checkbox bind:checked={terms} required error={errors.terms}>
 				I agree to the <a href="/legal/terms" target="_blank" rel="noopener">
-					Terms of Service (v1.0)
+					Terms of Service (v{POLICY.terms.current})
 				</a>
 			</Checkbox>
 		</section>
