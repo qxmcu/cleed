@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// System pages (spec: System pages and global states): shell + illustration + one sentence + a way forward.
+// System pages (spec: System pages and global states): shell + one sentence + a way forward.
 
 test('unknown URL: 404 inside the shell', async ({ page }) => {
 	const res = await page.goto('/this/does/not/exist');
