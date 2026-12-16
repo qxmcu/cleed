@@ -1,5 +1,5 @@
 // Communities (Phase 7): the ten official communities, directory and page, join/leave/mute and
-// notification level, posting rules, creating one behind COMMUNITY_CREATE_OPEN with the
+// notification level, posting rules, creating one (any member, one a day, 3 owned) with the
 // Moderator Agreement (flow 9), its rules in the AI rubric, mods limited to their community, and
 // community posts optionally in the main feed.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -199,28 +199,68 @@ describe('posting in a community', () => {
 });
 
 describe('creating a community (flow 9)', () => {
-	it('is admin-only while the flag is off and members see why', async () => {
-		const builder = await createUser(env, { isBuilder: true, karma: 500 });
-		const list = await (await call('GET', '/communities', { cookie: builder.cookie })).data();
-		expect(list.create).toEqual({ ok: false, reason: 'Only official communities for now.' });
-		const res = await call('POST', '/communities', { cookie: builder.cookie, body: validCreate() });
-		expect(res.status).toBe(403);
+	it('any member can create one: no karma, account age or Builder status needed', async () => {
+		const list = await (await call('GET', '/communities')).data();
+		expect(list.create).toEqual({ ok: false, reason: 'Sign in to create a community.' });
+
+		const fresh = await createUser(env, { isBuilder: false, karma: 0 });
+		expect(
+			(await (await call('GET', '/communities', { cookie: fresh.cookie })).data()).create
+		).toEqual({ ok: true, reason: null });
+		const res = await call('POST', '/communities', {
+			cookie: fresh.cookie,
+			body: validCreate({ name: 'Fresh Start', slug: 'fresh-start' })
+		});
+		expect(res.status).toBe(201);
 	});
 
-	it('with the flag on: eligibility, the unticked Moderator Agreement, then owner, rules and consent', async () => {
-		const { env: open, dispose: close } = await createTestEnv({ COMMUNITY_CREATE_OPEN: 'true' });
+	it('a teen can create one, but it can never allow Mature posts', async () => {
+		const teen = await createUser(env, { ageBand: '14-17' });
+		const mature = await call('POST', '/communities', {
+			cookie: teen.cookie,
+			body: validCreate({ name: 'Teen Mature', slug: 'teen-mature', mature: true })
+		});
+		expect(mature.status).toBe(400);
+		const ok = await call('POST', '/communities', {
+			cookie: teen.cookie,
+			body: validCreate({ name: 'Teen Makers', slug: 'teen-makers' })
+		});
+		expect(ok.status).toBe(201);
+	});
+
+	it('one new community a day, and at most 3 owned', async () => {
+		const maker = await createUser(env);
+		const first = await call('POST', '/communities', {
+			cookie: maker.cookie,
+			body: validCreate({ name: 'Daily One', slug: 'daily-one' })
+		});
+		expect(first.status).toBe(201);
+		const second = await call('POST', '/communities', {
+			cookie: maker.cookie,
+			body: validCreate({ name: 'Daily Two', slug: 'daily-two' })
+		});
+		expect(second.status).toBe(429);
+		expect((await second.data()).error.message).toBe('You can create one community a day.');
+
+		// Two older communities bring the total to 3: the cap applies even after a day.
+		const old = Date.now() - 3 * 86_400_000;
+		for (const slug of ['old-one', 'old-two'])
+			await env.DB.prepare(
+				`INSERT INTO communities (id, slug, name, category, banner, owner_id, is_official, allow_mature,
+				                          allowed_flairs, allowed_types, member_count, created_at, visibility)
+				 VALUES (?, ?, ?, 'programming', '{"color":"olive","motif":"leaf"}', ?, 0, 0, '[]', '[]', 1, ?, 'public')`
+			)
+				.bind('c_' + slug, slug, slug, maker.id, old)
+				.run();
+		const listed = await (await call('GET', '/communities', { cookie: maker.cookie })).data();
+		expect(listed.create).toEqual({ ok: false, reason: 'You own 3 communities already.' });
+	});
+
+	it('the unticked Moderator Agreement, then owner, rules and consent', async () => {
+		const { env: open, dispose: close } = await createTestEnv();
 		try {
 			const c2 = apiClient(open);
-			const newbie = await createUser(open, { isBuilder: true, karma: 50 });
-			expect(
-				(await c2('POST', '/communities', { cookie: newbie.cookie, body: validCreate() })).status
-			).toBe(403);
-			const teen = await createUser(open, { isBuilder: true, karma: 500, ageBand: '14-17' });
-			expect(
-				(await c2('POST', '/communities', { cookie: teen.cookie, body: validCreate() })).status
-			).toBe(403);
-
-			const owner = await createUser(open, { isBuilder: true, karma: 500 });
+			const owner = await createUser(open);
 			const noAgree = await c2('POST', '/communities', {
 				cookie: owner.cookie,
 				body: validCreate({ moderatorAgreement: false })
@@ -249,8 +289,9 @@ describe('creating a community (flow 9)', () => {
 			const res = await c2('POST', '/communities', { cookie: owner.cookie, body: validCreate() });
 			expect(res.status).toBe(201);
 			expect((await res.data()).url).toBe('/c/rust-india');
+			const second = await createUser(open);
 			expect(
-				(await c2('POST', '/communities', { cookie: owner.cookie, body: validCreate() })).status
+				(await c2('POST', '/communities', { cookie: second.cookie, body: validCreate() })).status
 			).toBe(409);
 			const consent = await open.DB.prepare(
 				"SELECT version, action FROM consents WHERE user_id = ? AND type = 'moderator_agreement'"

@@ -196,7 +196,7 @@ Communities (`cleed.tld/c/slug`) are like subreddits: their own feed, rules and 
 | Stage | Who can create | Communities |
 | --- | --- | --- |
 | Launch | Only you | 5–6 official ones you seed, e.g. c/kerala-builders, c/student-projects, c/ai-tools, c/gamedev, c/design |
-| After 500 weekly actives | Builders with 100+ karma and 30+ days on Cleed; max 3 owned each | Anyone's |
+| From 16 Dec 2026 (changed from "after 500 weekly actives") | Any member who can post; one a day, max 3 owned each | Anyone's |
 
 **What a community gets**
 
@@ -589,7 +589,7 @@ The biggest risk is still too few active posters, not technology. Each risk belo
 | Risk | Likelihood | Fallback |
 | --- | --- | --- |
 | Too few people posting after launch | High | Start narrow (Kerala and Indian student builders), the portfolio hook, guaranteed feedback, your weekly community time |
-| Communities split a small crowd | High if opened early | Only official communities until 500 weekly actives |
+| Communities split a small crowd | High if opened early | Opened early on purpose (16 Dec 2026) to get people engaging; one a day and max 3 owned limit the spread; revisit if many communities stay empty |
 | Members block or ignore push | Medium | Ask only after the first post; offer Telegram and Discord; the in-site bell always works |
 | Feedback loop gamed with low-effort reviews | Medium | 40-character minimums, the Helpful mark, AI check for zero-effort reviews |
 | AI false positives annoy members | Medium | Labels never ban; one-click appeal; tune the rubric when overturns pass 5% |

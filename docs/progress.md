@@ -3,6 +3,7 @@
 Updated by the AI coding agent at the end of every task.
 
 ## Done
+- **Community creation open to members (16 Dec 2026):** any member who can post may create a community; the `COMMUNITY_CREATE_OPEN` flag and the Builder, 100-karma and 30-day rules are removed (john). Limits: one new community a day (archived ones count), up to 3 live communities owned, the usual write rate limit, and teens can't create communities that allow Mature posts. The Moderator Agreement is still required and recorded, and posts in new communities go through the same moderation. Tests: `tests/api/communities.test.ts`, `tests/e2e/communities.test.ts`.
 - **Site-wide redesign (16 Dec 2026):** a quiet, plain web-tool look replaces the paper-cut style everywhere (design rules in `CLAUDE.md` › Design and `docs/build-spec.md` › Design tokens and components).
   - One dark theme (`src/lib/styles/tokens.css`); the theme switcher, the Paper theme, the `cleed_theme` cookie, the "/" search shortcut and the keyboard shortcuts dialog are removed. Geist Sans (self-hosted) for headings, Inter for the rest, the system monospace only for code. Hairline borders, 2–3 px radii; the primary button is a light fill with dark text, secondary buttons are bordered; terracotta is kept for small signals. Stylelint rejects raw hex outside `tokens.css`, shadows, gradients, and text in the canvas or well colour.
   - Shell: collapsible desktop left nav and a foldable "Your communities" list (essential cookies `cleed_nav`, `cleed_nav_communities`); a narrower search field; a two-column footer with the legal links. Onboarding runs in a focused frame: wordmark only, no navigation, search, banners or footer on any width.
@@ -398,7 +399,6 @@ All eleven items in `docs/last-minute-add-ons.md`, in one PR (migration `0011_ad
 - Tests use the stub server; no localhost OAuth apps.
 
 ## In progress
-- Communities: flip `COMMUNITY_CREATE_OPEN` to `"true"` when member-created communities should open (the blueprint suggests after 500 weekly actives).
 - News: the first ingest run (13 Dec 2026) stored items from 15 sources. PIB returns HTTP 403 to GitHub's runners and needs another feed address or a disable on `/admin/news-sources`. arXiv cs.AI and cs.CR returned empty feeds (arXiv publishes no announcements at weekends); Mozilla Hacks had nothing newer than 30 days. Tier B items beyond 10 per call were stored without a brief in that run; ingest now stores at most 10 new Tier B items per call (the rest wait for the next run) and spends spare brief capacity on older items that have none.
 - Push on Android Chrome: not solved yet. `VAPID_PRIVATE_KEY` is set in production; the UI now shows a short error code to narrow it down. Real delivery on a phone still needs a check, and `wrangler tail` needs a Cloudflare API token, which the build session does not have.
 - Teen sign-up is on in production (john, 13 Dec 2026). The Rule 10 parental verification step is still the stub in `ParentVerifier`; a provider has to be chosen before 14 May 2027, when the DPDP rule applies.

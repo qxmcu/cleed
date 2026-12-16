@@ -63,7 +63,6 @@ describe('post flairs', () => {
 	});
 
 	it('a new community gets the defaults too', async () => {
-		env.COMMUNITY_CREATE_OPEN = 'true';
 		const res = await call('POST', '/communities', {
 			cookie: admin.cookie,
 			body: {

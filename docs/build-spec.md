@@ -51,7 +51,7 @@ These are all of Cleed's routes. Visibility: **Public** = anyone, including sign
 | `/c/:slug/about` | Rules, mods, modlog link | Public |
 | `/c/:slug/modlog` | Community modlog | Public |
 | `/c/:slug/mod` | Community mod queue + settings | Mod of that community |
-| `/c/new` | Create community | Builder, 100+ karma, 30+ days |
+| `/c/new` | Create community | Any member who can post (one a day, up to 3 owned) |
 | `/news`, `/news/for-you` | News list | Public (For you: Member) |
 | `/news/:id/:slug` | News item: reader (Tier A) or brief (Tier B) + discussions | Public |
 | `/stack/:tag` | Builds using a tool | Public |
@@ -386,7 +386,7 @@ LinkedIn's sign-in shares only name, email and photo, so the import uses the mem
 
 ### Communities directory (`/c`)
 
-Search box, sort (Most active, Newest, A–Z), category chips, and community cards (banner, name, one-liner, member count, posts this week, Join button). A "Create a community" button shows for eligible members; others see why they can't yet ("Needs 100 karma and 30 days").
+Search box, sort (Most active, Newest, A–Z), category chips, and community cards (banner, name, one-liner, member count, posts this week, Join button). A "Create a community" button shows for eligible members; others see why they can't yet ("You can create one community a day." or "You own 3 communities already.").
 
 ### Community page (`/c/:slug`)
 
@@ -632,7 +632,7 @@ Report dialog → reason + note → weighted by reporter trust → queue (three 
 
 **9. Create a community**
 
-Eligibility check → `/c/new` form → preview → accept Moderator Agreement → created with the creator as owner → its rules added to the AI rubric for its posts.
+Eligibility check (opened to any member who can post on 16 Dec 2026, john: one new community a day, up to 3 owned, teens can't allow Mature) → `/c/new` form → preview → accept Moderator Agreement → created with the creator as owner → its rules added to the AI rubric for its posts.
 
 **10. Turn on push**
 
@@ -665,7 +665,7 @@ The server checks every row of this table on every request; the UI only hides wh
 | Give feedback | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Enter Ship Friday | — | Builder teens | — | ✓ with 2 helpful reviews that week | ✓ same rule | ✓ same rule |
 | Join communities, follow, bookmark | — | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Create a community | — | — | — | 100+ karma, 30+ days, max 3 | same | ✓ |
+| Create a community | — | ✓ no Mature communities; one a day, max 3 | one a day, max 3 | same | same | ✓ |
 | Remove posts, pin, lock, ban in a community | — | — | — | — | That community only | ✓ everywhere |
 | See AI labels on a post | — | Own posts | Own posts | Own posts | Their community | ✓ |
 | Site-wide actions (remove, warn, cool-off, ban) | — | — | — | — | — | ✓ |
