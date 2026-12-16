@@ -144,9 +144,10 @@ svg.i.lg { width: 18px; height: 18px; }
 	outline: 1px solid var(--rule);
 	min-height: 80vh;
 }
-.frame[data-w='1440'] { max-width: 1440px; }
-.frame[data-w='768'] { max-width: 768px; }
-.frame[data-w='360'] { max-width: 360px; }
+.frame[data-w='1440'] { width: 1440px; }
+.frame[data-w='768'] { width: 768px; }
+.frame[data-w='360'] { width: 360px; }
+.pv-stage { overflow-x: auto; }
 .screen[hidden] { display: none !important; }
 
 /* ───────────────────────── Controls ───────────────────────── */
@@ -258,14 +259,24 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 .wordmark .dot { color: var(--accent-text); }
 .search {
 	display: none;
-	flex: 1; max-width: 420px; margin: 0 auto;
 	align-items: center; gap: var(--space-2);
-	height: 34px; padding: 0 var(--space-3);
-	border: 1px solid var(--rule); border-radius: var(--radius);
-	background: var(--well); color: var(--muted);
-	font-size: var(--text-small);
+	width: 100%; max-width: 300px; height: 32px;
+	margin-left: var(--space-3);
+	padding: 0 var(--space-3);
+	border: 1px solid transparent; border-radius: var(--radius);
+	background: var(--surface); color: var(--muted);
+	cursor: text;
 }
-.search:hover { border-color: var(--rule-strong); }
+.search:hover { background: var(--raised); }
+.search:focus-within { background: var(--well); border-color: var(--accent-text); color: var(--text); }
+.search input {
+	flex: 1; min-width: 0; height: 100%;
+	border: 0; padding: 0; background: none;
+	color: var(--text); font: 400 var(--text-small)/1 var(--font-body);
+}
+.search input:focus-visible { outline: none; }
+.search input::placeholder { color: var(--muted); }
+.search input::-webkit-search-cancel-button { display: none; }
 .topbar .right { display: flex; align-items: center; gap: var(--space-1); margin-left: auto; }
 .topbar .new { display: none; }
 .topbar .search-narrow { display: inline-grid; }
@@ -358,20 +369,32 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 
 /* ───────────────────────── Landing ───────────────────────── */
 .landing { display: grid; gap: var(--space-7); max-width: 1080px; margin: 0 auto; padding: var(--space-7) var(--space-4) var(--space-7); }
-.intro { display: grid; gap: var(--space-4); max-width: 620px; }
-.intro p { color: var(--muted); }
-.intro .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
-.sec { display: grid; gap: var(--space-3); }
-.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--rule); }
-.sec-head .aside { color: var(--muted); font-size: var(--text-small); }
-.sec-head a { color: var(--muted); font-size: var(--text-small); }
+.intro { display: grid; gap: var(--space-4); max-width: 640px; }
+.intro p { color: var(--muted); font-size: 16px; }
+.intro .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
+.intro .btn { min-height: 40px; padding: 0 var(--space-5); font-size: 14px; }
+.intro .btn::after { inset: -2px 0; }
 
-.board { display: grid; }
-.board li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--rule); }
-.board .pos { color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--text-small); }
-.board .name { font-weight: 600; text-decoration: none; }
-.board .name:hover { text-decoration: underline; text-decoration-color: var(--accent-text); }
-.board .by { color: var(--muted); font-size: var(--text-small); }
+.row { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--rule); }
+.row > h2 { font-size: var(--text-h3); }
+.row-body { display: grid; gap: var(--space-4); min-width: 0; max-width: 640px; }
+.row-body > p { color: var(--muted); }
+.row-body .more { font-size: var(--text-small); }
+
+.whats { display: grid; margin: 0; }
+.whats > div { display: grid; gap: 2px; padding: var(--space-3) 0; border-bottom: 1px solid var(--rule); }
+.whats > div:first-child { padding-top: 0; }
+.whats > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.whats dt { font-weight: 600; font-size: var(--text-body); }
+.whats dd { margin: 0; color: var(--muted); }
+
+.specimen { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); }
+.specimen .cap { color: var(--muted); font-size: var(--text-caption); }
+.scale { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; gap: var(--space-3); font-size: var(--text-small); }
+.scale .dots { display: flex; gap: 6px; }
+.scale .dots span { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); color: var(--muted); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.scale .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.scale .opts span { display: inline-flex; align-items: center; min-height: 26px; padding: 0 var(--space-3); border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); color: var(--muted); font-size: var(--text-caption); }
 
 .blocks { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
 .block { display: grid; gap: var(--space-2); align-content: start; text-decoration: none; color: inherit; }
@@ -391,21 +414,32 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 .block .title { font-family: var(--font-heading); font-size: var(--text-h3); font-weight: 600; letter-spacing: -0.01em; }
 .block:hover .title { text-decoration: underline; text-decoration-color: var(--accent-text); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .block .meta { color: var(--muted); font-size: var(--text-caption); }
-
 .screen[data-quiet='true'] .live-only { display: none; }
+
+/* Site footer (signed-out pages and phones) */
+.site-footer { display: grid; gap: var(--space-6); padding: var(--space-6) var(--space-4) var(--space-5); border-top: 1px solid var(--rule); font-size: var(--text-small); }
+.f-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
+.f-brand { grid-column: 1 / -1; }
+.f-brand .wordmark { font-size: 17px; }
+.f-col h2 { margin-bottom: var(--space-3); font-family: var(--font-body); font-size: var(--text-caption); font-weight: 600; color: var(--text); letter-spacing: 0; }
+.f-col ul { display: grid; gap: var(--space-2); }
+.f-col a { color: var(--muted); text-decoration: none; }
+.f-col a:hover { color: var(--text); text-decoration: underline; text-decoration-color: var(--rule-strong); }
+.f-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--rule); color: var(--muted); font-size: var(--text-caption); }
 
 @container app (min-width: 768px) {
 	.landing { padding: var(--space-8) var(--space-5) var(--space-7); }
 	.blocks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.block .face { aspect-ratio: 4 / 3; }
-	.board li { grid-template-columns: 40px minmax(0, 1fr) auto; }
+	.row { grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-6); }
+	.site-footer { padding: var(--space-7) var(--space-5) var(--space-5); }
+	.f-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+	.f-brand { grid-column: auto; }
 }
 @container app (min-width: 1200px) {
-	.landing { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--space-7); row-gap: var(--space-7); padding-inline: var(--space-6); }
-	.intro { grid-column: 1; align-self: start; }
-	.sec.sf { grid-column: 2; align-self: start; }
-	.screen[data-quiet='true'] .landing { grid-template-columns: minmax(0, 1fr); }
-	.sec.built { grid-column: 1 / -1; }
+	.landing { padding-inline: var(--space-6); }
+	.row { grid-template-columns: 280px minmax(0, 1fr); }
+	.site-footer { padding-inline: var(--space-6); }
 }
 
 /* ───────────────────────── Feed ───────────────────────── */
@@ -433,9 +467,21 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 .tabs [aria-current='page']::after, .tabs [aria-selected='true']::after {
 	content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent);
 }
-.filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
-.filters { min-width: 0; }
-.filters .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; max-width: 100%; }
+.feedhead { border-bottom: 1px solid var(--rule); }
+.feedhead .tabs { border-bottom: 0; }
+.filterbar { display: flex; align-items: center; gap: var(--space-3); min-width: 0; margin-top: calc(-1 * var(--space-2)); }
+.flairs { display: flex; flex: 1; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.flair-opt {
+	position: relative; flex: none;
+	min-height: 30px; padding: 0 10px;
+	border: 0; border-radius: var(--radius-sm);
+	background: none; color: var(--muted);
+	font: 500 var(--text-small)/1 var(--font-body); white-space: nowrap; cursor: pointer;
+}
+.flair-opt::after { content: ''; position: absolute; inset: -7px 0; }
+.flair-opt:hover { color: var(--text); }
+.flair-opt[aria-pressed='true'] { background: var(--raised); color: var(--text); }
+.toggle.mini { flex: none; gap: 6px; font-size: var(--text-caption); white-space: nowrap; padding-left: var(--space-3); border-left: 1px solid var(--rule); border-radius: 0; min-height: 24px; }
 .feed > * { min-width: 0; }
 
 .posts { display: grid; border-top: 1px solid var(--rule); }
@@ -489,6 +535,9 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 }
 @container app (min-width: 768px) {
 	.phone-links { display: none; }
+	.flairs { flex-wrap: wrap; overflow: visible; row-gap: 4px; }
+	.filterbar { align-items: flex-start; }
+	.toggle.mini { margin-top: 3px; }
 }
 
 /* ───────────────────────── Build detail ───────────────────────── */
@@ -585,8 +634,8 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 	</div>
 	<div class="pv-group" role="group" aria-label="Landing data" id="pv-landing-data">
 		<span class="lbl">Landing data</span>
-		<button type="button" data-quiet="false" aria-pressed="true">3+ real entries</button>
-		<button type="button" data-quiet="true" aria-pressed="false">Quiet week</button>
+		<button type="button" data-quiet="true" aria-pressed="true">No users yet</button>
+		<button type="button" data-quiet="false" aria-pressed="false">With real posts</button>
 	</div>
 	<p class="pv-note">Sample names and numbers are for this preview only.</p>
 </div>
@@ -595,13 +644,13 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 <div class="frame" data-w="fit">
 
 <!-- ═══════════════ 1. Landing (signed out) ═══════════════ -->
-<div class="screen" data-screen="landing" data-quiet="false">
+<div class="screen" data-screen="landing" data-quiet="true">
 	<header class="topbar">
 		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
-		<label class="search"><i data-i="search"></i><span>Search builds, people, communities</span></label>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
 		<div class="right">
 			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
-			<a class="btn sm" href="#">Sign in</a>
+			<a class="btn sm ghost" href="#">Sign in</a>
 		</div>
 	</header>
 
@@ -609,72 +658,122 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 		<section class="intro" aria-labelledby="intro-title">
 			<h1 id="intro-title">Cleed is where builders post what they’re making and get feedback from other builders.</h1>
 			<p>
-				Each build gets a page with its links, stack and devlogs, and reviews scored on idea, design,
-				execution and usefulness. Your builds and work history make up a portfolio you can share.
+				Post a build, keep a devlog while you work on it, and get reviews from people who build
+				things too. What you post adds up to a portfolio you can share.
 			</p>
 			<div class="actions">
-				<a class="btn primary" href="#">Sign in</a>
+				<a class="btn primary" href="#">Join Cleed</a>
 				<a class="btn" href="#">Browse builds</a>
 			</div>
 		</section>
 
-		<section class="sec sf live-only" aria-labelledby="sf-title">
-			<div class="sec-head">
-				<h2 id="sf-title">Ship Friday</h2>
-				<a href="#">Full board</a>
+		<section class="row" aria-labelledby="whats-title">
+			<h2 id="whats-title">What’s here</h2>
+			<div class="row-body">
+				<dl class="whats">
+					<div><dt>Builds</dt><dd>A page for each project: what it does, its links and stack, who made it, and where it stands, from idea to launched.</dd></div>
+					<div><dt>Feedback</dt><dd>Reviews on a build follow the same short form, so you can compare them. The builder can reply once to each review.</dd></div>
+					<div><dt>Devlogs</dt><dd>Short posts about progress on a build. They collect on the build’s page in order, so the history stays in one place.</dd></div>
+					<div><dt>Portfolio</dt><dd>Your builds, devlogs and work history on one profile. Share it as a link or save it as a PDF. Work history can be filled in from your LinkedIn data export.</dd></div>
+					<div><dt>Communities</dt><dd>Groups around a topic, each with its own rules and moderators, for discussions and questions.</dd></div>
+					<div><dt>News</dt><dd>A page of builder news gathered from public sources, with links to the originals.</dd></div>
+				</dl>
 			</div>
-			<ol class="board" aria-label="This week’s Ship Friday entries">
-				<li><span class="pos">1</span><a class="name" href="#">Murmur</a><span class="by">@noor.builds</span></li>
-				<li><span class="pos">2</span><a class="name" href="#">Gridlock</a><span class="by">@tomas_v</span></li>
-				<li><span class="pos">3</span><a class="name" href="#">Stillframe</a><span class="by">@aki</span></li>
-			</ol>
 		</section>
 
-		<section class="sec built live-only" aria-labelledby="built-title">
-			<div class="sec-head">
-				<h2 id="built-title">Built on Cleed</h2>
-				<a href="#">Discover builds</a>
+		<section class="row" aria-labelledby="review-title">
+			<h2 id="review-title">How a review works</h2>
+			<div class="row-body">
+				<p>Every review answers the same questions. Reviewers can add a written note on top, but the scores come first, which keeps feedback specific and easy to scan.</p>
+				<div class="specimen" aria-label="The review form">
+					<div class="scale"><span>Idea</span><span class="dots"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></span></div>
+					<div class="scale"><span>Design</span><span class="dots"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></span></div>
+					<div class="scale"><span>Execution</span><span class="dots"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></span></div>
+					<div class="scale"><span>Usefulness</span><span class="dots"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></span></div>
+					<div class="scale"><span>Would you use it?</span><span class="opts"><span>Yes</span><span>Maybe</span><span>No</span></span></div>
+				</div>
 			</div>
-			<ul class="blocks">
-				<li>
-					<a class="block" href="#">
-						<span class="face">
-							<span>A self-hosted voice memo inbox. Record on your phone, it transcribes on your own machine and files each memo by topic.</span>
-							<span class="type">Build</span>
-						</span>
-						<span class="title">Murmur</span>
-						<span class="meta">Noor Haddad · 6 reviews · 48 upvotes</span>
-					</a>
-				</li>
-				<li>
-					<a class="block" href="#">
-						<span class="face">
-							<span>Week 9. Rewrote the collision step so levels with 400+ blocks stay at 60 fps on a 2018 phone. Notes on what didn’t work first.</span>
-							<span class="type">Devlog</span>
-						</span>
-						<span class="title">Gridlock, week 9: the collision rewrite</span>
-						<span class="meta">Tomás Varga · 11 comments</span>
-					</a>
-				</li>
-				<li>
-					<a class="block" href="#">
-						<span class="face">
-							<span>Turns a folder of film scans into a contact sheet you can print at A4. Runs in the browser, nothing uploaded.</span>
-							<span class="type">Build</span>
-						</span>
-						<span class="title">Stillframe</span>
-						<span class="meta">Aki Mori · 3 reviews · 21 upvotes</span>
-					</a>
-				</li>
-			</ul>
+		</section>
+
+		<section class="row" aria-labelledby="mod-title">
+			<h2 id="mod-title">Moderation</h2>
+			<div class="row-body">
+				<p>Moderation decisions are listed on a public log with the reason for each one. Anyone affected can appeal, and a person makes the final call.</p>
+				<a class="more" href="#">Read the moderation log</a>
+			</div>
+		</section>
+
+		<section class="row" aria-labelledby="who-title">
+			<h2 id="who-title">Who it’s for</h2>
+			<div class="row-body">
+				<p>Students and independent builders anywhere, aged 14 and up. Accounts for under-18s need a parent’s consent and come with extra protections. Cleed is free to use and shows no ads.</p>
+			</div>
+		</section>
+
+		<section class="row live-only" aria-labelledby="built-title">
+			<h2 id="built-title">Built on Cleed</h2>
+			<div class="row-body">
+				<ul class="blocks">
+					<li>
+						<a class="block" href="#">
+							<span class="face">
+								<span>A self-hosted voice memo inbox. Record on your phone, it transcribes on your own machine and files each memo by topic.</span>
+								<span class="type">Build</span>
+							</span>
+							<span class="title">Murmur</span>
+							<span class="meta">Noor Haddad · 6 reviews</span>
+						</a>
+					</li>
+					<li>
+						<a class="block" href="#">
+							<span class="face">
+								<span>Rewrote the collision step so levels with 400+ blocks stay at 60 fps on a 2018 phone.</span>
+								<span class="type">Devlog</span>
+							</span>
+							<span class="title">Gridlock, week 9</span>
+							<span class="meta">Tomás Varga · 11 comments</span>
+						</a>
+					</li>
+					<li>
+						<a class="block" href="#">
+							<span class="face">
+								<span>Turns a folder of film scans into a printable contact sheet. Runs in the browser, nothing uploaded.</span>
+								<span class="type">Build</span>
+							</span>
+							<span class="title">Stillframe</span>
+							<span class="meta">Aki Mori · 3 reviews</span>
+						</a>
+					</li>
+				</ul>
+			</div>
 		</section>
 	</main>
 
-	<footer class="footer">
-		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
-		<nav aria-label="Footer">
-			<a href="#">About</a><a href="#">Changelog</a><a href="#">Privacy</a><a href="#">Terms</a>
-		</nav>
+	<footer class="site-footer">
+		<div class="f-cols">
+			<div class="f-brand"><a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a></div>
+			<nav class="f-col" aria-labelledby="f-cleed">
+				<h2 id="f-cleed">Cleed</h2>
+				<ul>
+					<li><a href="#">About</a></li>
+					<li><a href="#">Changelog</a></li>
+					<li><a href="#">Browse builds</a></li>
+					<li><a href="#">News</a></li>
+				</ul>
+			</nav>
+			<nav class="f-col" aria-labelledby="f-legal">
+				<h2 id="f-legal">Legal</h2>
+				<ul>
+					<li><a href="#">Terms of Service</a></li>
+					<li><a href="#">Privacy Notice</a></li>
+					<li><a href="#">Community Guidelines</a></li>
+					<li><a href="#">Cookie Notice</a></li>
+					<li><a href="#">Grievance Officer</a></li>
+					<li><a href="#">All legal pages</a></li>
+				</ul>
+			</nav>
+		</div>
+		<div class="f-bottom"><span>© 2026 Cleed</span><span>Essential cookies only</span></div>
 	</footer>
 </div>
 
@@ -682,7 +781,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 <div class="screen" data-screen="feed" hidden>
 	<header class="topbar">
 		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
-		<label class="search"><i data-i="search"></i><span>Search builds, people, communities</span></label>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
 		<div class="right">
 			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
 			<a class="btn sm new" href="#"><i data-i="plus"></i>New</a>
@@ -721,25 +820,28 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 					<a class="btn sm" href="#"><i data-i="trophy"></i>Discover builds</a>
 				</nav>
 
-				<div class="tabs" role="tablist" aria-label="Feeds" data-tabs>
-					<button role="tab" aria-selected="false">Following</button>
-					<button role="tab" aria-selected="true">Latest</button>
-					<button role="tab" aria-selected="false">Top</button>
-					<button role="tab" aria-selected="false">Discussions</button>
+				<div class="feedhead">
+					<div class="tabs" role="tablist" aria-label="Feeds" data-tabs>
+						<button role="tab" aria-selected="false">Following</button>
+						<button role="tab" aria-selected="true">Latest</button>
+						<button role="tab" aria-selected="false">Top</button>
+						<button role="tab" aria-selected="false">Discussions</button>
+					</div>
 				</div>
 
-				<div class="filters" role="group" aria-label="Filters">
-					<div class="chips">
-						<button class="chip" type="button" aria-pressed="false">Show &amp; Tell</button>
-						<button class="chip" type="button" aria-pressed="true">Devlog</button>
-						<button class="chip" type="button" aria-pressed="false">Engineering</button>
-						<button class="chip" type="button" aria-pressed="false">Design</button>
-						<button class="chip" type="button" aria-pressed="false">AI Workflow</button>
-						<button class="chip" type="button" aria-pressed="false">Discussion</button>
-						<button class="chip" type="button" aria-pressed="false">Ask</button>
-						<button class="chip" type="button" aria-pressed="false">News</button>
+				<div class="filterbar">
+					<div class="flairs" role="group" aria-label="Filter by flair" data-flairs>
+						<button class="flair-opt" type="button" data-all aria-pressed="false">All</button>
+						<button class="flair-opt" type="button" aria-pressed="false">Show &amp; Tell</button>
+						<button class="flair-opt" type="button" aria-pressed="true">Devlog</button>
+						<button class="flair-opt" type="button" aria-pressed="false">Engineering</button>
+						<button class="flair-opt" type="button" aria-pressed="false">Design</button>
+						<button class="flair-opt" type="button" aria-pressed="false">AI Workflow</button>
+						<button class="flair-opt" type="button" aria-pressed="false">Discussion</button>
+						<button class="flair-opt" type="button" aria-pressed="false">Ask</button>
+						<button class="flair-opt" type="button" aria-pressed="false">News</button>
 					</div>
-					<button class="toggle" type="button" role="switch" aria-checked="false"><span class="track"></span>Hide Mature</button>
+					<button class="toggle mini" type="button" role="switch" aria-checked="false"><span class="track"></span>Hide Mature</button>
 				</div>
 
 				<div class="posts">
@@ -878,8 +980,9 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 				</ul>
 			</section>
 			<nav class="minilinks" aria-label="About Cleed">
-				<a href="#">About</a><a href="#">Changelog</a><a href="#">Privacy</a><a href="#">Terms</a>
+				<a href="#">About</a><a href="#">Changelog</a><a href="#">Terms</a><a href="#">Privacy</a><a href="#">Guidelines</a><a href="#">Grievance</a><a href="#">Legal</a>
 			</nav>
+			<p class="minilinks muted">© 2026 Cleed · Essential cookies only</p>
 		</aside>
 	</div>
 
@@ -896,7 +999,7 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 <div class="screen" data-screen="build" hidden>
 	<header class="topbar">
 		<a class="wordmark" href="#" aria-label="cleed. home">cleed<span class="dot">.</span></a>
-		<label class="search"><i data-i="search"></i><span>Search builds, people, communities</span></label>
+		<form class="search" role="search"><i data-i="search"></i><input type="search" placeholder="Search" aria-label="Search Cleed" /></form>
 		<div class="right">
 			<a class="icon-btn search-narrow" href="#" aria-label="Search"><i data-i="search" data-lg></i></a>
 			<a class="btn sm new" href="#"><i data-i="plus"></i>New</a>
@@ -1087,8 +1190,9 @@ button.toggle { border: 0; background: none; font: inherit; font-size: var(--tex
 				</ul>
 			</section>
 			<nav class="minilinks" aria-label="About Cleed">
-				<a href="#">About</a><a href="#">Changelog</a><a href="#">Privacy</a><a href="#">Terms</a>
+				<a href="#">About</a><a href="#">Changelog</a><a href="#">Terms</a><a href="#">Privacy</a><a href="#">Guidelines</a><a href="#">Grievance</a><a href="#">Legal</a>
 			</nav>
+			<p class="minilinks muted">© 2026 Cleed · Essential cookies only</p>
 		</aside>
 	</div>
 
@@ -1159,9 +1263,14 @@ document.querySelectorAll('[data-tabs]').forEach((tabs) => tabs.addEventListener
 	if (!t) return;
 	tabs.querySelectorAll('[role="tab"]').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
 }));
-document.querySelectorAll('button.chip').forEach((c) => c.addEventListener('click', () => {
-	c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true'));
-}));
+document.querySelectorAll('[data-flairs]').forEach((g) => {
+	const all = g.querySelector('[data-all]');
+	const opts = [...g.querySelectorAll('.flair-opt:not([data-all])')];
+	const sync = () => all.setAttribute('aria-pressed', String(!opts.some((o) => o.getAttribute('aria-pressed') === 'true')));
+	all.addEventListener('click', () => { opts.forEach((o) => o.setAttribute('aria-pressed', 'false')); sync(); });
+	opts.forEach((o) => o.addEventListener('click', () => { o.setAttribute('aria-pressed', String(o.getAttribute('aria-pressed') !== 'true')); sync(); }));
+	sync();
+});
 document.querySelectorAll('button.toggle').forEach((t) => t.addEventListener('click', () => {
 	t.setAttribute('aria-checked', String(t.getAttribute('aria-checked') !== 'true'));
 }));
