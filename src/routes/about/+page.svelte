@@ -4,7 +4,7 @@
 	let { data }: PageProps = $props();
 	const title = 'About Cleed';
 	const description =
-		'Cleed is an open-source home for student and indie builders to share projects, get feedback and build a portfolio.';
+		'Cleed is a place for student and indie builders to share projects, get feedback and build a portfolio.';
 </script>
 
 <svelte:head>
@@ -31,16 +31,12 @@
 
 	<section aria-labelledby="trust-title">
 		<h2 id="trust-title">How Cleed is run</h2>
-		<p>
-			AI labels show why a post was flagged, and people make the final moderation decisions. Cleed’s
-			code is open source.
-		</p>
+		<p>AI labels show why a post was flagged, and people make the final moderation decisions.</p>
 		<ul>
 			<li><a href="/legal/moderation">Moderation and AI transparency</a></li>
 			<li><a href="/promises">Promises</a></li>
 			<li><a href="/status">Status</a></li>
 			<li><a href="/changelog">Changelog</a></li>
-			<li><a href="https://github.com/qxmcu/cleed">GitHub</a></li>
 		</ul>
 	</section>
 </article>

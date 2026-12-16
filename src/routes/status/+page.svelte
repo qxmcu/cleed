@@ -46,8 +46,8 @@
 		{/each}
 	</ul>
 	<p class="muted">
-		Problems and fixes are posted in the <a href="/changelog">changelog</a>. To report one, use
-		<a href="https://github.com/qxmcu/cleed/issues">GitHub issues</a>.
+		Problems and fixes are posted in the <a href="/changelog">changelog</a>. To report one, contact
+		the <a href="/legal/grievance">Grievance Officer</a>.
 	</p>
 </article>
 

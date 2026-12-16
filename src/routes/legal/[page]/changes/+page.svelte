@@ -17,12 +17,6 @@
 			</li>
 		{/each}
 	</ol>
-	<p class="muted">
-		Each version is kept in the repository, so the full text of earlier versions and line-by-line
-		differences are on <a href="https://github.com/qxmcu/cleed/commits/main/legal/{data.slug}.md">
-			GitHub
-		</a>.
-	</p>
 </section>
 
 <style>
@@ -69,9 +63,5 @@
 	h2 {
 		margin: 0;
 		font-size: var(--text-small-heading);
-	}
-
-	.muted {
-		color: var(--muted);
 	}
 </style>

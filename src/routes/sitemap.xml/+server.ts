@@ -48,7 +48,6 @@ export const GET: RequestHandler = async () => {
 		{ loc: '/discover', mod: null },
 		{ loc: '/about', mod: null },
 		{ loc: '/features', mod: null },
-		{ loc: '/support', mod: null },
 		{ loc: '/promises', mod: null }
 	];
 	for (const p of posts!.results as {
