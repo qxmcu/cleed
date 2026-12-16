@@ -35,6 +35,7 @@ test('list a new build from its page, fix what the AI marks, and get a badge', a
 		await ready(a);
 		const ask = a.getByRole('dialog', { name: 'Post this on the leaderboard?' });
 		await expect(ask).toBeVisible();
+		await expect(a).toHaveURL(new RegExp(`/b/${postId}/lamp$`));
 		expect(await noOverflow(a)).toBe(true);
 		await ask.getByRole('button', { name: 'List it' }).click();
 		await expect(a).toHaveURL(new RegExp(`/discover/new\\?build=${postId}$`));

@@ -38,6 +38,11 @@ test('full review → author notified → marked Helpful → shows on the review
 	await author.page.getByLabel('One-liner').fill('A tea timer that knows your cup');
 	await author.page.getByLabel('Description').fill('Pick a tea, get a timer.');
 	await author.page.getByRole('button', { name: 'Post build' }).click();
+	// A new build's page asks about the leaderboard (Discover builds); this flow says Not now.
+	await author.page
+		.getByRole('dialog', { name: 'Post this on the leaderboard?' })
+		.getByRole('button', { name: 'Not now' })
+		.click();
 	await expect(author.page).toHaveURL(/\/b\/[0-9A-Z]{26}\/kettle$/);
 	const buildUrl = author.page.url();
 	// The author can't review their own build and sees the owner bar.

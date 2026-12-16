@@ -5,7 +5,7 @@
   the "Discussion" label, the "Join the discussion" box at the top and lock / top answer controls.
 -->
 <script lang="ts">
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll, replaceState } from '$app/navigation';
 	import {
 		Bookmark,
 		BookmarkCheck,
@@ -133,6 +133,15 @@
 		if (data.offerListing && !pushOpen && !listingAsked) {
 			listingAsked = true;
 			listingOpen = true;
+			// Asked once: the link stays clean for copying and sharing.
+			const rest = location.search
+				.slice(1)
+				.split('&')
+				.filter((p) => p && p !== 'published=1');
+			replaceState(
+				location.pathname + (rest.length ? `?${rest.join('&')}` : '') + location.hash,
+				{}
+			);
 		}
 	});
 
