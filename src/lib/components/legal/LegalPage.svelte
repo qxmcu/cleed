@@ -1,4 +1,4 @@
-<!-- A policy page: title, version, effective date, draft banner, body, changelog link. -->
+<!-- A policy page: title, version, effective date, summary, body and a changelog link. -->
 <script lang="ts">
 	import Markdown from '#lib/components/Markdown.svelte';
 	import type { LegalDoc } from '#lib/server/legal.ts';
@@ -25,9 +25,6 @@
 		Version {doc.version} · Effective {date(doc.effective)} ·
 		<a href="{base}/changes">What changed</a>
 	</p>
-	{#if doc.draft}
-		<p class="draft" role="note">DRAFT — needs legal review</p>
-	{/if}
 	<p class="summary">{doc.summary}</p>
 	<Markdown html={doc.html} />
 </article>
@@ -44,10 +41,6 @@
 	.back,
 	.meta,
 	.summary,
-	.draft {
-		margin: 0;
-	}
-
 	.back a,
 	.meta a {
 		display: inline-flex;
@@ -64,14 +57,6 @@
 	.meta {
 		color: var(--muted);
 		font-size: var(--text-secondary);
-	}
-
-	.draft {
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-card);
-		background: var(--raised);
-		color: var(--muted);
-		font-weight: 600;
 	}
 
 	.summary {

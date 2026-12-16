@@ -1,5 +1,5 @@
 // Policy pages: every page in the spec's list exists, parses, carries a version, an effective
-// date, a summary and a changelog entry, and shows the draft banner until reviewed.
+// date, a summary and a changelog entry.
 import { compareVersions, POLICY, policyOutdated } from '../../src/lib/shared/policy.ts';
 import { describe, expect, it } from 'vitest';
 import { LEGAL_ORDER, legalDoc, legalIndex, parseLegal } from '#lib/server/legal.ts';
@@ -15,7 +15,6 @@ describe('legal pages', () => {
 			expect(d!.effective).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 			expect(d!.summary.length).toBeGreaterThan(10);
 			expect(d!.changelog[0]?.version).toBe(d!.version);
-			expect(d!.draft).toBe(true);
 			expect(d!.html).not.toContain('Changelog');
 		}
 	});

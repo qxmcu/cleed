@@ -27,4 +27,4 @@ If you are not satisfied with the Grievance Officer's decision, you can appeal t
 
 ## Changelog
 
-- **1.0 (13 Dec 2026):** First draft.
+- **1.0 (13 Dec 2026):** First version.

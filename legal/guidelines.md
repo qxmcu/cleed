@@ -57,4 +57,4 @@ See [Moderation and AI Transparency](/legal/moderation) for labels, the strike l
 ## Changelog
 
 - **1.1 (13 Dec 2026):** Added Direct messages.
-- **1.0 (13 Dec 2026):** First draft.
+- **1.0 (13 Dec 2026):** First version.

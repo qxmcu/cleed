@@ -25,4 +25,4 @@ Cleed is the platform responsible under the IT Rules. Legal complaints always go
 
 ## Changelog
 
-- **1.0 (13 Dec 2026):** First draft.
+- **1.0 (13 Dec 2026):** First version.

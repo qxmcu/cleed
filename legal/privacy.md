@@ -1,26 +1,26 @@
 ---
 title: Privacy Notice
-version: 1.5
-effective: 2026-12-15
+version: 1.6
+effective: 2026-12-16
 summary: What Cleed collects, why, who processes it, how long it's kept, and your rights.
 ---
 
-Cleed is at [cleed.fyi](https://cleed.fyi). It collects as little as it can. We never sell your data, never show ads, and never train AI on your content. This notice follows India's Digital Personal Data Protection Act, 2023.
+Cleed is at [cleed.fyi](https://cleed.fyi). It collects as little as it can. We never sell your data, never show ads, and never train AI on your content. This notice follows India's Digital Personal Data Protection Act, 2023 and the Digital Personal Data Protection Rules, 2025.
 
 ## What we collect and why
 
-| Data                                                      | Why                                                       | Legal basis                   |
-| --------------------------------------------------------- | --------------------------------------------------------- | ----------------------------- |
-| Sign-in provider and provider user ID                     | To sign you in and keep your account separate from others | Consent (creating an account) |
-| Email from your provider (encrypted)                      | Account, security and legal messages only                 | Consent                       |
-| Handle, display name, bio, city, links, avatar            | Your public profile                                       | Consent                       |
-| Month and year of birth, age band                         | To apply teen protections and parental consent            | Legal obligation              |
-| Posts, builds, comments, feedback, career entries, images | To show what you share                                    | Consent                       |
-| Votes, follows, bookmarks, blocks, mutes                  | To run the features you use                               | Consent                       |
-| Interests and, if you allow it, what you read             | Personalised News (adults only, optional)                 | Consent you can withdraw      |
-| Session and device hashes, hashed IP and browser          | Security: sessions, new-device alerts, abuse limits       | Legitimate use                |
-| Consent records                                           | To prove what you agreed to and when                      | Legal obligation              |
-| Telegram chat ID or Discord webhook, if you connect them  | To send notifications there                               | Consent you can withdraw      |
+| Data                                                      | Why                                                       | Legal basis                                                                     |
+| --------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Sign-in provider and provider user ID                     | To sign you in and keep your account separate from others | Consent (creating an account)                                                   |
+| Email from your provider (encrypted)                      | Account, security and legal messages only                 | Consent                                                                         |
+| Handle, display name, bio, city, links, avatar            | Your public profile                                       | Consent                                                                         |
+| Month and year of birth, age band                         | To apply teen protections and parental consent            | Legal obligation                                                                |
+| Posts, builds, comments, feedback, career entries, images | To show what you share                                    | Consent                                                                         |
+| Votes, follows, bookmarks, blocks, mutes                  | To run the features you use                               | Consent                                                                         |
+| Interests and, if you allow it, what you read             | Personalised News (adults only, optional)                 | Consent you can withdraw                                                        |
+| Session and device hashes, hashed IP and browser          | Security: sessions, new-device alerts, abuse limits       | Consent (creating an account); keeping security logs is also a legal obligation |
+| Consent records                                           | To prove what you agreed to and when                      | Legal obligation                                                                |
+| Telegram chat ID or Discord webhook, if you connect them  | To send notifications there                               | Consent you can withdraw                                                        |
 
 We don't use analytics trackers or third-party scripts. The one exception is Cloudflare Turnstile, a human check on a new account's first post.
 
@@ -48,6 +48,10 @@ You can:
 - **withdraw** any optional consent, as easily as you gave it (Settings › Your data);
 - **nominate** someone to act for you if you die or can't act;
 - **complain** to our Grievance Officer (see [Grievance Redressal](/legal/grievance)), and then to the Data Protection Board of India if you're not satisfied.
+
+## If something goes wrong
+
+If a breach affects your personal data, we'll tell you without delay: what happened, what it means for you and what you can do. We'll also report it to the Data Protection Board of India as the law requires.
 
 ## Direct messages
 
@@ -80,9 +84,10 @@ We'll tell you before material changes and show what changed.
 
 ## Changelog
 
+- **1.6 (16 Dec 2026):** Security data is processed on consent and to meet legal duties, not as a "legitimate use". Added what happens if there's a data breach. Refers to the DPDP Rules, 2025.
 - **1.5 (15 Dec 2026):** Uploaded images are stored with Backblaze (B2) and served from cleed.fyi. Deleted images are permanently removed from storage within 7 days.
 - **1.4 (13 Dec 2026):** GIF images load from GIPHY's servers, which see viewers' IP addresses; added the Show GIFs only after a tap setting. AI slop labels wait for a moderator before they are public.
 - **1.3 (13 Dec 2026):** Cleed moved to cleed.fyi. Named Resend as the email provider and said what it receives.
 - **1.2 (13 Dec 2026):** Added GIF search through GIPHY, chat photo expiry, compressed old messages, group chats, reposts, AI marks, Build discovery and private communities.
 - **1.1 (13 Dec 2026):** Added Direct messages: what is stored, encryption, who can read messages, Trusted colleagues and retention.
-- **1.0 (13 Dec 2026):** First draft.
+- **1.0 (13 Dec 2026):** First version.

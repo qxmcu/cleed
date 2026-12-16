@@ -26,4 +26,4 @@ Backups follow the same limits as the data they hold.
 
 - **1.2 (13 Dec 2026):** Added chat photos (30 days) and compressed old messages.
 - **1.1 (13 Dec 2026):** Added direct messages.
-- **1.0 (13 Dec 2026):** First draft.
+- **1.0 (13 Dec 2026):** First version.
